@@ -44,15 +44,15 @@ own color.
 
 ## Quick start
 
-Three scripts install **everything** the project needs — even on a machine with
-nothing installed — then build and run:
+The scripts in `scripts/` and `packaging/` install **everything** the project
+needs — even on a machine with nothing installed — then build and run:
 
 ```bash
-./run.sh     # install dependencies, build, start the app
-./test.sh    # install dependencies, build, run the GoogleTest suite
-./test.sh -R Formatter   # extra arguments go to ctest
-./package.sh # install dependencies, build, create the installers (see below)
-./docs.sh    # install Doxygen, generate the documentation (--open to view it)
+./scripts/run.sh             # install dependencies, build, start the app
+./scripts/test.sh            # install dependencies, build, run the GoogleTest suite
+./scripts/test.sh -R Formatter   # extra arguments go to ctest
+./scripts/docs.sh            # install Doxygen, generate the documentation (--open to view it)
+./packaging/package.sh       # install dependencies, build, create the installers (see below)
 ```
 
 They work on macOS and on Linux with `apt` (Debian/Ubuntu), `dnf` (Fedora),
@@ -112,13 +112,13 @@ executable elsewhere, so the app runs from anywhere.
 ## Desktop app and installers
 
 One command builds the app and its installers into `build/packages/`. Like
-`run.sh`, it first installs everything that is missing.
+`scripts/run.sh`, it first installs everything that is missing.
 
 | Platform | Command                    | Result                                             |
 |----------|----------------------------|----------------------------------------------------|
-| macOS    | `./package.sh`             | `XPlot-2.0.0-macOS.dmg`              |
-| Windows  | `package.bat` (double-click) or `.\package.ps1` | `XPlot-2.0.0-Windows.exe` (installer), `…-Windows.zip` (portable) |
-| Linux    | `./package.sh`             | `xplot-2.0.0-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
+| macOS    | `./packaging/package.sh`   | `XPlot-2.0.0-macOS.dmg`                            |
+| Windows  | `packaging\package.bat` (double-click) or `.\packaging\package.ps1` | `XPlot-2.0.0-Windows.exe` (installer), `…-Windows.zip` (portable) |
+| Linux    | `./packaging/package.sh`   | `xplot-2.0.0-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
 
 With the tools already installed, `cmake --build build --target package` does the same.
 
@@ -128,7 +128,7 @@ and choose **Open** (or run
 `xattr -dr com.apple.quarantine "/Applications/XPlot.app"`).
 Requires macOS 13.3 or newer.
 
-**Windows** — `package.bat` installs Visual Studio Build Tools (C++), CMake and
+**Windows** — `packaging\package.bat` installs Visual Studio Build Tools (C++), CMake and
 [NSIS](https://nsis.sourceforge.io) with `winget` if they are missing. The
 installer it produces puts the app in Program Files, adds Start-menu and desktop
 shortcuts, registers an uninstaller under *Settings → Apps*, offers to start the
@@ -178,14 +178,14 @@ ctest --test-dir build --output-on-failure
 
 ### Documentation
 
-`./docs.sh` generates one HTML site with this README, the
+`./scripts/docs.sh` generates one HTML site with this README, the
 [architecture notes](docs/ARCHITECTURE.md) and the API reference from the
 Doxygen comments in `src/`. It installs [Doxygen](https://www.doxygen.nl) if it
 is missing (through Homebrew on macOS) and uses Graphviz for diagrams when it
 is installed:
 
 ```bash
-./docs.sh --open                  # → build/docs/html/index.html
+./scripts/docs.sh --open          # → build/docs/html/index.html
 # or, with Doxygen already installed:
 cmake --build build --target docs
 ```
@@ -251,10 +251,10 @@ xplot/
 │   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
 │   └── ui/                     Dear ImGui interface: sidebar, theme, fonts
 ├── .github/workflows/          CI: builds the installers for all platforms
-├── packaging/                  icons, Info.plist, Windows resources, Linux .desktop + .run installer
-├── run.sh / test.sh / package.sh / docs.sh   one-command setup + run / test / installers / docs
-├── package.bat / package.ps1   Windows installer build
-├── scripts/common.sh           dependency installation used by the scripts
+├── packaging/                  installer scripts (package.sh, package.ps1, package.bat), icons,
+│                               Info.plist, Windows resources, Linux .desktop + .run installer
+├── scripts/                    run.sh / test.sh / docs.sh: one-command setup + run / test / docs;
+│                               common.sh: dependency installation shared by all scripts
 ├── tests/                      unit tests (GoogleTest)
 ├── assets/fonts/               Inter and STIX Two Math + licenses
 └── docs/                       architecture notes, screenshots and the Doxygen target

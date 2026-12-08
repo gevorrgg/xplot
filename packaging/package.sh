@@ -6,11 +6,11 @@
 #   Linux    xplot-<version>-linux-<arch>.run   (universal installer)
 #            .deb, and .rpm on Fedora/openSUSE
 #
-# On Windows use package.bat (or package.ps1) instead.
+# On Windows use packaging\package.bat (or package.ps1) instead.
 #
-# Usage: ./package.sh
+# Usage: ./packaging/package.sh
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/common.sh"
 
 bootstrap
 

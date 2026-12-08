@@ -12,5 +12,5 @@ out/
 # Generated
 compile_commands.json
 
-# Tools downloaded by run.sh / test.sh
+# Tools downloaded by the scripts in scripts/ and packaging/
 .tools/

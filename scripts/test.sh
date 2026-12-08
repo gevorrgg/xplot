@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Installs every dependency, builds the GoogleTest unit tests and runs them.
 #
-# Usage: ./test.sh [ctest arguments...]
-#   ./test.sh                 run all tests
-#   ./test.sh -R Formatter    run only tests whose name matches "Formatter"
+# Usage: ./scripts/test.sh [ctest arguments...]
+#   ./scripts/test.sh                 run all tests
+#   ./scripts/test.sh -R Formatter    run only tests whose name matches "Formatter"
 #
 # Works on a clean macOS or Linux machine; see scripts/common.sh for what gets
 # installed. No graphical display is needed.
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 bootstrap
 build_target gc_tests

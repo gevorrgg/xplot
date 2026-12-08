@@ -312,7 +312,7 @@ One frame:
 - `src/CMakeLists.txt` turns the executable into an `.app` bundle on macOS
   (Info.plist, icon, assets, ad-hoc signature) and a GUI-subsystem `.exe` with
   an icon and version resource on Windows. It writes the executable's path to
-  `build/app-path.txt` for `run.sh`.
+  `build/app-path.txt` for `scripts/run.sh`.
 - `cmake/Packaging.cmake` holds the install layout per platform and the CPack
   installers: DMG (macOS); NSIS installer + ZIP with the MSVC runtime
   app-local (Windows); DEB, RPM and a self-extracting `.run` (Linux).
@@ -321,8 +321,10 @@ One frame:
   install tree to `packaging/linux/installer.sh.in`, a POSIX shell script that
   extracts it into the prefix, records the installed files and installs an
   uninstaller.
-- `package.sh` (macOS/Linux) and `package.ps1` (Windows, via winget) install
-  the toolchain and run CPack.
+- `packaging/package.sh` (macOS/Linux) and `packaging/package.ps1` (Windows,
+  via winget; `package.bat` runs it on double-click) install the toolchain and
+  run CPack. They share `scripts/common.sh` with `scripts/run.sh`, `test.sh`
+  and `docs.sh`.
 
 ## Tests
 

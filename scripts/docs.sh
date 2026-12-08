@@ -3,22 +3,22 @@
 # with the README, the architecture notes and the API reference built from the
 # Doxygen comments in src/.
 #
-# Usage: ./docs.sh [--open]
-#   ./docs.sh           generate into build/docs/html
-#   ./docs.sh --open    generate, then open it in the browser
+# Usage: ./scripts/docs.sh [--open]
+#   ./scripts/docs.sh           generate into build/docs/html
+#   ./scripts/docs.sh --open    generate, then open it in the browser
 #
 # Works on a clean macOS or Linux machine; see scripts/common.sh for what gets
 # installed. Doxygen is installed too (on macOS through Homebrew); Graphviz is
 # used for class and include diagrams when it is present.
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 open_after=false
 for argument in "$@"; do
     case "$argument" in
         --open) open_after=true ;;
         -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) die "Unknown argument: $argument (see ./docs.sh --help)" ;;
+        *) die "Unknown argument: $argument (see ./scripts/docs.sh --help)" ;;
     esac
 done
 

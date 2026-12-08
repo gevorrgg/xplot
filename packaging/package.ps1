@@ -15,17 +15,17 @@
     The results are written to build\packages:
 
       XPlot-<version>-Windows.exe   installer: Program Files,
-                                                  Start menu and desktop
-                                                  shortcuts, uninstaller
+                                    Start menu and desktop
+                                    shortcuts, uninstaller
       XPlot-<version>-Windows.zip   portable version
 
 .EXAMPLE
-    .\package.ps1
-    Or double-click package.bat.
+    .\packaging\package.ps1
+    Or double-click packaging\package.bat.
 #>
 [CmdletBinding()]
 param(
-    [string] $BuildDir = (Join-Path $PSScriptRoot 'build'),
+    [string] $BuildDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build'),
     [ValidateSet('Release', 'RelWithDebInfo', 'Debug')]
     [string] $Config = 'Release'
 )
@@ -171,7 +171,8 @@ Initialize-Nsis
 $architecture = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'x64' }
 
 Write-Step 'Configuring (the first run downloads SFML, ImGui and muparser)'
-Invoke-Native $cmake @('-S', $PSScriptRoot, '-B', $BuildDir, '-A', $architecture, '-DGC_BUILD_TESTS=OFF')
+$projectRoot = Split-Path $PSScriptRoot -Parent
+Invoke-Native $cmake @('-S', $projectRoot, '-B', $BuildDir, '-A', $architecture, '-DGC_BUILD_TESTS=OFF')
 
 Write-Step 'Building (the first build takes a few minutes)'
 Invoke-Native $cmake @('--build', $BuildDir, '--config', $Config, '--target', 'xplot', '--parallel')

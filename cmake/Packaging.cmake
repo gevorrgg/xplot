@@ -1,6 +1,6 @@
 # Install rules and installers (CPack) for the desktop application.
 #
-#   cmake --build build --target package      (or ./package.sh, package.bat)
+#   cmake --build build --target package      (or packaging/package.sh, package.bat)
 #
 # produces, in build/packages/:
 #   macOS    XPlot-<version>-macOS.dmg     drag-to-Applications disk image
@@ -142,7 +142,7 @@ else()
             "libc6, libgl1, libx11-6, libxcursor1, libxi6, libxrandr2, libudev1")
     endif()
 
-    # .rpm — needs rpmbuild (package rpm-build), installed by package.sh on
+    # .rpm — needs rpmbuild (package rpm-build), installed by packaging/package.sh on
     # Fedora and openSUSE. Library dependencies are detected automatically.
     find_program(GC_RPMBUILD rpmbuild)
     if(GC_RPMBUILD)

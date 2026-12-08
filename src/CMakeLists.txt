@@ -187,7 +187,7 @@ if(APPLE)
     )
 endif()
 
-# Lets run.sh find the executable wherever the platform puts it. Only for
+# Lets scripts/run.sh find the executable wherever the platform puts it. Only for
 # single-configuration generators (Make, Ninja): with Visual Studio each
 # configuration has its own executable.
 get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)

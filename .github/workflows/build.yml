@@ -42,7 +42,7 @@ jobs:
 
       - name: Build the installer
         shell: pwsh
-        run: ./package.ps1
+        run: ./packaging/package.ps1
 
       - uses: actions/upload-artifact@v4
         with:
@@ -60,10 +60,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run the tests
-        run: ./test.sh
+        run: ./scripts/test.sh
 
       - name: Build the disk image
-        run: ./package.sh
+        run: ./packaging/package.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -80,10 +80,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run the tests
-        run: ./test.sh
+        run: ./scripts/test.sh
 
       - name: Build the installers
-        run: ./package.sh
+        run: ./packaging/package.sh
 
       - uses: actions/upload-artifact@v4
         with:

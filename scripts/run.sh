@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installs every dependency, builds XPlot and starts it.
 #
-# Usage: ./run.sh
+# Usage: ./scripts/run.sh
 #
 # Works on a clean macOS or Linux machine; see scripts/common.sh for what gets
 # installed. Later runs only rebuild what changed and start the app.
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 bootstrap
 build_target xplot

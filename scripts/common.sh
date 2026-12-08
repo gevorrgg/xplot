@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared logic for run.sh and test.sh: installs every dependency the project
+# Shared logic for the scripts in scripts/ and packaging/: installs every dependency the project
 # needs, starting from a machine with nothing installed, then configures and
 # builds the project.
 #
