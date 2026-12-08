@@ -143,6 +143,19 @@ double Expression::operator()(double x) const {
     }
 }
 
+std::expected<double, std::string> evaluateConstant(std::string_view source) {
+    auto expression = Expression::compile(source);
+    if (!expression) return std::unexpected(std::move(expression.error()));
+    // A constant gives the same value wherever it is evaluated.
+    const double value = (*expression)(0.0);
+    const double elsewhere = (*expression)(1.7);
+    if (value != elsewhere && !(std::isnan(value) && std::isnan(elsewhere))) {
+        return std::unexpected("Enter a number, not a function of x.");
+    }
+    if (!std::isfinite(value)) return std::unexpected("Not a finite number.");
+    return value;
+}
+
 // --- Source preprocessing ---------------------------------------------------
 
 std::string_view stripDefinitionPrefix(std::string_view source) {

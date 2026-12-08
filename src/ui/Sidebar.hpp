@@ -9,6 +9,7 @@
 #include "ui/Fonts.hpp"
 
 #include <optional>
+#include <string>
 
 namespace gc::ui {
 
@@ -59,6 +60,8 @@ private:
     void drawBasisEditor(plot::AnimatedBasis& basis, bool& showBasisVectors);
     void drawBasisVectorInput(plot::AnimatedBasis& basis, plot::BasisVector which);
     void drawBasisPresets(plot::AnimatedBasis& basis);
+    void drawRotation(plot::AnimatedBasis& basis);
+    void setAngleUnit(bool radians);
     void drawFooter(plot::Viewport& viewport, std::optional<plot::Vec2d> cursor) const;
 
     /// Converts a size in logical points to physical pixels.
@@ -68,6 +71,10 @@ private:
     float m_pixelScale;
     std::optional<plot::GraphId> m_focusRequest;
     std::optional<plot::BasisError> m_basisError;  ///< why the last edit of î or ĵ was refused
+
+    std::string m_angleText = "30";   ///< the rotation angle as typed (a number or e.g. pi/6)
+    bool m_angleInRadians = false;    ///< unit of m_angleText
+    std::string m_angleError;         ///< why the angle could not be used; empty if fine
 };
 
 }  // namespace gc::ui

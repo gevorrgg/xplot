@@ -17,7 +17,10 @@ namespace gc::plot {
 ///    the jumps between mouse events and snapping without noticeable lag;
 ///  - animateTo() is a timed transition for jumps such as presets: the plane
 ///    turns and stretches into the new basis along the path of
-///    Basis::interpolate() — to a mirror image it turns over like a page.
+///    Basis::interpolate() — to a mirror image it turns over like a page;
+///  - rotateBy() turns the plane by a given angle. Unlike animateTo(), which
+///    takes the short way round, it turns through exactly that angle: 270°
+///    is three quarters of a turn, not −90°.
 class AnimatedBasis {
 public:
     /// Length of an animated transition.
@@ -41,6 +44,11 @@ public:
     /// Starts a smooth transition from the current basis to @p basis.
     void animateTo(const Basis& basis);
 
+    /// Turns the basis by @p radians (counter-clockwise if positive),
+    /// animated through the whole angle. An animation in progress is
+    /// finished first, so the turn starts from where it was heading.
+    void rotateBy(double radians);
+
     /// Makes the basis glide towards @p basis (see the class comment).
     /// Called again with a new target, it continues from where it is.
     void follow(const Basis& basis);
@@ -52,8 +60,17 @@ private:
     Basis m_start;
     Basis m_current;
     Basis m_target;
-    double m_progress = 1.0;  ///< 0 → 1 over the transition
-    bool m_following = false;  ///< update() approaches the target exponentially
+    /// How update() moves the current basis towards the target.
+    enum class Motion {
+        Interpolate,  ///< animateTo(): Basis::interpolate(start, target, eased progress)
+        Rotate,       ///< rotateBy(): start turned by the eased fraction of m_angle
+        Follow,       ///< follow(): exponential approach
+    };
+
+    Motion m_motion = Motion::Interpolate;
+    double m_progress = 1.0;  ///< 0 → 1 over a timed transition
+    double m_duration = kDurationSeconds;  ///< of the current timed transition
+    double m_angle = 0.0;     ///< total turn of a rotation, radians
 };
 
 }  // namespace gc::plot

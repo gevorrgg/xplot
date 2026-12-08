@@ -47,6 +47,11 @@ private:
     std::unique_ptr<Impl> m_impl;
 };
 
+/// Evaluates text that should be a plain number, with the same syntax as
+/// functions: `30`, `-pi/6`, `2pi/3`, `sqrt(2)/2`. Fails with a readable
+/// message if it does not compile, depends on x, or is not finite.
+[[nodiscard]] std::expected<double, std::string> evaluateConstant(std::string_view source);
+
 /// Removes an optional `y =` / `f(x) =` prefix from @p source.
 [[nodiscard]] std::string_view stripDefinitionPrefix(std::string_view source);
 

@@ -197,6 +197,7 @@ open build/docs/html/index.html
 | Back to the origin       | `Home` or the "Reset view" button                |
 | Change the basis         | drag the tip of î or ĵ (it clicks onto round values when close to one; hold `Shift` to move freely), or edit them under "Coordinate basis" |
 | Standard basis again     | "Standard" under "Coordinate basis"              |
+| Rotate the plane         | type an angle next to "Rotate" (`30`, `-45`, `pi/6`), pick ° or rad, press "Rotate" or Enter; positive is counter-clockwise |
 
 ## Formula syntax
 

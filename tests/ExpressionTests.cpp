@@ -103,3 +103,18 @@ TEST(ToParserSyntax, MakesImplicitMultiplicationExplicit) {
     EXPECT_EQ(gc::math::toParserSyntax("y = 3(x+1)"), "3*(x+1)");
     EXPECT_EQ(gc::math::toParserSyntax("sin(x)cos(x)"), "sin(x)*cos(x)");
 }
+
+TEST(EvaluateConstant, AcceptsNumbersAndConstantExpressions) {
+    EXPECT_DOUBLE_EQ(gc::math::evaluateConstant("30").value(), 30.0);
+    EXPECT_DOUBLE_EQ(gc::math::evaluateConstant("-45.5").value(), -45.5);
+    EXPECT_NEAR(gc::math::evaluateConstant("pi/6").value(), std::numbers::pi / 6.0, 1e-15);
+    EXPECT_NEAR(gc::math::evaluateConstant("2pi/3").value(), 2.0 * std::numbers::pi / 3.0, 1e-15);
+    EXPECT_NEAR(gc::math::evaluateConstant("sqrt(2)/2").value(), std::sqrt(2.0) / 2.0, 1e-15);
+}
+
+TEST(EvaluateConstant, RejectsFunctionsOfXAndBadInput) {
+    EXPECT_FALSE(gc::math::evaluateConstant("x + 1"));
+    EXPECT_FALSE(gc::math::evaluateConstant("1/0"));
+    EXPECT_FALSE(gc::math::evaluateConstant("2 +"));
+    EXPECT_FALSE(gc::math::evaluateConstant(""));
+}

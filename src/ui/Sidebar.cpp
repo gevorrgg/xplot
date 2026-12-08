@@ -1,5 +1,6 @@
 #include "ui/Sidebar.hpp"
 
+#include "math/Expression.hpp"
 #include "math/Formatter.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Zoom.hpp"
@@ -12,6 +13,8 @@
 #include <array>
 #include <cfloat>
 #include <cmath>
+#include <format>
+#include <numbers>
 #include <string_view>
 
 namespace gc::ui {
@@ -106,6 +109,30 @@ void drawEye(ImDrawList* drawList, ImVec2 c, float width, bool open, ImU32 color
         drawList->PathBezierQuadraticCurveTo({c.x, c.y + 1.5f * h}, {c.x + a, c.y - 0.25f * h});
         drawList->PathStroke(color, ImDrawFlags_None, thickness);
     }
+}
+
+/// An angle in degrees as editable text: plain digits, no exponent glyphs.
+std::string formatDegrees(double degrees) {
+    if (std::abs(degrees) < 1e-12) return "0";
+    return std::format("{:.10g}", degrees);
+}
+
+/// An angle in radians as editable text, as a fraction of π when it is one
+/// with a small denominator (π/6, −3π/4, 2π) — what people type and read.
+std::string formatRadians(double radians) {
+    const double turns = radians / std::numbers::pi;
+    for (int denominator = 1; denominator <= 12; ++denominator) {
+        const double scaled = turns * denominator;
+        const double numerator = std::round(scaled);
+        if (std::abs(scaled - numerator) > 1e-9 * std::max(1.0, std::abs(scaled))) continue;
+        if (numerator == 0.0) return "0";
+        std::string text = numerator < 0.0 ? "-" : "";
+        if (std::abs(numerator) != 1.0) text += std::format("{:.0f}", std::abs(numerator));
+        text += "pi";
+        if (denominator > 1) text += std::format("/{}", denominator);
+        return text;
+    }
+    return std::format("{:.10g}", radians);
 }
 
 /// Flow layout for a row of buttons: keeps the next item of @p width on the
@@ -364,10 +391,72 @@ void Sidebar::drawBasisEditor(plot::AnimatedBasis& basis, bool& showBasisVectors
     }
 
     drawBasisPresets(basis);
+    drawRotation(basis);
 
     ImGui::Checkbox("Show \u00EE and \u0135 on the plot", &showBasisVectors);
     tooltip(m_fonts, "Drag the arrow tips to change the basis.\n"
-                     "They snap to the grid; hold Shift to move them freely.");
+                     "Near round values they click into place; hold Shift to move them freely.");
+}
+
+void Sidebar::drawRotation(plot::AnimatedBasis& basis) {
+    // Row: [Rotate] [angle ..........] [° | rad]
+    const ImGuiStyle& style = ImGui::GetStyle();
+    bool apply = ImGui::Button("Rotate");
+    tooltip(m_fonts, "Turn the whole plane by this angle:\n"
+                     "counter-clockwise if positive, clockwise if negative.\n"
+                     "Accepts expressions such as pi/6 or -45.");
+
+    const auto unitWidth = [&](const char* label) {
+        return ImGui::CalcTextSize(label).x + 2.0f * style.FramePadding.x;
+    };
+    const float unitsWidth = unitWidth("\u00B0") + unitWidth("rad");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - unitsWidth - style.ItemSpacing.x);
+    if (ImGui::InputTextWithHint("##angle", m_angleInRadians ? "e.g. pi/4" : "e.g. 45", &m_angleText,
+                                 ImGuiInputTextFlags_EnterReturnsTrue)) {
+        apply = true;
+    }
+    if (ImGui::IsItemEdited()) m_angleError.clear();
+
+    // Unit switch: two joined buttons, the active one highlighted.
+    ImGui::SameLine(0.0f, style.ItemSpacing.x);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.0f, style.ItemSpacing.y});
+    for (const bool radians : {false, true}) {
+        if (radians) ImGui::SameLine();
+        const bool active = m_angleInRadians == radians;
+        ImGui::PushStyleColor(ImGuiCol_Button, active ? style.Colors[ImGuiCol_ButtonActive]
+                                                      : style.Colors[ImGuiCol_Button]);
+        ImGui::PushStyleColor(ImGuiCol_Text, active ? palette::kText : palette::kTextMuted);
+        if (ImGui::Button(radians ? "rad" : "\u00B0")) setAngleUnit(radians);
+        ImGui::PopStyleColor(2);
+    }
+    ImGui::PopStyleVar();
+
+    if (apply) {
+        if (const auto value = math::evaluateConstant(m_angleText)) {
+            basis.rotateBy(m_angleInRadians ? *value : *value * std::numbers::pi / 180.0);
+            m_angleError.clear();
+        } else {
+            m_angleError = value.error();
+        }
+    }
+    if (!m_angleError.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, palette::kError);
+        ImGui::TextWrapped("%s", m_angleError.c_str());
+        ImGui::PopStyleColor();
+    }
+}
+
+void Sidebar::setAngleUnit(bool radians) {
+    if (radians == m_angleInRadians) return;
+    // Keep the angle, change its unit: 30° becomes pi/6. Text that is not
+    // a number yet is left as typed.
+    if (const auto value = math::evaluateConstant(m_angleText)) {
+        m_angleText = radians ? formatRadians(*value * std::numbers::pi / 180.0)
+                              : formatDegrees(*value * 180.0 / std::numbers::pi);
+        m_angleError.clear();
+    }
+    m_angleInRadians = radians;
 }
 
 void Sidebar::drawBasisVectorInput(plot::AnimatedBasis& basis, plot::BasisVector which) {

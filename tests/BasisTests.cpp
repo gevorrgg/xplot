@@ -225,3 +225,47 @@ TEST(AnimatedBasis, SetStopsFollowing) {
     basis.update(0.1);
     EXPECT_EQ(basis.current(), fixed);
 }
+
+TEST(Basis, RotatedTurnsBothVectorsCounterClockwise) {
+    const Basis sheared = makeBasis({1.0, 0.0}, {1.0, 1.0});
+    const Basis turned = sheared.rotated(std::numbers::pi / 2.0);
+    EXPECT_NEAR(turned.i().x, 0.0, 1e-12);
+    EXPECT_NEAR(turned.i().y, 1.0, 1e-12);
+    EXPECT_NEAR(turned.j().x, -1.0, 1e-12);
+    EXPECT_NEAR(turned.j().y, 1.0, 1e-12);
+    EXPECT_NEAR(turned.determinant(), sheared.determinant(), 1e-12);  // areas kept
+}
+
+TEST(AnimatedBasis, RotateByTurnsThroughTheWholeAngle) {
+    // 270° counter-clockwise: halfway the turn is at 135°, not at −45° as
+    // the short way to the same end position would be.
+    AnimatedBasis basis;
+    basis.rotateBy(1.5 * std::numbers::pi);
+    EXPECT_TRUE(basis.isAnimating());
+
+    // Follow î frame by frame and add up how far it turns: always
+    // forwards (counter-clockwise), 3π/2 in total.
+    double previous = 0.0;
+    double turned = 0.0;
+    for (int step = 0; step < 10000 && basis.isAnimating(); ++step) {
+        basis.update(0.0005);
+        const double now = std::atan2(basis.current().i().y, basis.current().i().x);
+        const double delta = std::remainder(now - previous, 2.0 * std::numbers::pi);
+        EXPECT_GE(delta, -1e-12);
+        turned += delta;
+        previous = now;
+    }
+    EXPECT_NEAR(turned, 1.5 * std::numbers::pi, 1e-9);
+    EXPECT_FALSE(basis.isAnimating());
+    EXPECT_NEAR(basis.current().i().x, 0.0, 1e-12);
+    EXPECT_NEAR(basis.current().i().y, -1.0, 1e-12);
+}
+
+TEST(AnimatedBasis, RotationsAddUp) {
+    AnimatedBasis basis;
+    basis.rotateBy(std::numbers::pi / 6.0);
+    basis.rotateBy(std::numbers::pi / 3.0);  // starts from the first one's end
+    basis.update(10.0);
+    EXPECT_NEAR(basis.current().i().x, 0.0, 1e-12);
+    EXPECT_NEAR(basis.current().i().y, 1.0, 1e-12);
+}

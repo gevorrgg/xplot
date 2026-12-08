@@ -51,7 +51,7 @@ moving it never changes the address of `x`.
 | `Palette`      | Curve and canvas colors. |
 | `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
 | `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
-| `AnimatedBasis`| The current basis and smooth transitions to a new one. |
+| `AnimatedBasis`| The current basis and its motions: timed transitions (presets), exact rotations by an angle, and gliding after a dragged vector. |
 | `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. |
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
@@ -113,6 +113,16 @@ and B = Q·C = B₁. Taking the axis from N itself leaves the rigid part no
 rotation to do: "swap x ↔ y" is a pure turn about the diagonal y = x. Halfway
 the plane is edge-on; |cos πt| is kept just above zero there so that every
 intermediate basis stays valid.
+
+**Rotation by an angle.** `Basis::rotated(θ)` is R(θ)·B: lengths, angles and
+det B are kept, so the result is always valid. `AnimatedBasis::rotateBy(θ)`
+animates R(θ·e(t))·B₀ with smoothstep easing e — through the whole angle, so
+270° really turns three quarters of the way round instead of −90° the short
+way, as interpolating to the end position would. Rotations add up: a new one
+starts where the previous one was heading. The sidebar reads the angle with
+`math::evaluateConstant` (any constant expression, `pi/6`), in degrees or
+radians; switching the unit converts the typed angle, showing radians as
+fractions of π where it can.
 
 **Exponential zoom.** Every input (wheel notch, pinch step, key, button) is
 turned into an exponent in `plot/Zoom.hpp`, and the scale is multiplied by

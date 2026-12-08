@@ -62,6 +62,10 @@ public:
     /// The same basis with one vector replaced, if the result is valid.
     [[nodiscard]] std::expected<Basis, BasisError> with(BasisVector which, Vec2d vector) const;
 
+    /// The basis turned counter-clockwise by @p radians: R(θ)·B. Rotation
+    /// keeps lengths and angles, so the result is always valid.
+    [[nodiscard]] Basis rotated(double radians) const { return Basis(Mat2::rotation(radians) * m_matrix); }
+
     [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }
     [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }
     [[nodiscard]] Vec2d vector(BasisVector which) const { return which == BasisVector::I ? i() : j(); }
