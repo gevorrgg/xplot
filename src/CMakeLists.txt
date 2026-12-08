@@ -127,6 +127,11 @@ if(APPLE)
     )
 endif()
 
-# Lets the run script find the executable wherever the platform puts it.
-file(GENERATE OUTPUT ${PROJECT_BINARY_DIR}/app-path.txt
-     CONTENT "$<TARGET_FILE:graphing_calculator>")
+# Lets run.sh find the executable wherever the platform puts it. Only for
+# single-configuration generators (Make, Ninja): with Visual Studio each
+# configuration has its own executable.
+get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT multi_config)
+    file(GENERATE OUTPUT ${PROJECT_BINARY_DIR}/app-path.txt
+         CONTENT "$<TARGET_FILE:graphing_calculator>")
+endif()

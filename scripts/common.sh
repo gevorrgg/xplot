@@ -185,6 +185,24 @@ find_cxx23_compiler() {
     return 1
 }
 
+# True if the apt repositories offer a package with exactly this name. (apt
+# treats an unknown name containing '+' as a regular expression and would
+# install unrelated packages that match it.)
+apt_package_exists() {
+    apt-cache show "$1" 2>/dev/null | grep -qx "Package: $1"
+}
+
+# Prints the newest g++ with C++23 support that apt can install, if any.
+newest_apt_gxx() {
+    local candidate
+    for candidate in g++-15 g++-14 g++-13; do
+        if apt_package_exists "$candidate"; then
+            echo "$candidate"
+            return
+        fi
+    done
+}
+
 ensure_compiler() {
     if find_cxx23_compiler; then
         log "C++ compiler: $CXX ($("$CXX" --version | head -n 1))"
@@ -197,14 +215,16 @@ ensure_compiler() {
             die "Your Apple Clang does not support C++23. Update Xcode / the Command Line Tools (Xcode 15+ required)." ;;
         apt)
             log "The default g++ is too old for C++23, installing a newer one"
-            install_packages g++-14 2>/dev/null || install_packages g++-13 2>/dev/null || {
+            as_root apt-get update
+            local gxx
+            gxx="$(newest_apt_gxx)"
+            if [ -z "$gxx" ] && grep -qi ubuntu /etc/os-release; then
                 # Older Ubuntu releases: newer GCC comes from the toolchain PPA.
-                if grep -qi ubuntu /etc/os-release; then
-                    install_packages software-properties-common
-                    as_root add-apt-repository -y ppa:ubuntu-toolchain-r/test
-                    install_packages g++-13
-                fi
-            } ;;
+                install_packages software-properties-common gpg-agent
+                as_root add-apt-repository -y ppa:ubuntu-toolchain-r/test
+                gxx="$(newest_apt_gxx)"
+            fi
+            [ -n "$gxx" ] && install_packages "$gxx" ;;
         dnf)    install_packages gcc-c++ ;;
         pacman) install_packages gcc ;;
         zypper) install_packages gcc13-c++ ;;
