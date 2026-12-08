@@ -1,0 +1,110 @@
+# Builds the installers for Windows, macOS and Linux on GitHub's machines.
+#
+#   * Every push and pull request: run the tests, build all installers and
+#     attach them to the run (Actions tab -> the run -> "Artifacts").
+#   * A tag like v2.0.0: additionally publish them as a GitHub Release.
+#   * "Run workflow" button in the Actions tab: build on demand.
+#
+# Each job runs the same one-command script a developer would run locally,
+# so the scripts themselves are tested here too.
+name: Build installers
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Visual Studio and CMake are preinstalled on the runner; package.ps1
+      # finds them. NSIS is installed here because runners have no winget.
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./package.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/packages/*.*
+          if-no-files-found: error
+
+  macos:
+    name: macOS disk image
+    runs-on: macos-latest
+    env:
+      # One app for Apple Silicon and Intel Macs.
+      CMAKE_OSX_ARCHITECTURES: arm64;x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the tests
+        run: ./test.sh
+
+      - name: Build the disk image
+        run: ./package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/packages/*.*
+          if-no-files-found: error
+
+  linux:
+    name: Linux installers
+    # The oldest supported Ubuntu: the app needs a glibc at least as new as
+    # the build machine's, so an older base runs on more distributions.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the tests
+        run: ./test.sh
+
+      - name: Build the installers
+        run: ./package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: build/packages/*.*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: packages/*
+          generate_release_notes: true

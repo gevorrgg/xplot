@@ -1,0 +1,101 @@
+#pragma once
+
+/// @file Viewport.hpp
+/// @brief Mapping between world (math) coordinates and screen pixels.
+
+#include <SFML/Graphics/Rect.hpp>
+#include <SFML/System/Vector2.hpp>
+
+namespace gc::plot {
+
+/// A point in world coordinates. Doubles keep precision at deep zoom.
+using Vec2d = sf::Vector2<double>;
+
+/// The part of the plane that is currently visible.
+struct WorldBounds {
+    double left;
+    double right;
+    double bottom;
+    double top;
+};
+
+/// The camera over the coordinate plane.
+///
+/// The plot is drawn inside a screen rectangle — the *canvas*. The viewport
+/// knows which world point is at the canvas center and how many pixels one
+/// world unit takes (the *scale*). The world Y axis points up, the screen Y
+/// axis points down.
+///
+/// Zooming is animated: zoom() sets a target scale and update() moves
+/// towards it smoothly, keeping the point under the cursor in place.
+class Viewport {
+public:
+    /// Scale used at startup and by reset(), in logical points per unit.
+    static constexpr double kDefaultScale = 100.0;
+
+    /// @param pixelScale physical pixels per logical point (2 on Retina / 4K),
+    ///                   so the default view shows the same area on any screen.
+    explicit Viewport(double pixelScale = 1.0)
+        : m_defaultScale(kDefaultScale * pixelScale),
+          m_scale(m_defaultScale),
+          m_targetScale(m_defaultScale) {}
+
+    /// The scale reset() returns to, in physical pixels per unit.
+    [[nodiscard]] double defaultScale() const { return m_defaultScale; }
+
+    /// Sets the screen rectangle the plot occupies.
+    void setCanvas(const sf::FloatRect& canvas) { m_canvas = canvas; }
+    [[nodiscard]] const sf::FloatRect& canvas() const { return m_canvas; }
+
+    /// True if the screen point lies inside the canvas.
+    [[nodiscard]] bool contains(sf::Vector2f screen) const { return m_canvas.contains(screen); }
+
+    /// Pixels per world unit.
+    [[nodiscard]] double scale() const { return m_scale; }
+
+    [[nodiscard]] double toScreenX(double worldX) const;
+    [[nodiscard]] double toScreenY(double worldY) const;
+    [[nodiscard]] sf::Vector2f toScreen(Vec2d world) const;
+
+    [[nodiscard]] double toWorldX(double screenX) const;
+    [[nodiscard]] double toWorldY(double screenY) const;
+    [[nodiscard]] Vec2d toWorld(sf::Vector2f screen) const;
+
+    [[nodiscard]] WorldBounds visibleBounds() const;
+
+    /// Moves the view so that the content follows a mouse drag of
+    /// @p pixelDelta.
+    void pan(sf::Vector2f pixelDelta);
+
+    /// Starts zooming around @p screenAnchor: the scale is multiplied by
+    /// @p factor (> 1 zooms in, < 1 zooms out). Successive calls accumulate.
+    void zoom(sf::Vector2f screenAnchor, double factor);
+
+    /// Like zoom(), but applies the change at once, without animation. Used
+    /// for direct manipulation such as a trackpad pinch, where the plot must
+    /// follow the fingers.
+    void zoomImmediately(sf::Vector2f screenAnchor, double factor);
+
+    /// Screen position of the canvas centre, the anchor for keyboard and
+    /// button zoom.
+    [[nodiscard]] sf::Vector2f canvasCenter() const;
+
+    /// Advances the zoom animation by @p dtSeconds.
+    void update(double dtSeconds);
+
+    /// Returns to the origin at the default scale.
+    void reset();
+
+private:
+    /// Changes the scale while keeping the world point under @p anchor fixed.
+    void setScaleAround(double scale, sf::Vector2f anchor);
+
+    sf::FloatRect m_canvas;
+    Vec2d m_center{0.0, 0.0};
+    double m_defaultScale;
+    double m_scale;
+    double m_targetScale;
+    sf::Vector2f m_zoomAnchor;
+};
+
+}  // namespace gc::plot

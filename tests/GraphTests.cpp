@@ -1,0 +1,71 @@
+#include "plot/CurveSampler.hpp"
+#include "plot/GraphList.hpp"
+#include "plot/Palette.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+
+using gc::plot::Graph;
+using gc::plot::GraphList;
+
+TEST(Graph, ValidSourceCompilesAndEvaluates) {
+    const Graph graph(1, "x^2", sf::Color::Red);
+    EXPECT_TRUE(graph.isPlottable());
+    EXPECT_TRUE(graph.error().empty());
+    EXPECT_NEAR(graph.evaluate(3.0), 9.0, 1e-9);
+}
+
+TEST(Graph, InvalidSourceReportsErrorAndIsNotPlotted) {
+    const Graph graph(1, "x +", sf::Color::Red);
+    EXPECT_FALSE(graph.isPlottable());
+    EXPECT_FALSE(graph.error().empty());
+    EXPECT_TRUE(std::isnan(graph.evaluate(1.0)));
+}
+
+TEST(Graph, BlankSourceIsNeitherPlottedNorAnError) {
+    const Graph graph(1, "   ", sf::Color::Red);
+    EXPECT_TRUE(graph.isBlank());
+    EXPECT_FALSE(graph.isPlottable());
+    EXPECT_TRUE(graph.error().empty());
+}
+
+TEST(Graph, EditingSourceRecompiles) {
+    Graph graph(1, "x +", sf::Color::Red);
+    graph.setSource("x + 1");
+    EXPECT_TRUE(graph.isPlottable());
+    EXPECT_NEAR(graph.evaluate(1.0), 2.0, 1e-9);
+}
+
+TEST(Graph, HiddenGraphIsNotPlotted) {
+    Graph graph(1, "x", sf::Color::Red);
+    graph.setVisible(false);
+    EXPECT_FALSE(graph.isPlottable());
+}
+
+TEST(GraphList, AssignsUniqueIdsAndNextPaletteColor) {
+    GraphList graphs;
+    const auto firstId = graphs.add("x").id();
+    const auto secondId = graphs.add("2x").id();
+    EXPECT_NE(firstId, secondId);
+    EXPECT_EQ(graphs[0].color(), gc::plot::kGraphColors[0]);
+    EXPECT_EQ(graphs[1].color(), gc::plot::kGraphColors[1]);
+
+    graphs.removeAt(0);
+    ASSERT_EQ(graphs.size(), 1u);
+    EXPECT_EQ(graphs[0].id(), secondId);
+}
+
+TEST(CurveSampler, SplitsCurvesAtAsymptotesAndWhereUndefined) {
+    gc::plot::Viewport viewport;
+    viewport.setCanvas({{0.0f, 0.0f}, {800.0f, 600.0f}});  // x in [-4, 4]
+
+    const Graph tangent(1, "tan(x)", sf::Color::Red);
+    EXPECT_EQ(gc::plot::sampleCurve(tangent, viewport).size(), 3u);  // breaks at ±π/2
+
+    const Graph root(2, "sqrt(x)", sf::Color::Red);
+    EXPECT_EQ(gc::plot::sampleCurve(root, viewport).size(), 1u);
+
+    const Graph line(3, "x", sf::Color::Red);
+    EXPECT_EQ(gc::plot::sampleCurve(line, viewport).size(), 1u);
+}

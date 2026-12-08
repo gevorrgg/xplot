@@ -1,0 +1,205 @@
+#!/bin/sh
+# Graphing Calculator @GC_VERSION@ — installer for Linux (any distribution).
+#
+#   sh graphing-calculator-@GC_VERSION@-linux-*.run             install for you (~/.local)
+#   sudo sh graphing-calculator-@GC_VERSION@-linux-*.run        install for all users (/usr/local)
+#
+# Options:
+#   --prefix DIR   install into DIR (bin/ and share/ are created inside it)
+#   --uninstall    remove the application (same --prefix / sudo as for installing);
+#                  an installed copy can also be removed with
+#                  <prefix>/share/graphing-calculator/uninstall.sh
+#   --yes, -y      do not ask for confirmation
+#   --help, -h     show this help
+#
+# The installer only copies files and writes a list of them, so the uninstaller
+# removes exactly what was installed.
+set -eu
+
+APP="Graphing Calculator"
+VERSION="@GC_VERSION@"
+NAME="graphing-calculator"
+
+say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+has()  { command -v "$1" >/dev/null 2>&1; }
+
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+
+# --- options ---------------------------------------------------------------
+prefix=""
+action="install"
+assume_yes=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --prefix)    [ $# -ge 2 ] || die "--prefix needs a directory"; prefix="$2"; shift ;;
+        --prefix=*)  prefix="${1#--prefix=}" ;;
+        --uninstall) action="uninstall" ;;
+        -y|--yes)    assume_yes=1 ;;
+        -h|--help)   usage ;;
+        *)           die "Unknown option: $1 (see --help)" ;;
+    esac
+    shift
+done
+
+if [ -z "$prefix" ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+        prefix="/usr/local"
+    else
+        prefix="$HOME/.local"
+    fi
+fi
+case "$prefix" in /*) ;; *) prefix="$(pwd)/$prefix" ;; esac
+prefix="${prefix%/}"
+
+data_dir="$prefix/share/$NAME"
+manifest="$data_dir/installed-files.txt"
+executable="$prefix/bin/$NAME"
+desktop_file="$prefix/share/applications/$NAME.desktop"
+
+confirm() {
+    [ -n "$assume_yes" ] && return 0
+    [ -t 0 ] || return 0           # not interactive: proceed
+    printf '%s [Y/n] ' "$1"
+    read -r answer || answer=""
+    case "$answer" in ""|y|Y|yes|Yes|YES) return 0 ;; *) echo "Cancelled."; exit 1 ;; esac
+}
+
+check_writable() {
+    probe="$prefix"
+    while [ ! -e "$probe" ]; do probe="$(dirname "$probe")"; done
+    [ -w "$probe" ] || die "No permission to write to $prefix. Run with sudo, or choose another --prefix."
+}
+
+refresh_desktop() {
+    if has update-desktop-database; then
+        update-desktop-database -q "$prefix/share/applications" 2>/dev/null || true
+    fi
+    if has gtk-update-icon-cache && [ -f "$prefix/share/icons/hicolor/index.theme" ]; then
+        gtk-update-icon-cache -q -t -f "$prefix/share/icons/hicolor" 2>/dev/null || true
+    fi
+    touch "$prefix/share/icons/hicolor" 2>/dev/null || true   # nudge icon caches
+}
+
+# Removes the files listed in the manifest, then directories left empty.
+remove_installed_files() {
+    [ -f "$manifest" ] || return 0
+    while IFS= read -r file; do
+        [ -n "$file" ] && rm -f "$prefix/$file"
+    done < "$manifest"
+    rm -f "$manifest"
+    # Empty directories of ours (deepest first); shared ones stay if not empty.
+    find "$data_dir" -depth -type d -empty -exec rmdir {} \; 2>/dev/null || true
+    for dir in "$prefix"/share/icons/hicolor/*/apps; do
+        rmdir "$dir" 2>/dev/null && rmdir "$(dirname "$dir")" 2>/dev/null || true
+    done
+    for dir in share/icons/hicolor share/icons share/applications; do
+        rmdir "$prefix/$dir" 2>/dev/null || true
+    done
+}
+
+# --- uninstall -------------------------------------------------------------
+if [ "$action" = "uninstall" ]; then
+    [ -f "$manifest" ] || die "$APP is not installed in $prefix (no $manifest)."
+    check_writable
+    confirm "Remove $APP from $prefix?"
+    remove_installed_files
+    refresh_desktop
+    say "$APP was removed from $prefix."
+    exit 0
+fi
+
+# --- install ---------------------------------------------------------------
+case "$(uname -m)" in
+    @GC_ARCH@) ;;
+    *) warn "This installer was built for @GC_ARCH@, this machine is $(uname -m)." ;;
+esac
+
+check_writable
+if [ -f "$manifest" ]; then
+    confirm "Update $APP in $prefix to version $VERSION?"
+else
+    confirm "Install $APP $VERSION into $prefix?"
+fi
+
+has tar || die "tar is required"
+work="$(mktemp -d "${TMPDIR:-/tmp}/$NAME-install.XXXXXX")"
+trap 'rm -rf "$work"' EXIT INT TERM
+
+say "Unpacking"
+payload_line="$(awk '/^__PAYLOAD_BELOW__$/ { print NR + 1; exit }' "$0")"
+mkdir "$work/payload"
+tail -n +"$payload_line" "$0" | tar -xzf - -C "$work/payload" || die "The installer file is damaged; download it again."
+
+# The menu entry starts the app by its full path, so it works even when
+# $prefix/bin is not on PATH. Outside the standard locations the icon is
+# referenced by its path as well.
+sed -i "s|^Exec=.*|Exec=\"$executable\"|" "$work/payload/share/applications/$NAME.desktop"
+case "$prefix" in
+    /usr|/usr/local|"$HOME/.local") ;;
+    *) sed -i "s|^Icon=.*|Icon=$prefix/share/icons/hicolor/256x256/apps/$NAME.png|" \
+           "$work/payload/share/applications/$NAME.desktop" ;;
+esac
+
+say "Installing into $prefix"
+remove_installed_files            # files of a previous version
+mkdir -p "$data_dir"
+(cd "$work/payload" && find . -type f | sed 's|^\./||' | sort) > "$work/files.txt"
+while IFS= read -r file; do
+    mkdir -p "$(dirname "$prefix/$file")"
+    cp "$work/payload/$file" "$prefix/$file"
+    chmod 644 "$prefix/$file"
+done < "$work/files.txt"
+chmod 755 "$executable"
+
+# An uninstaller that does not need the .run file: this script without the payload.
+sed '/^__PAYLOAD_BELOW__$/q' "$0" > "$data_dir/installer.sh"
+cat > "$data_dir/uninstall.sh" <<UNINSTALL
+#!/bin/sh
+# Removes $APP from $prefix.
+exec sh "$data_dir/installer.sh" --uninstall --prefix "$prefix" "\$@"
+UNINSTALL
+chmod 755 "$data_dir/uninstall.sh"
+
+cp "$work/files.txt" "$manifest"
+printf 'share/%s/%s\n' "$NAME" installer.sh "$NAME" uninstall.sh "$NAME" installed-files.txt >> "$manifest"
+refresh_desktop
+
+# --- runtime libraries ---------------------------------------------------------
+# The app needs X11 and OpenGL libraries, which every desktop has; report any
+# that are missing (e.g. on a minimal or server installation).
+if has ldd; then
+    linkage="$(ldd "$executable" 2>&1 || true)"
+
+    # Built against a newer C library than this system has: the app cannot
+    # start here, so undo the installation instead of leaving a broken app.
+    needed_glibc="$(printf '%s\n' "$linkage" | grep -o "GLIBC_[0-9.]*' not found" | grep -o '[0-9][0-9.]*' | sort -t. -k1,1n -k2,2n | tail -n 1)"
+    if [ -n "$needed_glibc" ]; then
+        remove_installed_files
+        refresh_desktop
+        die "This build needs glibc $needed_glibc or newer, but this system has $(ldd --version 2>/dev/null | head -n 1 | grep -o '[0-9][0-9.]*$'). Nothing was installed. Update the system, or build the app from source with ./run.sh."
+    fi
+
+    missing="$(printf '%s\n' "$linkage" | awk '/=> not found/ { print $1 }' | tr '\n' ' ')"
+    if [ -n "$missing" ]; then
+        warn "Missing system libraries: $missing"
+        if   has apt-get; then hint="sudo apt-get install libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 libgl1"
+        elif has dnf;     then hint="sudo dnf install libX11 libXrandr libXcursor libXi systemd-libs mesa-libGL"
+        elif has pacman;  then hint="sudo pacman -S libx11 libxrandr libxcursor libxi systemd-libs libglvnd"
+        elif has zypper;  then hint="sudo zypper install libX11-6 libXrandr2 libXcursor1 libXi6 libudev1 Mesa-libGL1"
+        else hint=""; fi
+        [ -n "$hint" ] && warn "Install them with: $hint"
+    fi
+fi
+
+say "$APP $VERSION is installed."
+echo "    Start it from the applications menu, or run: $executable"
+case ":$PATH:" in
+    *":$prefix/bin:"*) echo "    or simply: $NAME" ;;
+esac
+uninstall_hint="sh $data_dir/uninstall.sh"
+[ "$(id -u)" -eq 0 ] && uninstall_hint="sudo $uninstall_hint"
+echo "    To uninstall: $uninstall_hint"
+exit 0
+__PAYLOAD_BELOW__

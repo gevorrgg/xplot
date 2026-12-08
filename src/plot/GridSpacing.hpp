@@ -1,0 +1,26 @@
+#pragma once
+
+/// @file GridSpacing.hpp
+/// @brief Choosing "nice" grid steps and formatting axis labels.
+
+#include <string>
+
+namespace gc::plot {
+
+/// Distance between grid lines in world units.
+struct GridSpacing {
+    double major;  ///< labelled lines
+    double minor;  ///< faint subdivisions between major lines
+};
+
+/// Picks the smallest major step of the form 1, 2 or 5 × 10ⁿ whose lines
+/// are at least @p minMajorPixels apart at the given scale. Major steps of
+/// 1 and 5 are split in 5 minor steps, a step of 2 in 4.
+[[nodiscard]] GridSpacing chooseGridSpacing(double pixelsPerUnit, double minMajorPixels = 90.0);
+
+/// Formats an axis label for @p value on a grid with step @p step:
+/// just enough decimals for the step, a real minus sign, and scientific
+/// notation (`2·10⁶`) for very large or small steps.
+[[nodiscard]] std::string formatTickLabel(double value, double step);
+
+}  // namespace gc::plot

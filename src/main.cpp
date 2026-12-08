@@ -1,0 +1,18 @@
+/// @file main.cpp
+/// @brief Entry point: runs the application and reports fatal errors.
+
+#include "app/Application.hpp"
+#include "app/ErrorDialog.hpp"
+
+#include <cstdlib>
+#include <exception>
+
+int main() {
+    try {
+        gc::Application app;
+        return app.run();
+    } catch (const std::exception& error) {
+        gc::showFatalError(error.what());
+        return EXIT_FAILURE;
+    }
+}

@@ -1,0 +1,105 @@
+#include "math/Expression.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <numbers>
+
+using gc::math::Expression;
+
+namespace {
+
+constexpr double kTolerance = 1e-9;
+
+/// Compiles @p source (which must be valid) and evaluates it at @p x.
+double eval(std::string_view source, double x) {
+    auto expression = Expression::compile(source);
+    if (!expression) {
+        ADD_FAILURE() << source << ": " << expression.error();
+        return std::nan("");
+    }
+    return (*expression)(x);
+}
+
+}  // namespace
+
+TEST(Expression, BasicArithmeticAndPowers) {
+    EXPECT_NEAR(eval("x^2", 3.0), 9.0, kTolerance);
+    EXPECT_NEAR(eval("1 + 2 * x", 4.0), 9.0, kTolerance);
+    EXPECT_NEAR(eval("(x + 1) / 2", 3.0), 2.0, kTolerance);
+}
+
+TEST(Expression, UnaryMinusBindsWeakerThanPower) {
+    EXPECT_NEAR(eval("-x^2", 2.0), -4.0, kTolerance);
+}
+
+TEST(Expression, BuiltInAndExtraFunctions) {
+    EXPECT_NEAR(eval("sin(pi/2)", 0.0), 1.0, kTolerance);
+    EXPECT_NEAR(eval("log10(x)", 100.0), 2.0, kTolerance);
+    EXPECT_NEAR(eval("ln(e)", 0.0), 1.0, kTolerance);
+    EXPECT_NEAR(eval("cbrt(x)", 27.0), 3.0, kTolerance);
+    EXPECT_NEAR(eval("floor(x)", 2.7), 2.0, kTolerance);
+    EXPECT_NEAR(eval("cot(x)", std::numbers::pi / 4), 1.0, kTolerance);
+    EXPECT_NEAR(eval("tau", 0.0), 2.0 * std::numbers::pi, kTolerance);
+}
+
+TEST(Expression, ImplicitMultiplication) {
+    EXPECT_NEAR(eval("2x", 3.0), 6.0, kTolerance);
+    EXPECT_NEAR(eval("3(x + 1)", 1.0), 6.0, kTolerance);
+    EXPECT_NEAR(eval("(x - 1)(x + 1)", 3.0), 8.0, kTolerance);
+    EXPECT_NEAR(eval("2pi", 0.0), 2.0 * std::numbers::pi, kTolerance);
+    EXPECT_NEAR(eval("2sin(x)", std::numbers::pi / 2), 2.0, kTolerance);
+    EXPECT_NEAR(eval("x(x + 1)", 2.0), 6.0, kTolerance);
+}
+
+TEST(Expression, ScientificNotationIsNotMultiplicationByE) {
+    EXPECT_NEAR(eval("1e3", 0.0), 1000.0, kTolerance);
+    EXPECT_NEAR(eval("2e", 0.0), 2.0 * std::numbers::e, kTolerance);
+}
+
+TEST(Expression, AcceptsDefinitionPrefixes) {
+    EXPECT_NEAR(eval("y = x + 1", 1.0), 2.0, kTolerance);
+    EXPECT_NEAR(eval("f(x) = 2x", 2.0), 4.0, kTolerance);
+}
+
+TEST(Expression, ComparisonsAreNotMistakenForDefinitions) {
+    EXPECT_NEAR(eval("x <= 1", 0.0), 1.0, kTolerance);
+    EXPECT_NEAR(eval("x == 2", 2.0), 1.0, kTolerance);
+}
+
+TEST(Expression, ReadmeExamplesWork) {
+    EXPECT_NEAR(eval("x > 0 ? ln(x) : 0", std::numbers::e), 1.0, kTolerance);
+    EXPECT_NEAR(eval("x > 0 ? ln(x) : 0", -1.0), 0.0, kTolerance);
+    EXPECT_NEAR(eval("x sin(x)", std::numbers::pi / 2), std::numbers::pi / 2, kTolerance);
+    EXPECT_NEAR(eval("min(x, 2, 3)", 5.0), 2.0, kTolerance);
+    EXPECT_NEAR(eval("y = 3cos(2x)/x", std::numbers::pi), 3.0 / std::numbers::pi, kTolerance);
+}
+
+TEST(Expression, UndefinedPointsGiveNanOrInfinityNotExceptions) {
+    EXPECT_TRUE(std::isnan(eval("sqrt(x)", -1.0)));
+    EXPECT_FALSE(std::isfinite(eval("1/x", 0.0)));
+}
+
+class ExpressionSyntaxError : public testing::TestWithParam<const char*> {};
+
+TEST_P(ExpressionSyntaxError, IsReportedWithAMessage) {
+    const auto result = Expression::compile(GetParam());
+    ASSERT_FALSE(result.has_value());
+    EXPECT_FALSE(result.error().empty());
+}
+
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, ExpressionSyntaxError,
+                         testing::Values("x +", "sin(x", "foo(x)", "a + 1", "", "2 3"));
+
+TEST(Expression, StaysValidAfterBeingMoved) {
+    auto compiled = Expression::compile("x + 1");
+    ASSERT_TRUE(compiled.has_value());
+    const Expression moved = std::move(*compiled);
+    EXPECT_NEAR(moved(1.0), 2.0, kTolerance);
+}
+
+TEST(ToParserSyntax, MakesImplicitMultiplicationExplicit) {
+    EXPECT_EQ(gc::math::toParserSyntax("2x"), "2*x");
+    EXPECT_EQ(gc::math::toParserSyntax("y = 3(x+1)"), "3*(x+1)");
+    EXPECT_EQ(gc::math::toParserSyntax("sin(x)cos(x)"), "sin(x)*cos(x)");
+}

@@ -1,0 +1,92 @@
+#include "plot/Viewport.hpp"
+
+#include <gtest/gtest.h>
+
+using gc::plot::Viewport;
+
+namespace {
+
+class ViewportTest : public testing::Test {
+protected:
+    ViewportTest() { viewport.setCanvas({{100.0f, 0.0f}, {800.0f, 600.0f}}); }
+
+    Viewport viewport;
+};
+
+}  // namespace
+
+TEST_F(ViewportTest, OriginStartsAtCanvasCentre) {
+    const sf::Vector2f origin = viewport.toScreen({0.0, 0.0});
+    EXPECT_FLOAT_EQ(origin.x, 500.0f);
+    EXPECT_FLOAT_EQ(origin.y, 300.0f);
+}
+
+TEST_F(ViewportTest, WorldYPointsUpScreenYPointsDown) {
+    EXPECT_LT(viewport.toScreenY(1.0), viewport.toScreenY(0.0));
+    EXPECT_GT(viewport.toScreenX(1.0), viewport.toScreenX(0.0));
+}
+
+TEST_F(ViewportTest, ToWorldInvertsToScreen) {
+    const gc::plot::Vec2d world = viewport.toWorld(viewport.toScreen({1.5, -2.25}));
+    EXPECT_NEAR(world.x, 1.5, 1e-6);
+    EXPECT_NEAR(world.y, -2.25, 1e-6);
+}
+
+TEST_F(ViewportTest, PanningMovesContentWithTheMouse) {
+    const sf::Vector2f before = viewport.toScreen({1.0, 1.0});
+    viewport.pan({30.0f, -20.0f});
+    const sf::Vector2f after = viewport.toScreen({1.0, 1.0});
+    EXPECT_NEAR(after.x - before.x, 30.0, 1e-4);
+    EXPECT_NEAR(after.y - before.y, -20.0, 1e-4);
+}
+
+TEST_F(ViewportTest, ZoomKeepsPointUnderCursorInPlace) {
+    const sf::Vector2f anchor{650.0f, 200.0f};
+    const gc::plot::Vec2d anchored = viewport.toWorld(anchor);
+
+    viewport.zoom(anchor, 1.6);
+    for (int frame = 0; frame < 120; ++frame) viewport.update(1.0 / 60.0);
+
+    EXPECT_GT(viewport.scale(), Viewport::kDefaultScale);
+    const sf::Vector2f after = viewport.toScreen(anchored);
+    EXPECT_NEAR(after.x, anchor.x, 0.05);
+    EXPECT_NEAR(after.y, anchor.y, 0.05);
+}
+
+TEST_F(ViewportTest, ZoomFactorsAccumulateAndReachTheTarget) {
+    viewport.zoom(viewport.canvasCenter(), 2.0);
+    viewport.zoom(viewport.canvasCenter(), 1.5);
+    for (int frame = 0; frame < 300; ++frame) viewport.update(1.0 / 60.0);
+    EXPECT_NEAR(viewport.scale(), Viewport::kDefaultScale * 3.0, 1e-6);
+}
+
+TEST_F(ViewportTest, InvalidZoomFactorsAreIgnored) {
+    viewport.zoom(viewport.canvasCenter(), 0.0);
+    viewport.zoom(viewport.canvasCenter(), -2.0);
+    viewport.update(1.0);
+    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale);
+}
+
+TEST_F(ViewportTest, ResetReturnsToDefaultView) {
+    viewport.pan({123.0f, 45.0f});
+    viewport.zoom({300.0f, 300.0f}, 0.5);
+    viewport.update(1.0);
+    viewport.reset();
+    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale);
+    EXPECT_NEAR(viewport.toScreenX(0.0), 500.0, 1e-9);
+}
+
+TEST_F(ViewportTest, ImmediateZoomAppliesAtOnceAroundTheAnchor) {
+    const sf::Vector2f anchor{300.0f, 450.0f};
+    const gc::plot::Vec2d anchored = viewport.toWorld(anchor);
+
+    viewport.zoomImmediately(anchor, 2.0);
+
+    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale * 2.0);
+    const sf::Vector2f after = viewport.toScreen(anchored);
+    EXPECT_NEAR(after.x, anchor.x, 1e-3);
+    EXPECT_NEAR(after.y, anchor.y, 1e-3);
+
+    viewport.update(1.0);  // nothing left to animate
+    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale * 2.0);
+}

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Graphing Calculator
+GenericName=Function Plotter
+Comment=Plot functions of x with typeset formulas
+Exec=graphing-calculator
+Icon=graphing-calculator
+Terminal=false
+Categories=Education;Science;Math;
+Keywords=graph;plot;function;math;calculator;
+StartupWMClass=graphing-calculator

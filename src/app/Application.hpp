@@ -1,0 +1,62 @@
+#pragma once
+
+/// @file Application.hpp
+/// @brief The main window and its event loop.
+
+#include "app/PinchGesture.hpp"
+#include "plot/GraphList.hpp"
+#include "plot/PlotRenderer.hpp"
+#include "plot/Viewport.hpp"
+#include "ui/Fonts.hpp"
+#include "ui/ImGuiSession.hpp"
+#include "ui/Sidebar.hpp"
+
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/System/Clock.hpp>
+#include <SFML/Window/Event.hpp>
+
+#include <filesystem>
+#include <optional>
+
+namespace gc {
+
+/// Owns the window, the model and the views, and runs the main loop.
+///
+/// Each frame: process input → update the zoom animation → build the UI →
+/// draw the plot → draw the UI on top.
+class Application {
+public:
+    /// Opens the window and loads all resources.
+    /// @throws std::runtime_error / sf::Exception if resources are missing.
+    Application();
+
+    /// Runs until the window is closed. Returns the process exit code.
+    int run();
+
+private:
+    void processEvents();
+    void handlePlotInput(const sf::Event& event);
+    void handlePinch(const Pinch& pinch);
+    void onResize(sf::Vector2u size);
+    void renderFrame();
+
+    /// The plot takes the whole window except the sidebar.
+    void updateCanvas();
+
+    std::filesystem::path m_assets;
+    sf::RenderWindow m_window;
+    float m_pixelScale;        ///< physical pixels per logical point (2 on Retina / 4K)
+    ui::ImGuiSession m_imgui;  // must be created after the window, destroyed before it
+    PinchGestureSource m_pinch;
+    ui::Fonts m_fonts;
+    ui::Sidebar m_sidebar;
+    plot::PlotRenderer m_renderer;
+
+    plot::GraphList m_graphs;
+    plot::Viewport m_viewport;
+
+    std::optional<sf::Vector2f> m_dragAnchor;  ///< last mouse position while panning
+    sf::Clock m_frameClock;
+};
+
+}  // namespace gc
