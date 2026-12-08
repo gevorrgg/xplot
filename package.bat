@@ -1,6 +1,6 @@
 @echo off
 rem Builds the Windows installer: installs the build tools if needed, compiles
-rem the app and writes build\packages\Graphing Calculator-<version>-Windows.exe.
+rem the app and writes build\packages\XPlot-<version>-Windows.exe.
 rem Double-click it, or run it from a terminal. See package.ps1 for details.
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0package.ps1" %*

@@ -1,4 +1,4 @@
-# Graphing Calculator
+# XPlot
 
 An interactive function plotter written in C++23. Type functions on the keyboard,
 see them typeset in a proper math font, and plot as many as you like — each in its
@@ -90,13 +90,13 @@ The build produces a native desktop application:
 
 | Platform | Result                                                         |
 |----------|----------------------------------------------------------------|
-| macOS    | `build/src/Graphing Calculator.app` — double-click it in Finder |
-| Windows  | `build\src\GraphingCalculator.exe` — no console window         |
-| Linux    | `build/src/graphing-calculator`                                 |
+| macOS    | `build/src/XPlot.app` — double-click it in Finder |
+| Windows  | `build\src\XPlot.exe` — no console window         |
+| Linux    | `build/src/xplot`                                 |
 
 ```bash
-open "build/src/Graphing Calculator.app"   # macOS
-./build/src/graphing-calculator             # Linux
+open "build/src/XPlot.app"   # macOS
+./build/src/xplot             # Linux
 ```
 
 The fonts (`assets/`) are copied into the bundle on macOS and next to the
@@ -109,16 +109,16 @@ One command builds the app and its installers into `build/packages/`. Like
 
 | Platform | Command                    | Result                                             |
 |----------|----------------------------|----------------------------------------------------|
-| macOS    | `./package.sh`             | `Graphing Calculator-2.0.0-macOS.dmg`              |
-| Windows  | `package.bat` (double-click) or `.\package.ps1` | `Graphing Calculator-2.0.0-Windows.exe` (installer), `…-Windows.zip` (portable) |
-| Linux    | `./package.sh`             | `graphing-calculator-2.0.0-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
+| macOS    | `./package.sh`             | `XPlot-2.0.0-macOS.dmg`              |
+| Windows  | `package.bat` (double-click) or `.\package.ps1` | `XPlot-2.0.0-Windows.exe` (installer), `…-Windows.zip` (portable) |
+| Linux    | `./package.sh`             | `xplot-2.0.0-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
 
 With the tools already installed, `cmake --build build --target package` does the same.
 
 **macOS** — open the `.dmg` and drag the app to Applications. The app is signed
 ad hoc, not notarized: the first time you open a downloaded copy, right-click it
 and choose **Open** (or run
-`xattr -dr com.apple.quarantine "/Applications/Graphing Calculator.app"`).
+`xattr -dr com.apple.quarantine "/Applications/XPlot.app"`).
 Requires macOS 13.3 or newer.
 
 **Windows** — `package.bat` installs Visual Studio Build Tools (C++), CMake and
@@ -131,16 +131,16 @@ the Visual C++ runtime, so the target PC needs nothing else. Windows 10 or newer
 **Linux** — the `.run` installer works on any distribution:
 
 ```bash
-sh graphing-calculator-2.0.0-linux-x86_64.run        # for you, into ~/.local (no root)
-sudo sh graphing-calculator-2.0.0-linux-x86_64.run   # for all users, into /usr/local
-sh graphing-calculator-2.0.0-linux-x86_64.run --help # --prefix DIR, --uninstall, --yes
+sh xplot-2.0.0-linux-x86_64.run        # for you, into ~/.local (no root)
+sudo sh xplot-2.0.0-linux-x86_64.run   # for all users, into /usr/local
+sh xplot-2.0.0-linux-x86_64.run --help # --prefix DIR, --uninstall, --yes
 ```
 
 It adds a menu entry and icons, checks that the system's X11/OpenGL libraries
 are present, and leaves an uninstaller at
-`<prefix>/share/graphing-calculator/uninstall.sh`. The `.deb`/`.rpm` install into
-`/usr` through the package manager (`sudo apt install ./graphing-calculator_*.deb`,
-`sudo dnf install ./graphing-calculator-*.rpm`), which also pulls in the libraries.
+`<prefix>/share/xplot/uninstall.sh`. The `.deb`/`.rpm` install into
+`/usr` through the package manager (`sudo apt install ./xplot_*.deb`,
+`sudo dnf install ./xplot-*.rpm`), which also pulls in the libraries.
 The C++ runtime is linked into the binary, so it runs on distributions with an
 older compiler than the build machine. It does need a glibc at least as new as
 the build machine's, so build on the oldest distribution you want to support
@@ -224,7 +224,7 @@ Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos
 ## Project layout
 
 ```
-graphical_calculator/
+xplot/
 ├── CMakeLists.txt              top-level CMake: options, subdirectories
 ├── cmake/
 │   ├── Dependencies.cmake      FetchContent: SFML, ImGui, ImGui-SFML, muparser, GoogleTest

@@ -2,8 +2,8 @@
 # Installs every dependency, builds the app in Release mode and creates the
 # platform's installers in build/packages/:
 #
-#   macOS    Graphing Calculator-<version>-macOS.dmg
-#   Linux    graphing-calculator-<version>-linux-<arch>.run   (universal installer)
+#   macOS    XPlot-<version>-macOS.dmg
+#   Linux    xplot-<version>-linux-<arch>.run   (universal installer)
 #            .deb, and .rpm on Fedora/openSUSE
 #
 # On Windows use package.bat (or package.ps1) instead.
@@ -24,7 +24,7 @@ case "$PLATFORM" in
     zypper) install_packages rpm-build ;;
 esac
 
-build_target graphing_calculator
+build_target xplot
 
 log "Creating installers"
 (cd "$BUILD_DIR" && "$CPACK" -C "$BUILD_TYPE")

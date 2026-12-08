@@ -25,7 +25,7 @@ std::filesystem::path findAssetsDirectory() {
     if (const auto exe = platform::executableDirectory()) {
         candidates.push_back(*exe / ".." / "Resources" / "assets");                     // macOS .app
         candidates.push_back(*exe / "assets");                                          // Windows, build tree
-        candidates.push_back(*exe / ".." / "share" / "graphing-calculator" / "assets");  // Linux install
+        candidates.push_back(*exe / ".." / "share" / "xplot" / "assets");  // Linux install
     }
     candidates.push_back(std::filesystem::current_path() / "assets");
     candidates.push_back(GC_ASSETS_DIR);  // the source tree, for development builds

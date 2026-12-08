@@ -6,13 +6,13 @@
 # The header finds the line after its "__PAYLOAD_BELOW__" marker and pipes the
 # rest of the file into tar.
 
-# The staged tree contains <prefix>/bin/graphing-calculator; find <prefix>.
+# The staged tree contains <prefix>/bin/xplot; find <prefix>.
 file(GLOB_RECURSE staged_files LIST_DIRECTORIES false "${CPACK_TOPLEVEL_DIRECTORY}/*")
-list(FILTER staged_files INCLUDE REGEX "/bin/graphing-calculator$")
+list(FILTER staged_files INCLUDE REGEX "/bin/xplot$")
 list(LENGTH staged_files count)
 if(NOT count EQUAL 1)
     file(GLOB_RECURSE everything RELATIVE "${CPACK_TOPLEVEL_DIRECTORY}" "${CPACK_TOPLEVEL_DIRECTORY}/*")
-    message(FATAL_ERROR "Expected one staged bin/graphing-calculator in "
+    message(FATAL_ERROR "Expected one staged bin/xplot in "
                         "${CPACK_TOPLEVEL_DIRECTORY}, found ${count}. Staged files:\n${everything}")
 endif()
 set(staged_executables "${staged_files}")

@@ -1,14 +1,14 @@
 #!/bin/sh
-# Graphing Calculator @GC_VERSION@ — installer for Linux (any distribution).
+# XPlot @GC_VERSION@ — installer for Linux (any distribution).
 #
-#   sh graphing-calculator-@GC_VERSION@-linux-*.run             install for you (~/.local)
-#   sudo sh graphing-calculator-@GC_VERSION@-linux-*.run        install for all users (/usr/local)
+#   sh xplot-@GC_VERSION@-linux-*.run             install for you (~/.local)
+#   sudo sh xplot-@GC_VERSION@-linux-*.run        install for all users (/usr/local)
 #
 # Options:
 #   --prefix DIR   install into DIR (bin/ and share/ are created inside it)
 #   --uninstall    remove the application (same --prefix / sudo as for installing);
 #                  an installed copy can also be removed with
-#                  <prefix>/share/graphing-calculator/uninstall.sh
+#                  <prefix>/share/xplot/uninstall.sh
 #   --yes, -y      do not ask for confirmation
 #   --help, -h     show this help
 #
@@ -16,9 +16,9 @@
 # removes exactly what was installed.
 set -eu
 
-APP="Graphing Calculator"
+APP="XPlot"
 VERSION="@GC_VERSION@"
-NAME="graphing-calculator"
+NAME="xplot"
 
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }

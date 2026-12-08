@@ -11,7 +11,7 @@ namespace gc {
 ///  1. next to the executable, wherever the package put it —
 ///     `Contents/Resources/assets` in a macOS .app bundle,
 ///     `assets` beside the .exe on Windows and in the build tree,
-///     `share/graphing-calculator/assets` in a Linux install;
+///     `share/xplot/assets` in a Linux install;
 ///  2. `./assets` in the working directory;
 ///  3. the source tree the program was built from (development builds).
 /// @throws std::runtime_error if none contains the fonts.

@@ -6,7 +6,7 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(GraphingCalculator
+project(XPlot
     VERSION 2.0.0
     DESCRIPTION "Interactive function plotter built on SFML, Dear ImGui and muparser"
     LANGUAGES CXX
@@ -29,14 +29,14 @@ option(GC_BUILD_DOCS "Add a 'docs' target that runs Doxygen (if installed)" ON)
 option(GC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 # Names of the application on each platform.
-set(GC_APP_NAME "Graphing Calculator")
-set(GC_BUNDLE_IDENTIFIER "org.graphing-calculator.app")
+set(GC_APP_NAME "XPlot")
+set(GC_BUNDLE_IDENTIFIER "org.xplot.app")
 if(APPLE)
-    set(GC_APP_EXECUTABLE "${GC_APP_NAME}")       # → "Graphing Calculator.app"
+    set(GC_APP_EXECUTABLE "${GC_APP_NAME}")  # → "XPlot.app"
 elseif(WIN32)
-    set(GC_APP_EXECUTABLE "GraphingCalculator")   # → GraphingCalculator.exe
+    set(GC_APP_EXECUTABLE "XPlot")             # → XPlot.exe
 else()
-    set(GC_APP_EXECUTABLE "graphing-calculator")  # → /usr/bin/graphing-calculator
+    set(GC_APP_EXECUTABLE "xplot")             # → /usr/bin/xplot
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")

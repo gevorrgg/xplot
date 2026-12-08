@@ -3,14 +3,14 @@
 #   cmake --build build --target package      (or ./package.sh, package.bat)
 #
 # produces, in build/packages/:
-#   macOS    Graphing Calculator-<version>-macOS.dmg     drag-to-Applications disk image
-#   Windows  Graphing Calculator-<version>-Windows.exe   installer (NSIS): Program Files,
+#   macOS    XPlot-<version>-macOS.dmg     drag-to-Applications disk image
+#   Windows  XPlot-<version>-Windows.exe   installer (NSIS): Program Files,
 #                                                        Start menu, desktop shortcut,
 #                                                        uninstaller in "Apps & features"
-#            Graphing Calculator-<version>-Windows.zip   portable version
-#   Linux    graphing-calculator-<version>-linux-<arch>.run   universal installer
-#            graphing-calculator_<version>_<arch>.deb         Debian, Ubuntu, Mint…
-#            graphing-calculator-<version>-1.<arch>.rpm       Fedora, openSUSE… (needs rpmbuild)
+#            XPlot-<version>-Windows.zip   portable version
+#   Linux    xplot-<version>-linux-<arch>.run   universal installer
+#            xplot_<version>_<arch>.deb         Debian, Ubuntu, Mint…
+#            xplot-<version>-1.<arch>.rpm       Fedora, openSUSE… (needs rpmbuild)
 #
 # Third-party libraries are linked statically (FetchContent builds them as
 # static libraries and EXCLUDE_FROM_ALL keeps their own install rules out), so
@@ -23,11 +23,11 @@ set(GC_PACKAGING_DIR ${PROJECT_SOURCE_DIR}/packaging)
 # ---------------------------------------------------------------------------
 if(APPLE)
     # The bundle is self-contained: assets and icon are already inside it.
-    install(TARGETS graphing_calculator BUNDLE DESTINATION .)
+    install(TARGETS xplot BUNDLE DESTINATION .)
 
 elseif(WIN32)
-    # Portable layout: GraphingCalculator.exe with assets/ next to it.
-    install(TARGETS graphing_calculator RUNTIME DESTINATION .)
+    # Portable layout: XPlot.exe with assets/ next to it.
+    install(TARGETS xplot RUNTIME DESTINATION .)
     install(DIRECTORY ${PROJECT_SOURCE_DIR}/assets/ DESTINATION assets)
 
     # Ship the Visual C++ runtime DLLs next to the executable ("app-local"
@@ -38,15 +38,15 @@ elseif(WIN32)
 else()
     # Freedesktop layout (/usr or /usr/local).
     include(GNUInstallDirs)
-    install(TARGETS graphing_calculator RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS xplot RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY ${PROJECT_SOURCE_DIR}/assets/
-            DESTINATION ${CMAKE_INSTALL_DATADIR}/graphing-calculator/assets)
-    install(FILES ${GC_PACKAGING_DIR}/linux/graphing-calculator.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/xplot/assets)
+    install(FILES ${GC_PACKAGING_DIR}/linux/xplot.desktop
             DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     foreach(size 16 32 48 64 128 256 512)
         install(FILES ${GC_PACKAGING_DIR}/icons/icon-${size}.png
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps
-                RENAME graphing-calculator.png)
+                RENAME xplot.png)
     endforeach()
 endif()
 
@@ -54,7 +54,7 @@ endif()
 # CPack
 # ---------------------------------------------------------------------------
 set(CPACK_PACKAGE_NAME "${GC_APP_NAME}")
-set(CPACK_PACKAGE_VENDOR "Graphing Calculator contributors")
+set(CPACK_PACKAGE_VENDOR "XPlot contributors")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "${GC_APP_NAME}")
@@ -104,11 +104,11 @@ elseif(WIN32)
         "Delete '$DESKTOP\\${GC_APP_NAME}.lnk'")
 
 else()
-    # File names without spaces, e.g. graphing-calculator-2.0.0-linux-x86_64.
+    # File names without spaces, e.g. xplot-2.0.0-linux-x86_64.
     set(CPACK_PACKAGE_FILE_NAME
-        "graphing-calculator-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
+        "xplot-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
     set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
-    set(CPACK_PACKAGE_CONTACT "Graphing Calculator contributors")
+    set(CPACK_PACKAGE_CONTACT "XPlot contributors")
     set(CPACK_PACKAGE_DESCRIPTION
         "Plot several functions of x at once, typed from the keyboard and shown as typeset formulas.")
 
@@ -122,7 +122,7 @@ else()
 
     # .deb — CPack writes it itself; dpkg-shlibdeps (from dpkg-dev), when
     # present, derives the exact library dependencies from the binary.
-    set(CPACK_DEBIAN_PACKAGE_NAME graphing-calculator)
+    set(CPACK_DEBIAN_PACKAGE_NAME xplot)
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SECTION math)
     find_program(GC_DPKG dpkg)
@@ -147,7 +147,7 @@ else()
     find_program(GC_RPMBUILD rpmbuild)
     if(GC_RPMBUILD)
         list(APPEND CPACK_GENERATOR RPM)
-        set(CPACK_RPM_PACKAGE_NAME graphing-calculator)
+        set(CPACK_RPM_PACKAGE_NAME xplot)
         set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
         set(CPACK_RPM_PACKAGE_GROUP "Applications/Engineering")
         # Directories owned by the system's filesystem package.

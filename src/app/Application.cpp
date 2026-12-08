@@ -46,7 +46,7 @@ constexpr sf::Vector2u kMinimumSize{760, 480};
 constexpr unsigned kAntialiasing = 8;
 
 sf::RenderWindow createWindow() {
-    constexpr std::string_view kTitle = "Graphing Calculator";
+    constexpr std::string_view kTitle = "XPlot";
 
     sf::ContextSettings settings;
     settings.antiAliasingLevel = kAntialiasing;

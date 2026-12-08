@@ -304,7 +304,7 @@ One frame:
 
 - `Assets` finds the fonts relative to the executable (`platform::executableDirectory`): `../Resources/assets`
   (macOS bundle), `assets/` next to it (Windows, build tree),
-  `../share/graphing-calculator/assets` (Linux install), then the working
+  `../share/xplot/assets` (Linux install), then the working
   directory and the source tree.
 - `main.cpp` reports startup failures with `platform::showFatalError` — a native dialog
   (`NSAlert` on macOS, `MessageBox` on Windows, stderr on Linux), since a

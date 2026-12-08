@@ -98,14 +98,14 @@ endif()
 gc_enable_warnings(gc_platform)
 
 # ---------------------------------------------------------------------------
-# graphing_calculator — the desktop application: window, event loop and UI.
+# xplot — the desktop application: window, event loop and UI.
 #
 # Built as a native app on each platform:
-#   macOS    "Graphing Calculator.app" bundle (icon, Info.plist, assets inside)
-#   Windows  GraphingCalculator.exe, GUI subsystem (no console), icon + version
-#   Linux    graphing-calculator executable + .desktop entry when installed
+#   macOS    "XPlot.app" bundle (icon, Info.plist, assets inside)
+#   Windows  XPlot.exe, GUI subsystem (no console), icon + version
+#   Linux    xplot executable + .desktop entry when installed
 # ---------------------------------------------------------------------------
-add_executable(graphing_calculator
+add_executable(xplot
     main.cpp
     app/Application.cpp
     app/Assets.cpp
@@ -116,19 +116,19 @@ add_executable(graphing_calculator
     ui/HoverLabel.cpp
     ui/Cursor.cpp
 )
-set_target_properties(graphing_calculator PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
-target_link_libraries(graphing_calculator PRIVATE gc_plot gc_platform ImGui-SFML::ImGui-SFML)
-target_compile_definitions(graphing_calculator PRIVATE
+set_target_properties(xplot PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
+target_link_libraries(xplot PRIVATE gc_plot gc_platform ImGui-SFML::ImGui-SFML)
+target_compile_definitions(xplot PRIVATE
     GC_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
 )
-gc_enable_warnings(graphing_calculator)
+gc_enable_warnings(xplot)
 
 if(APPLE)
     # The .app bundle.
     set(icon ${PROJECT_SOURCE_DIR}/packaging/macos/AppIcon.icns)
-    target_sources(graphing_calculator PRIVATE ${icon})
+    target_sources(xplot PRIVATE ${icon})
     set_source_files_properties(${icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    set_target_properties(graphing_calculator PROPERTIES
+    set_target_properties(xplot PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in
         MACOSX_BUNDLE_BUNDLE_NAME "${GC_APP_NAME}"
@@ -138,9 +138,9 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_COPYRIGHT "Open source"
     )
-    set(assets_destination $<TARGET_BUNDLE_CONTENT_DIR:graphing_calculator>/Resources/assets)
+    set(assets_destination $<TARGET_BUNDLE_CONTENT_DIR:xplot>/Resources/assets)
 else()
-    set(assets_destination $<TARGET_FILE_DIR:graphing_calculator>/assets)
+    set(assets_destination $<TARGET_FILE_DIR:xplot>/assets)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -154,7 +154,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Cla
         GC_HAVE_STATIC_LIBSTDCXX)
     unset(CMAKE_REQUIRED_LINK_OPTIONS)
     if(GC_HAVE_STATIC_LIBSTDCXX)
-        target_link_options(graphing_calculator PRIVATE -static-libstdc++ -static-libgcc)
+        target_link_options(xplot PRIVATE -static-libstdc++ -static-libgcc)
     else()
         message(STATUS "Static libstdc++ not found: the app uses the system's libstdc++")
     endif()
@@ -162,18 +162,18 @@ endif()
 
 if(WIN32)
     # A GUI application: no console window. SFML::Main provides WinMain().
-    set_target_properties(graphing_calculator PROPERTIES WIN32_EXECUTABLE TRUE)
-    target_link_libraries(graphing_calculator PRIVATE SFML::Main)
+    set_target_properties(xplot PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_libraries(xplot PRIVATE SFML::Main)
 
     set(GC_WINDOWS_ICON ${PROJECT_SOURCE_DIR}/packaging/windows/app.ico)
     configure_file(${PROJECT_SOURCE_DIR}/packaging/windows/app.rc.in
                    ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)
-    target_sources(graphing_calculator PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/app.rc)
+    target_sources(xplot PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/app.rc)
 endif()
 
 # Put the assets where the app looks for them first (inside the bundle on
 # macOS, next to the executable elsewhere), so the build is runnable as is.
-add_custom_command(TARGET graphing_calculator POST_BUILD
+add_custom_command(TARGET xplot POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/assets "${assets_destination}"
     COMMENT "Copying assets into the application"
 )
@@ -181,8 +181,8 @@ add_custom_command(TARGET graphing_calculator POST_BUILD
 if(APPLE)
     # Re-sign after the assets were added so the bundle's ad-hoc signature is
     # valid (required to launch on Apple Silicon).
-    add_custom_command(TARGET graphing_calculator POST_BUILD
-        COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:graphing_calculator>"
+    add_custom_command(TARGET xplot POST_BUILD
+        COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:xplot>"
         COMMENT "Signing the app bundle (ad hoc)"
     )
 endif()
@@ -193,5 +193,5 @@ endif()
 get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(NOT multi_config)
     file(GENERATE OUTPUT ${PROJECT_BINARY_DIR}/app-path.txt
-         CONTENT "$<TARGET_FILE:graphing_calculator>")
+         CONTENT "$<TARGET_FILE:xplot>")
 endif()

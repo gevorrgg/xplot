@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs every build dependency, builds Graphing Calculator and creates
+    Installs every build dependency, builds XPlot and creates
     the Windows installer.
 
 .DESCRIPTION
@@ -14,10 +14,10 @@
     The C++ libraries (SFML, ImGui, muparser) are downloaded by CMake.
     The results are written to build\packages:
 
-      Graphing Calculator-<version>-Windows.exe   installer: Program Files,
+      XPlot-<version>-Windows.exe   installer: Program Files,
                                                   Start menu and desktop
                                                   shortcuts, uninstaller
-      Graphing Calculator-<version>-Windows.zip   portable version
+      XPlot-<version>-Windows.zip   portable version
 
 .EXAMPLE
     .\package.ps1
@@ -174,7 +174,7 @@ Write-Step 'Configuring (the first run downloads SFML, ImGui and muparser)'
 Invoke-Native $cmake @('-S', $PSScriptRoot, '-B', $BuildDir, '-A', $architecture, '-DGC_BUILD_TESTS=OFF')
 
 Write-Step 'Building (the first build takes a few minutes)'
-Invoke-Native $cmake @('--build', $BuildDir, '--config', $Config, '--target', 'graphing_calculator', '--parallel')
+Invoke-Native $cmake @('--build', $BuildDir, '--config', $Config, '--target', 'xplot', '--parallel')
 
 Write-Step 'Creating the installer'
 Push-Location $BuildDir
