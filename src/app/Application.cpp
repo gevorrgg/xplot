@@ -8,6 +8,7 @@
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
 #include "plot/Zoom.hpp"
+#include "ui/Cursor.hpp"
 #include "ui/HoverLabel.hpp"
 
 #include <SFML/Graphics/View.hpp>
@@ -69,7 +70,8 @@ Application::Application()
       m_fonts(ui::loadFonts(m_assets / "fonts", m_pixelScale)),
       m_sidebar(m_fonts, m_pixelScale,
                 platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
-                                                   : ui::Sidebar::Placement::Docked),
+                                                   : ui::Sidebar::Placement::Docked,
+                std::string(platform::shortcutModifierName()) + "+B"),
       m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
       m_viewport(m_pixelScale) {
     // Everything is drawn in physical pixels. macOS already sizes the window
@@ -160,6 +162,14 @@ void Application::handlePlotInput(const sf::Event& event) {
             m_viewport.zoom(position, plot::zoom::factor(wheel->delta * plot::zoom::kPerWheelNotch));
         }
     } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
+        // Cmd+B on macOS (Ctrl+B elsewhere) shows or hides the sidebar,
+        // even while typing: no text field uses it. The physical key counts,
+        // so it works in any layout (in a Russian one, B types "и").
+        const bool keyB = key->scancode == sf::Keyboard::Scancode::B || key->code == sf::Keyboard::Key::B;
+        if (keyB && (key->system || key->control)) {
+            m_sidebar.toggle();
+            return;
+        }
         if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
         const sf::Vector2f center = m_viewport.focusCenter();
         switch (key->code) {
@@ -233,7 +243,7 @@ bool Application::isOnPlot(sf::Vector2f position) const {
     // received while the window has focus, so until then it believes the
     // cursor is at (0, 0) — over the sidebar — and claims every event.
     const sf::Vector2f window(m_window.getSize());
-    return m_viewport.contains(position) && !m_sidebar.bounds(window).contains(position) &&
+    return m_viewport.contains(position) && !m_sidebar.covers(position, window) &&
            !isImGuiPopupOpen();
 }
 
@@ -270,6 +280,8 @@ void Application::renderFrame() {
     if (activeHandle) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
     m_sidebar.draw(m_graphs, m_viewport, m_basis, m_showBasisVectors, cursor);
+    updateCanvas();  // the sidebar may be sliding in or out
+    ui::usePointerOverClickableItems();
     if (highlight) ui::drawHoverLabel(*highlight, m_fonts, m_pixelScale);
 
     m_window.clear(plot::canvas::kBackground);

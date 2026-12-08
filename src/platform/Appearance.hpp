@@ -10,4 +10,8 @@ namespace gc::platform {
 /// the window edge (Windows, Linux desktops). One implementation per OS.
 [[nodiscard]] bool prefersFloatingSidebar();
 
+/// How the platform names the key that goes with letters in shortcuts:
+/// "Cmd" on macOS, "Ctrl" elsewhere — for hints such as "Cmd+B".
+[[nodiscard]] const char* shortcutModifierName();
+
 }  // namespace gc::platform

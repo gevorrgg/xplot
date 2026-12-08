@@ -6,4 +6,6 @@ namespace gc::platform {
 
 bool prefersFloatingSidebar() { return true; }
 
+const char* shortcutModifierName() { return "Cmd"; }
+
 }  // namespace gc::platform

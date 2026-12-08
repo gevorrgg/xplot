@@ -114,6 +114,7 @@ add_executable(graphing_calculator
     ui/Theme.cpp
     ui/Sidebar.cpp
     ui/HoverLabel.cpp
+    ui/Cursor.cpp
 )
 set_target_properties(graphing_calculator PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
 target_link_libraries(graphing_calculator PRIVATE gc_plot gc_platform ImGui-SFML::ImGui-SFML)

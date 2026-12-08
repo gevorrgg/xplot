@@ -63,10 +63,12 @@ public:
 
     /// Sets the screen rectangle the plot occupies and the part of it that
     /// is not covered (@p focus, inside @p canvas).
-    void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus) {
-        m_canvas = canvas;
-        m_focus = focus;
-    }
+    ///
+    /// Everything already on screen stays where it is: the world point at
+    /// the new focus centre is adjusted to match. So a sidebar sliding away,
+    /// or a window being resized, reveals more of the plane instead of
+    /// shifting it. (The first call simply centres the origin.)
+    void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus);
 
     [[nodiscard]] const sf::FloatRect& canvas() const { return m_canvas; }
     [[nodiscard]] const sf::FloatRect& focus() const { return m_focus; }

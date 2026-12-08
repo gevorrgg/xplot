@@ -25,6 +25,7 @@ own color.
   scientific notation (`2·10⁶`) at extreme zoom levels.
 - **Native look on macOS**: the sidebar floats as a rounded island with the
   plot showing through; on Windows and Linux it is docked to the window edge.
+  It slides away with `Cmd+B` / `Ctrl+B` and scrolls smoothly.
 - **Native-resolution rendering** on Retina and 4K screens: the plot, text and
   formulas are drawn pixel-for-pixel, not upscaled. Set `GC_UI_SCALE=2` to
   scale the interface on Linux 4K displays, where the scale cannot be detected.
@@ -196,7 +197,8 @@ open build/docs/html/index.html
 | Pan                      | drag with the left mouse button                  |
 | Zoom                     | mouse wheel or trackpad pinch (around the cursor), `+` / `−` keys, or the `+` / `−` buttons (hold to repeat) |
 | Zoom only X / only Y     | on a macOS trackpad, spread or pinch the fingers sideways / up and down; diagonally zooms both |
-| Back to the origin       | `Home` or the "Reset view" button                |
+| Back to the origin       | `Home` or the "Reset" button                     |
+| Hide / show the sidebar  | `Cmd+B` on macOS, `Ctrl+B` elsewhere, or the sidebar icon in its header (and in the corner while hidden) |
 | Change the basis         | drag the tip of î or ĵ (it clicks onto round values when close to one; hold `Shift` to move freely), or edit them under "Coordinate basis" |
 | Standard basis again     | "Standard" under "Coordinate basis"              |
 | Rotate the plane         | type an angle next to "Rotate" (`30`, `-45`, `pi/6`), pick ° or rad, press "Rotate" or Enter; positive is counter-clockwise |

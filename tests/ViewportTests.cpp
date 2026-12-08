@@ -118,3 +118,21 @@ TEST_F(ViewportTest, AnimatedAnisotropicZoomReachesBothTargets) {
     EXPECT_NEAR(viewport.scale().x, Viewport::kDefaultScale, 1e-9);
     EXPECT_NEAR(viewport.scale().y, Viewport::kDefaultScale * 4.0, 1e-6);
 }
+
+TEST_F(ViewportTest, ChangingTheFocusKeepsEverythingInPlace) {
+    // A sidebar sliding away widens the focus; nothing on screen may move.
+    viewport.pan({37.0f, -12.0f});
+    const gc::plot::Vec2d point{1.25, -0.5};
+    const sf::Vector2f before = viewport.toScreen(point);
+
+    viewport.setCanvas({{0.0f, 0.0f}, {900.0f, 600.0f}}, {{300.0f, 0.0f}, {600.0f, 600.0f}});
+    const sf::Vector2f after = viewport.toScreen(point);
+    EXPECT_NEAR(after.x, before.x, 1e-3);
+    EXPECT_NEAR(after.y, before.y, 1e-3);
+
+    // reset() still centres the origin in the (new) focus.
+    viewport.reset();
+    const sf::Vector2f origin = viewport.toScreen({0.0, 0.0});
+    EXPECT_FLOAT_EQ(origin.x, 600.0f);
+    EXPECT_FLOAT_EQ(origin.y, 300.0f);
+}

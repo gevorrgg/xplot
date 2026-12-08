@@ -8,12 +8,15 @@
 #include "ui/Theme.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_stdlib.h>
 
+#include <algorithm>
 #include <array>
 #include <cfloat>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <numbers>
 #include <string_view>
 
@@ -33,7 +36,16 @@ constexpr float kCardAccentWidth = 4.0f;
 
 /// Corner radius of the floating panel, in logical points (macOS windows
 /// and sidebars use about this).
-constexpr float kIslandRounding = 14.0f;
+constexpr float kIslandRounding = 16.0f;
+
+/// How far left of the scrollbar (logical points) the cursor already
+/// counts as "at the scrollbar", and how long it takes to fade in or out.
+constexpr float kScrollbarReach = 10.0f;
+// The scrollbar's distance from the content, and how far the scroll area
+// reaches past the content into the panel's right padding.
+constexpr float kScrollbarGap = 6.0f;
+constexpr float kScrollbarOutset = 12.0f;
+constexpr float kScrollbarFadeSeconds = 0.15f;
 
 constexpr std::string_view kMathY = "\U0001D466 = ";  // "𝑦 = "
 
@@ -81,15 +93,43 @@ constexpr std::array<SyntaxRow, 5> kSyntax{{
     {"Notation", "you may write \"y = …\" or \"f(x) = …\""},
 }};
 
-/// Shows @p text in a tooltip using the regular UI font, whatever font is
-/// active for the item itself.
+/// Shows @p text in a tooltip for the last item, using the regular UI font
+/// whatever font is active for the item itself.
+///
+/// The tooltip is anchored to the item, not to the mouse: centred below it
+/// (above it when there is no room below), kept inside the window, and it
+/// stays put while the cursor moves over the item.
 void tooltip(const Fonts& fonts, const char* text) {
     if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
+
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushFont(fonts.body);
+    const ImVec2 textSize = ImGui::CalcTextSize(text);
+    ImGui::PopFont();
+    const ImVec2 size{textSize.x + 2.0f * style.WindowPadding.x, textSize.y + 2.0f * style.WindowPadding.y};
+
+    const ImVec2 itemMin = ImGui::GetItemRectMin();
+    const ImVec2 itemMax = ImGui::GetItemRectMax();
+    const ImGuiViewport* screen = ImGui::GetMainViewport();
+    const float gap = style.ItemSpacing.y;
+    const float screenRight = screen->Pos.x + screen->Size.x;
+    const float screenBottom = screen->Pos.y + screen->Size.y;
+
+    float x = (itemMin.x + itemMax.x - size.x) / 2.0f;
+    x = std::clamp(x, screen->Pos.x + gap, std::max(screen->Pos.x + gap, screenRight - gap - size.x));
+    float y = itemMax.y + gap;
+    if (y + size.y > screenBottom - gap) y = itemMin.y - gap - size.y;  // no room below: above
+
+    // Tooltips are windows, and windows are square in this theme (the docked
+    // panel must be): give them the buttons' corner radius instead.
+    ImGui::SetNextWindowPos({x, y});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, style.FrameRounding);
     ImGui::BeginTooltip();
     ImGui::PushFont(fonts.body);
     ImGui::TextUnformatted(text);
     ImGui::PopFont();
     ImGui::EndTooltip();
+    ImGui::PopStyleVar();
 }
 
 ImVec2 center(ImVec2 min, ImVec2 max) { return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f}; }
@@ -153,13 +193,39 @@ void flowLayout(std::size_t index, float width, float& rowWidth) {
 
 }  // namespace
 
-sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
-    if (m_placement == Placement::Docked) return {{0.0f, 0.0f}, {px(kWidth), windowSize.y}};
-    const float margin = px(kIslandMargin);
-    return {{margin, margin}, {px(kWidth), std::max(0.0f, windowSize.y - 2.0f * margin)}};
+float Sidebar::revealed() const {
+    const auto t = static_cast<float>(std::clamp(m_reveal, 0.0, 1.0));
+    return t * t * (3.0f - 2.0f * t);  // smoothstep: eases in and out
 }
 
-void Sidebar::drawIslandShadow(const sf::FloatRect& island) const {
+void Sidebar::advanceReveal(double dtSeconds) {
+    const double step = std::max(0.0, dtSeconds) / kRevealSeconds;
+    m_reveal = std::clamp(m_reveal + (m_shown ? step : -step), 0.0, 1.0);
+}
+
+sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
+    // Slides left by its own width (plus margin and shadow when floating).
+    const float hidden = 1.0f - revealed();
+    if (m_placement == Placement::Docked) {
+        return {{-px(kWidth) * hidden, 0.0f}, {px(kWidth), windowSize.y}};
+    }
+    const float margin = px(kIslandMargin);
+    const float travel = px(kWidth + 2.0f * kIslandMargin + 20.0f);
+    return {{margin - travel * hidden, margin}, {px(kWidth), std::max(0.0f, windowSize.y - 2.0f * margin)}};
+}
+
+sf::FloatRect Sidebar::showButtonBounds() const {
+    const float margin = px(m_placement == Placement::Floating ? kIslandMargin : 8.0f);
+    const float size = px(32.0f);
+    return {{margin, margin}, {size, size}};
+}
+
+bool Sidebar::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
+    if (m_reveal > 0.0 && bounds(windowSize).contains(point)) return true;
+    return !m_shown && showButtonBounds().contains(point);
+}
+
+void Sidebar::drawIslandShadow(const sf::FloatRect& island, float alpha) const {
     // A soft drop shadow: rounded rectangles growing outwards, each fainter.
     // Drawn on ImGui's background list — above the plot, below every window.
     ImDrawList* drawList = ImGui::GetBackgroundDrawList();
@@ -167,24 +233,122 @@ void Sidebar::drawIslandShadow(const sf::FloatRect& island) const {
     const float rounding = px(kIslandRounding);
     for (int layer = kLayers; layer >= 1; --layer) {
         const float spread = px(1.6f) * static_cast<float>(layer);
-        const float alpha = 0.010f * static_cast<float>(kLayers - layer + 1) / kLayers * 2.2f;
+        const float layerAlpha = alpha * 0.022f * static_cast<float>(kLayers - layer + 1) / kLayers;
         const ImVec2 min{island.position.x - spread, island.position.y - spread + px(3.0f)};
         const ImVec2 max{island.position.x + island.size.x + spread,
                          island.position.y + island.size.y + spread + px(3.0f)};
-        drawList->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, alpha}), rounding + spread);
+        drawList->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, layerAlpha}),
+                                rounding + spread);
     }
+}
+
+bool Sidebar::sidebarToggleButton(const char* id, const char* tip) const {
+    const float size = ImGui::GetFrameHeight();
+    const bool clicked = ImGui::InvisibleButton(id, {size, size});
+    const ImVec2 c = center(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+
+    // The usual "sidebar" glyph: a window outline with a narrow left pane.
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const ImU32 color = ImGui::GetColorU32(palette::kTextMuted);
+    const float w = px(16.0f), h = px(13.0f), thickness = px(1.25f);
+    const ImVec2 min{c.x - w / 2.0f, c.y - h / 2.0f};
+    const ImVec2 max{c.x + w / 2.0f, c.y + h / 2.0f};
+    drawList->AddRect(min, max, color, px(3.0f), ImDrawFlags_None, thickness);
+    const float divider = min.x + w * 0.36f;
+    drawList->AddLine({divider, min.y}, {divider, max.y}, color, thickness);
+
+    tooltip(m_fonts, tip);
+    return clicked;
+}
+
+void Sidebar::drawShowButton() {
+    // Fades in as the panel leaves; a small island of its own.
+    const float alpha = 1.0f - revealed();
+    if (alpha <= 0.0f) return;
+
+    const sf::FloatRect box = showButtonBounds();
+    const ImGuiViewport* screen = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos({screen->Pos.x + box.position.x, screen->Pos.y + box.position.y});
+    ImGui::SetNextWindowSize({box.size.x, box.size.y});
+    if (m_placement == Placement::Floating) drawIslandShadow(box, alpha);
+
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0f, 0.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(9.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, palette::kIslandBackground);
+    ImGui::PushStyleColor(ImGuiCol_Border, palette::kIslandBorder);
+    ImGui::Begin("##showSidebar", nullptr, kPanelFlags | ImGuiWindowFlags_NoScrollbar);
+    ImGui::SetCursorPos({(box.size.x - ImGui::GetFrameHeight()) / 2.0f, (box.size.y - ImGui::GetFrameHeight()) / 2.0f});
+    const std::string tip = "Show sidebar (" + m_toggleShortcut + ")";
+    if (sidebarToggleButton("##show", tip.c_str())) m_shown = true;
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(4);
+}
+
+void Sidebar::updateScrollbarVisibility() {
+    // Called inside the scrolling child. Like a macOS overlay scrollbar it
+    // shows only when wanted: while the cursor is over its strip (a little
+    // wider than the bar, so it is easy to reach) or while it is dragged.
+    const ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 position = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
+    const float right = position.x + size.x;
+    const float zoneLeft = right - ImGui::GetStyle().ScrollbarSize - px(kScrollbarReach);
+    const bool inZone = ImGui::GetScrollMaxY() > 0.0f && io.MousePos.x >= zoneLeft &&
+                        io.MousePos.x <= right + px(2.0f) && io.MousePos.y >= position.y &&
+                        io.MousePos.y <= position.y + size.y;
+    const bool dragging =
+        ImGui::GetActiveID() != 0 &&
+        ImGui::GetActiveID() == ImGui::GetWindowScrollbarID(ImGui::GetCurrentWindow(), ImGuiAxis_Y);
+
+    const float step = io.DeltaTime / kScrollbarFadeSeconds;
+    m_scrollbarAlpha = std::clamp(m_scrollbarAlpha + ((inZone || dragging) ? step : -step), 0.0f, 1.0f);
+}
+
+void Sidebar::scrollSmoothly() {
+    // Called inside the scrolling child, which has ImGui's own wheel
+    // scrolling turned off. The wheel moves a target; the view covers
+    // 1 − e^(−dt/τ) of the way to it each frame, so a notch glides instead
+    // of jumping and a trackpad's stream of small deltas stays fluid.
+    const ImGuiIO& io = ImGui::GetIO();
+    const float current = ImGui::GetScrollY();
+
+    // Moved by something else — the scrollbar, or keyboard focus bringing
+    // a field into view: continue from there.
+    if (m_scrollApplied && std::abs(current - *m_scrollApplied) > 0.5f) m_scrollTarget = current;
+
+    if (io.MouseWheel != 0.0f && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) {
+        // The same distance per notch as ImGui's own scrolling.
+        m_scrollTarget -= io.MouseWheel * 5.0f * ImGui::GetFontSize();
+    }
+    m_scrollTarget = std::clamp(m_scrollTarget, 0.0f, ImGui::GetScrollMaxY());
+
+    const auto t = static_cast<float>(1.0 - std::exp(-static_cast<double>(io.DeltaTime) / kScrollSeconds));
+    float next = current + (m_scrollTarget - current) * t;
+    if (std::abs(m_scrollTarget - next) < 0.5f) next = m_scrollTarget;
+    if (next != current) ImGui::SetScrollY(next);
+    m_scrollApplied = next;
 }
 
 void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,
                    bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
+    advanceReveal(ImGui::GetIO().DeltaTime);
     const ImGuiViewport* screen = ImGui::GetMainViewport();
-    const sf::FloatRect panel = bounds({screen->Size.x, screen->Size.y});
+    const sf::Vector2f windowSize{screen->Size.x, screen->Size.y};
+    drawShowButton();
+    if (m_reveal <= 0.0) return;  // fully hidden
+
+    const sf::FloatRect panel = bounds(windowSize);
     const bool floating = m_placement == Placement::Floating;
+    const float alpha = 0.25f + 0.75f * revealed();  // fades a little while sliding
 
     ImGui::SetNextWindowPos({screen->Pos.x + panel.position.x, screen->Pos.y + panel.position.y});
     ImGui::SetNextWindowSize({panel.size.x, panel.size.y});
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
     if (floating) {
-        drawIslandShadow(panel);
+        drawIslandShadow(panel, alpha);
         // Slightly translucent, like a macOS sidebar: the plot shows through.
         ImGui::PushStyleColor(ImGuiCol_WindowBg, palette::kIslandBackground);
         ImGui::PushStyleColor(ImGuiCol_Border, palette::kIslandBorder);
@@ -202,8 +366,30 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
     // Scrollable middle part; the footer stays pinned to the bottom.
     const ImGuiStyle& style = ImGui::GetStyle();
     const float footerHeight = ImGui::GetFrameHeight() + 2.0f * style.ItemSpacing.y + 1.0f;
-    ImGui::BeginChild("##scroll", {0.0f, -footerHeight}, ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoBackground);
+    // The scrollbar is drawn inside BeginChild, in these colours: faded by
+    // how visible it currently is (see updateScrollbarVisibility).
+    const ImGuiCol scrollbarParts[] = {ImGuiCol_ScrollbarGrab, ImGuiCol_ScrollbarGrabHovered,
+                                       ImGuiCol_ScrollbarGrabActive, ImGuiCol_ScrollbarBg};
+    for (const ImGuiCol part : scrollbarParts) {
+        ImVec4 color = style.Colors[part];
+        color.w *= m_scrollbarAlpha;
+        ImGui::PushStyleColor(part, color);
+    }
+    // The scroll area reaches into the panel's right padding and pads its own
+    // content by kScrollbarGap on both sides (starting that much further left,
+    // so the content stays aligned with the header). The scrollbar thus sits
+    // near the panel edge, with a gap between it and the cards' buttons.
+    const float gap = px(kScrollbarGap);
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() - gap);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {gap, 0.0f});
+    ImGui::BeginChild("##scroll",
+                      {ImGui::GetContentRegionAvail().x + gap + px(kScrollbarOutset), -footerHeight},
+                      ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(static_cast<int>(std::size(scrollbarParts)));
+    updateScrollbarVisibility();
+    scrollSmoothly();
     {
         PendingEdits edits;
         for (std::size_t i = 0; i < graphs.size(); ++i) {
@@ -233,12 +419,19 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
                                             ImGui::GetColorU32(ImGuiCol_Border));
     }
     ImGui::End();
+    ImGui::PopStyleVar();  // alpha
 }
 
-void Sidebar::drawHeader() const {
+void Sidebar::drawHeader() {
     ImGui::PushFont(m_fonts.title);
+    ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Function Plotter");
     ImGui::PopFont();
+
+    // Hide button, at the right end of the title row.
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
+    const std::string tip = "Hide sidebar (" + m_toggleShortcut + ")";
+    if (sidebarToggleButton("##hide", tip.c_str())) m_shown = false;
 
     ImGui::PushStyleColor(ImGuiCol_Text, palette::kTextMuted);
     ImGui::TextWrapped("Type a function of x and its graph appears instantly. "
@@ -297,8 +490,19 @@ void Sidebar::drawCardAccent(const plot::Graph& graph) const {
     const ImVec2 min = ImGui::GetWindowPos();
     const ImVec2 max{min.x + px(kCardAccentWidth), min.y + ImGui::GetWindowSize().y};
 
+    // Clipped to the strip and to the list the card is in: the card's own
+    // clip rectangle excludes its padding, where the strip is, but a card
+    // scrolled partly out of the list must not draw it over the header.
+    ImVec2 clipMin = min;
+    ImVec2 clipMax = max;
+    if (const ImGuiWindow* list = ImGui::GetCurrentWindow()->ParentWindow) {
+        clipMin = ImMax(clipMin, list->InnerClipRect.Min);
+        clipMax = ImMin(clipMax, list->InnerClipRect.Max);
+    }
+    if (clipMin.x >= clipMax.x || clipMin.y >= clipMax.y) return;  // scrolled out entirely
+
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    drawList->PushClipRect(min, max, false);
+    drawList->PushClipRect(clipMin, clipMax, false);
     drawList->AddRectFilled(min, max, toImU32(graph.color(), graph.isVisible() ? 1.0f : 0.3f),
                             ImGui::GetStyle().ChildRounding, ImDrawFlags_RoundCornersLeft);
     drawList->PopClipRect();
@@ -331,7 +535,6 @@ void Sidebar::drawColorSwatch(plot::Graph& graph) const {
         drawList->AddCircle(c, px(7.5f), toImU32(graph.color()), 0, px(2.0f));
     }
 
-    tooltip(m_fonts, "Change color");
 
     if (ImGui::BeginPopup("##color")) {
         ImGui::TextDisabled("Graph color");
@@ -405,7 +608,6 @@ void Sidebar::drawExamples(plot::GraphList& graphs) const {
         ImGui::PushID(static_cast<int>(i));
         if (ImGui::Button(label.c_str())) graphs.add(std::string(kExamples[i]));
         ImGui::PopID();
-        tooltip(m_fonts, kExamples[i].data());
     }
     ImGui::PopFont();
 }
@@ -582,7 +784,7 @@ void Sidebar::drawSyntaxHelp() const {
 
 void Sidebar::drawFooter(plot::Viewport& viewport, std::optional<plot::Vec2d> cursor) const {
     ImGui::Separator();
-    if (ImGui::Button("Reset view")) viewport.reset();
+    if (ImGui::Button("Reset")) viewport.reset();
     tooltip(m_fonts, "Back to the origin (Home key)");
 
     // Zoom buttons: an alternative to the mouse wheel, zooming around the
@@ -605,7 +807,7 @@ void Sidebar::drawFooter(plot::Viewport& viewport, std::optional<plot::Vec2d> cu
     if (cursor) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("x = %s    y = %s", formatNumber(cursor->x).c_str(),
+        ImGui::TextDisabled("x = %s   y = %s", formatNumber(cursor->x).c_str(),
                             formatNumber(cursor->y).c_str());
     }
 }

@@ -216,16 +216,37 @@ ThreadSanitizer.
 | `Theme`        | Light theme: rounding, padding, colors. |
 | `Sidebar`      | Left panel: function cards (color dot → color picker, eye → show/hide, × → delete), add button, basis editor, examples, help, footer. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
+| `Cursor`       | The pointing hand over every clickable item (text fields keep the I-beam, scrollbars the arrow). |
 
 **Floating sidebar (macOS).** On macOS (`platform::prefersFloatingSidebar`)
-the panel is an island: inset 10 pt from the window edges, 14 pt corners, a
+the panel is an island: inset 10 pt from the window edges, 16 pt corners, a
 hairline edge, a soft shadow (layered rounded rectangles on ImGui's background
 draw list) and a slightly translucent background through which the plot shows.
 The plot's canvas is then the whole window, and its *focus* — what the island
-leaves uncovered — anchors the view: the origin after "Reset view", the zoom
+leaves uncovered — anchors the view: the origin after "Reset", the zoom
 buttons' centre and the sliding axis labels all stay in the open part. Mouse
 input over the island goes to the panel, not to the plot. Elsewhere the panel
 is docked to the left edge and canvas and focus coincide.
+
+**Hiding the sidebar.** `Sidebar::toggle()` (header button, the corner
+button while hidden, Cmd+B / Ctrl+B) animates a reveal value over 0.25 s with
+smoothstep easing: the panel slides left past the window edge and fades, the
+plot's focus grows by the same amount every frame. `Viewport::setCanvas`
+keeps the world → screen mapping when the focus changes — it moves the world
+point at the anchor along with the anchor — so the plot stays still and more
+of it is revealed, instead of sliding by half the panel's width. (A window
+resize works the same way.)
+
+**Smooth scrolling.** The sidebar's list turns ImGui's wheel scrolling off
+(`NoScrollWithMouse`) and scrolls itself: a wheel notch or a trackpad delta
+moves a target (the same distance per notch as ImGui), and each frame the
+view covers 1 − e^(−dt/τ) of the way to it (τ = 75 ms), independent of the
+frame rate. Scrolling by other means — the scrollbar, a field brought into
+view by the keyboard — is noticed and adopted as the new target. The
+scrollbar itself behaves like a macOS overlay scrollbar: its colours are
+faded to transparent (pushed just before `BeginChild`, where ImGui draws it)
+and fade in over 0.15 s only while the cursor is over its strip or it is
+being dragged; its space stays reserved, so nothing shifts when it appears.
 
 **Fonts and Unicode.** Math italic letters live outside Unicode's Basic
 Multilingual Plane (U+1D400+), so ImGui is compiled with `IMGUI_USE_WCHAR32`
