@@ -55,7 +55,9 @@ public:
         Floating,  ///< an inset rounded island; the plot shows through and around it
     };
 
+    /// @param fonts      the interface and formula fonts; must outlive the sidebar.
     /// @param pixelScale physical pixels per logical point (2 on Retina / 4K).
+    /// @param placement  docked to the edge or floating as an island.
     /// @param toggleShortcut how the show/hide shortcut is written on this
     ///                       platform, for tooltips (e.g. "Cmd+B").
     Sidebar(const Fonts& fonts, float pixelScale, Placement placement, std::string toggleShortcut)
@@ -85,6 +87,9 @@ public:
     }
 
     /// Draws the panel and applies the user's edits.
+    /// @param graphs           the functions, edited in place.
+    /// @param viewport         the camera, for the zoom buttons and Reset.
+    /// @param basis            the coordinate basis, for its editor and presets.
     /// @param showBasisVectors whether î and ĵ are drawn on the plot.
     /// @param cursor           the point under the mouse in basis coordinates, if any.
     void draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,

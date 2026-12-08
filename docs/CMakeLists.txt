@@ -17,6 +17,10 @@ set(DOXYGEN_EXTRACT_PRIVATE NO)
 set(DOXYGEN_GENERATE_TREEVIEW YES)
 set(DOXYGEN_RECURSIVE YES)
 set(DOXYGEN_FILE_PATTERNS *.hpp *.md)
+# README.md shows the screenshots; Doxygen copies them into the HTML.
+# Formulas are typeset by MathJax in the browser: no LaTeX installation needed.
+set(DOXYGEN_USE_MATHJAX YES)
+set(DOXYGEN_IMAGE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/screenshots)
 
 doxygen_add_docs(docs
     ${PROJECT_SOURCE_DIR}/README.md

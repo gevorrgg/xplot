@@ -4,6 +4,12 @@ An interactive function plotter written in C++23. Type functions on the keyboard
 see them typeset in a proper math font, and plot as many as you like — each in its
 own color.
 
+![XPlot on macOS: several graphs with their intersections marked](docs/screenshots/overview.png)
+
+| ![The plane drawn in a custom basis î, ĵ](docs/screenshots/basis.png) | ![The sidebar hidden with Cmd+B](docs/screenshots/focus.png) |
+|:---:|:---:|
+| Any basis: the grid and the graphs follow î and ĵ | The sidebar hidden with `Cmd+B` |
+
 ## Features
 
 - **Keyboard input** with instant plotting.
@@ -46,6 +52,7 @@ nothing installed — then build and run:
 ./test.sh    # install dependencies, build, run the GoogleTest suite
 ./test.sh -R Formatter   # extra arguments go to ctest
 ./package.sh # install dependencies, build, create the installers (see below)
+./docs.sh    # install Doxygen, generate the documentation (--open to view it)
 ```
 
 They work on macOS and on Linux with `apt` (Debian/Ubuntu), `dnf` (Fedora),
@@ -169,13 +176,18 @@ ctest --test-dir build --output-on-failure
 ./build/tests/gc_tests --gtest_filter='Formatter.*'
 ```
 
-### API documentation
+### Documentation
 
-If [Doxygen](https://www.doxygen.nl) is installed:
+`./docs.sh` generates one HTML site with this README, the
+[architecture notes](docs/ARCHITECTURE.md) and the API reference from the
+Doxygen comments in `src/`. It installs [Doxygen](https://www.doxygen.nl) if it
+is missing (through Homebrew on macOS) and uses Graphviz for diagrams when it
+is installed:
 
 ```bash
+./docs.sh --open                  # → build/docs/html/index.html
+# or, with Doxygen already installed:
 cmake --build build --target docs
-open build/docs/html/index.html
 ```
 
 ### CMake options
@@ -240,12 +252,12 @@ xplot/
 │   └── ui/                     Dear ImGui interface: sidebar, theme, fonts
 ├── .github/workflows/          CI: builds the installers for all platforms
 ├── packaging/                  icons, Info.plist, Windows resources, Linux .desktop + .run installer
-├── run.sh / test.sh / package.sh   one-command setup + run / test / installers
+├── run.sh / test.sh / package.sh / docs.sh   one-command setup + run / test / installers / docs
 ├── package.bat / package.ps1   Windows installer build
 ├── scripts/common.sh           dependency installation used by the scripts
 ├── tests/                      unit tests (GoogleTest)
 ├── assets/fonts/               Inter and STIX Two Math + licenses
-└── docs/                       architecture notes and the Doxygen target
+└── docs/                       architecture notes, screenshots and the Doxygen target
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised.
