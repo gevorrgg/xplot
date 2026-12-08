@@ -1,13 +1,14 @@
 #include "app/Application.hpp"
 
 #include "app/Assets.hpp"
-#include "app/DisplayScale.hpp"
+#include "platform/DisplayScale.hpp"
+#include "platform/WindowIcon.hpp"
+#include "plot/GridSpacing.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
 #include "plot/Zoom.hpp"
 #include "ui/HoverLabel.hpp"
 
-#include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/View.hpp>
 #include <SFML/Window/Mouse.hpp>
 
@@ -21,13 +22,21 @@
 namespace gc {
 namespace {
 
-
 /// True while an ImGui popup (e.g. the color picker) is open; it may overlap
 /// the plot and should receive the mouse instead.
 bool isImGuiPopupOpen() { return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId); }
 
 /// How close (in logical points) the cursor must be to a curve to pick it.
 constexpr float kPickRadius = 10.0f;
+
+/// How close (in logical points) the cursor must be to the tip of î or ĵ.
+constexpr float kHandleRadius = 13.0f;
+
+/// Dragged basis vectors are pulled onto round coordinates (multiples of a
+/// 1-2-5 step at least kSnapSpacing logical points apart) when they come
+/// within kSnapRadius points of one; in between they move freely.
+constexpr float kSnapSpacing = 30.0f;
+constexpr float kSnapRadius = 5.0f;
 
 /// Window size in logical points.
 constexpr sf::Vector2u kInitialSize{1360, 860};
@@ -53,7 +62,7 @@ sf::RenderWindow createWindow() {
 Application::Application()
     : m_assets(findAssetsDirectory()),
       m_window(createWindow()),
-      m_pixelScale(displayScale(m_window)),
+      m_pixelScale(platform::displayScale(m_window)),
       m_imgui(m_window, m_pixelScale),
       m_pinch(m_window),
       m_fonts(ui::loadFonts(m_assets / "fonts", m_pixelScale)),
@@ -66,10 +75,7 @@ Application::Application()
     const sf::Vector2u physicalSize(sf::Vector2f(kInitialSize) * m_pixelScale);
     if (m_window.getSize() != physicalSize) m_window.setSize(physicalSize);
 
-#ifndef __APPLE__
-    // Title bar and taskbar icon. (A macOS app gets its Dock icon from the bundle.)
-    if (sf::Image icon; icon.loadFromFile(m_assets / "icons" / "icon-256.png")) m_window.setIcon(icon);
-#endif
+    platform::setWindowIcon(m_window, m_assets / "icons" / "icon-256.png");
 
     updateCanvas();
 
@@ -99,14 +105,25 @@ void Application::processEvents() {
     }
 
     // Pinch gestures are gathered natively while the events above are polled.
-    for (const Pinch& pinch : m_pinch.takePending()) handlePinch(pinch);
+    for (const platform::Pinch& pinch : m_pinch.takePending()) handlePinch(pinch);
 }
 
-void Application::handlePinch(const Pinch& pinch) {
+void Application::handlePinch(const platform::Pinch& pinch) {
     if (!m_viewport.contains(pinch.position) || isImGuiPopupOpen()) return;
+
     // Applied immediately, not animated, so the plot follows the fingers.
-    m_viewport.zoomImmediately(pinch.position,
-                               plot::zoom::factor(pinch.magnification * plot::zoom::kPinchGain));
+    if (pinch.fingers) {
+        // Each axis zooms by how far the fingers spread along it: sideways
+        // zooms X, up and down zooms Y, diagonally both.
+        const plot::Vec2d factors = plot::zoom::pinchFactors(plot::Vec2d(pinch.fingers->before),
+                                                             plot::Vec2d(pinch.fingers->after));
+        m_viewport.zoomImmediately(pinch.position, factors);
+    } else {
+        // Direction unknown: uniform. log(1 + m) because the fingers' spread
+        // changed by the factor 1 + m, and the scale follows it exactly.
+        const double exponent = std::log1p(pinch.magnification) * plot::zoom::kPinchGain;
+        m_viewport.zoomImmediately(pinch.position, plot::zoom::factor(exponent));
+    }
 }
 
 void Application::handlePlotInput(const sf::Event& event) {
@@ -122,12 +139,23 @@ void Application::handlePlotInput(const sf::Event& event) {
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
         const sf::Vector2f position(press->position);
         if (press->button == sf::Mouse::Button::Left && isOnPlot(position)) {
-            m_dragAnchor = position;
+            // Grabbing the tip of î or ĵ moves that vector; anywhere else pans.
+            if (const auto handle = basisHandleAt(position)) {
+                m_draggedVector = handle;
+                m_grabOffset = plot::basisVectorTip(transform(), *handle) - position;
+            } else {
+                m_dragAnchor = position;
+            }
         }
     } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
-        if (release->button == sf::Mouse::Button::Left) m_dragAnchor.reset();
+        if (release->button == sf::Mouse::Button::Left) {
+            m_dragAnchor.reset();
+            m_draggedVector.reset();
+        }
     } else if (const auto* move = event.getIf<sf::Event::MouseMoved>()) {
-        if (m_dragAnchor) {
+        if (m_draggedVector) {
+            dragBasisVector(*m_draggedVector, sf::Vector2f(move->position));
+        } else if (m_dragAnchor) {
             const sf::Vector2f position(move->position);
             m_viewport.pan(position - *m_dragAnchor);
             m_dragAnchor = position;
@@ -151,6 +179,41 @@ void Application::handlePlotInput(const sf::Event& event) {
     }
 }
 
+std::optional<plot::BasisVector> Application::basisHandleAt(sf::Vector2f mouse) const {
+    if (!m_showBasisVectors) return std::nullopt;
+    return plot::findBasisHandleNear(transform(), mouse, kHandleRadius * m_pixelScale);
+}
+
+void Application::dragBasisVector(plot::BasisVector which, sf::Vector2f mouse) {
+    // Basis vectors are given in standard coordinates, the camera's world
+    // coordinates: the tip follows the mouse in world space, keeping the
+    // offset at which it was grabbed.
+    plot::Vec2d tip = m_viewport.toWorld(mouse + m_grabOffset);
+
+    // Magnetic snapping unless Shift is held. (ImGui tracks the modifiers
+    // from key events; polling the keyboard directly would need extra
+    // permissions on macOS.)
+    if (!ImGui::GetIO().KeyShift) tip = snapToRoundValues(tip);
+
+    // The basis glides to the new tip (AnimatedBasis::follow), which hides
+    // the steps between mouse events. The other vector is taken from the
+    // target, where the drag is heading. A position that would make î and ĵ
+    // (nearly) parallel is skipped: the vector keeps its last valid target.
+    if (const auto basis = m_basis.target().with(which, tip)) m_basis.follow(*basis);
+}
+
+plot::Vec2d Application::snapToRoundValues(plot::Vec2d tip) const {
+    // Each axis separately: X and Y may be zoomed differently.
+    const plot::Vec2d scale = m_viewport.scale();
+    const auto snap = [&](double value, double pixelsPerUnit) {
+        const double step = plot::chooseGridSpacing(pixelsPerUnit, kSnapSpacing * m_pixelScale).major;
+        const double nearest = std::round(value / step) * step;
+        const bool close = std::abs(nearest - value) * pixelsPerUnit <= kSnapRadius * m_pixelScale;
+        return close ? nearest : value;
+    };
+    return {snap(tip.x, scale.x), snap(tip.y, scale.y)};
+}
+
 void Application::onResize(sf::Vector2u size) {
     m_window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size))));
     updateCanvas();
@@ -166,27 +229,44 @@ void Application::renderFrame() {
     const sf::Time dt = m_frameClock.restart();
     ImGui::SFML::Update(m_window, dt);
     m_viewport.update(dt.asSeconds());
+    m_basis.update(dt.asSeconds());
+    if (!m_showBasisVectors) m_draggedVector.reset();
 
-    // What is under the mouse: a world point and, maybe, a curve point.
+    // What is under the mouse: a point of the plane in basis coordinates
+    // and, maybe, a basis vector's tip or a curve point.
+    const plot::PlotTransform view = transform();
     const sf::Vector2f mouse(sf::Mouse::getPosition(m_window));
     const bool mouseOnPlot =
         m_window.hasFocus() && m_viewport.contains(mouse) && !isImGuiPopupOpen();
 
+    // Curves and intersections for this view; cached, so a still frame
+    // costs nothing.
+    m_scene.update(m_graphs, view);
+
     std::optional<plot::Vec2d> cursor;
+    std::optional<plot::BasisVector> activeHandle = m_draggedVector;
     std::optional<plot::CurvePoint> highlight;
     if (mouseOnPlot) {
-        cursor = m_viewport.toWorld(mouse);
-        if (!m_dragAnchor) {
-            highlight = plot::findCurvePointNear(m_graphs, m_viewport, mouse,
-                                                 kPickRadius * m_pixelScale);
+        cursor = view.toCoordinates(mouse);
+        if (!m_dragAnchor && !activeHandle) activeHandle = basisHandleAt(mouse);
+        if (!m_dragAnchor && !activeHandle) {
+            // An intersection wins over the curves through it.
+            const float radius = kPickRadius * m_pixelScale;
+            highlight = plot::findIntersectionNear(m_scene, mouse, radius);
+            if (!highlight) highlight = plot::findCurvePointNear(m_graphs, view, mouse, radius);
         }
     }
+    if (activeHandle) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
-    m_sidebar.draw(m_graphs, m_viewport, cursor);
+    m_sidebar.draw(m_graphs, m_viewport, m_basis, m_showBasisVectors, cursor);
     if (highlight) ui::drawHoverLabel(*highlight, m_fonts, m_pixelScale);
 
     m_window.clear(plot::canvas::kBackground);
-    m_renderer.draw(m_window, m_viewport, m_graphs, highlight);
+    // The sidebar may have changed the basis or a formula: draw the latest.
+    const plot::PlotTransform latest = transform();
+    m_scene.update(m_graphs, latest);
+    m_renderer.draw(m_window, latest, m_graphs, m_scene, highlight,
+                    {.visible = m_showBasisVectors, .active = activeHandle});
     ImGui::SFML::Render(m_window);
     m_window.display();
 }

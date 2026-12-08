@@ -28,7 +28,9 @@ double Graph::evaluate(double x) const {
 }
 
 void Graph::compile() {
+    ++m_revision;
     m_expression.reset();
+    m_evaluators.reset();
     m_error.clear();
     m_prettyText = math::toPrettyMath(m_source);
 
@@ -36,6 +38,7 @@ void Graph::compile() {
 
     auto compiled = math::Expression::compile(m_source);
     if (compiled) {
+        m_evaluators = std::make_unique<math::ExpressionPool>(*compiled);
         m_expression = std::move(*compiled);
     } else {
         m_error = std::move(compiled.error());

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <stdexcept>
 #include <numbers>
 
 namespace gc::math {
@@ -98,6 +99,7 @@ bool wouldMerge(const Token& left, const Token& right) {
 struct Expression::Impl {
     mu::Parser parser;
     mutable double x = 0.0;
+    std::string syntax;  ///< the text given to muparser, for clone()
 };
 
 Expression::Expression(std::unique_ptr<Impl> impl) : m_impl(std::move(impl)) {}
@@ -106,17 +108,30 @@ Expression& Expression::operator=(Expression&&) noexcept = default;
 Expression::~Expression() = default;
 
 std::expected<Expression, std::string> Expression::compile(std::string_view source) {
+    return compileSyntax(toParserSyntax(source));
+}
+
+std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax) {
     auto impl = std::make_unique<Impl>();
     try {
         registerExtensions(impl->parser);
         impl->parser.DefineVar("x", &impl->x);
-        impl->parser.SetExpr(toParserSyntax(source));
+        impl->syntax = std::move(syntax);
+        impl->parser.SetExpr(impl->syntax);
         // muparser parses lazily: the first evaluation reports syntax errors.
         static_cast<void>(impl->parser.Eval());
     } catch (const mu::Parser::exception_type& error) {
         return std::unexpected(describe(error));
     }
     return Expression(std::move(impl));
+}
+
+Expression Expression::clone() const {
+    // The syntax compiled once, so it compiles again: muparser is
+    // deterministic. A failure here would be a bug, not a user error.
+    auto copy = compileSyntax(m_impl->syntax);
+    if (!copy) throw std::logic_error("Expression::clone: recompiling failed: " + copy.error());
+    return std::move(*copy);
 }
 
 double Expression::operator()(double x) const {

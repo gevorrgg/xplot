@@ -7,9 +7,10 @@
 #include <SFML/Window/WindowBase.hpp>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
-namespace gc {
+namespace gc::platform {
 
 /// One step of a pinch gesture.
 struct Pinch {
@@ -17,11 +18,25 @@ struct Pinch {
     /// further apart (zoom in), negative values mean closer (zoom out).
     double magnification;
     sf::Vector2f position;  ///< cursor position in window coordinates
+
+    /// The offset from one finger to the other on the trackpad, at the
+    /// previous step and now, in points on the trackpad's surface (1/72 in;
+    /// x to the right, y up — only the sizes matter). Present when the
+    /// system reports the touches and the same two fingers were down at
+    /// both steps. How it changed along each axis decides how much each
+    /// axis zooms; see plot::zoom::pinchFactors.
+    struct Fingers {
+        sf::Vector2f before;
+        sf::Vector2f after;
+    };
+    std::optional<Fingers> fingers;
 };
 
 /// Collects pinch gestures made over @p window.
 ///
-/// Implemented natively on macOS (NSEvent magnify events). On other
+/// Implemented natively on macOS: NSEvent magnify events give the amount,
+/// and the touches of the same gesture show how the fingers moved. Set the
+/// environment variable GC_DEBUG_PINCH=1 to print every step to stderr. On other
 /// platforms it never reports anything; there a pinch on a precision
 /// touchpad usually arrives as a mouse-wheel scroll instead.
 class PinchGestureSource {
@@ -42,4 +57,4 @@ private:
     std::unique_ptr<Impl> m_impl;
 };
 
-}  // namespace gc
+}  // namespace gc::platform

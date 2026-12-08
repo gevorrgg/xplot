@@ -1,32 +1,80 @@
 #include "plot/Picking.hpp"
 
+#include "plot/Palette.hpp"
+
+#include <algorithm>
 #include <cmath>
 
 namespace gc::plot {
+namespace {
 
-std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const Viewport& viewport,
+/// Upper bound on evaluations per curve per pick.
+constexpr double kMaxSamples = 4000.0;
+
+}  // namespace
+
+std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const PlotTransform& transform,
                                              sf::Vector2f cursor, float maxDistance) {
+    // A point within maxDistance pixels of the cursor lies between the
+    // lines u = u₀ ± maxDistance / (pixels between u-lines), so only that
+    // band of u needs checking. Within it, sample once per pixel along the
+    // u axis: on steep curves the nearest point is not straight above or
+    // below the cursor.
+    const double uCursor = transform.toCoordinates(cursor).x;
+    const double uReach = maxDistance / transform.pixelsBetweenULines();
+    const double step = std::max(1.0 / transform.pixelsPerUnitU(), 2.0 * uReach / kMaxSamples);
+    const auto steps = static_cast<long long>(std::ceil(uReach / step));
+
     std::optional<CurvePoint> best;
     float bestDistance = maxDistance;
-
-    // Check every pixel column within reach: on steep curves the nearest
-    // point is not straight above or below the cursor.
-    const int reach = static_cast<int>(std::ceil(maxDistance));
 
     for (const Graph& graph : graphs) {
         if (!graph.isPlottable()) continue;
 
-        for (int dx = -reach; dx <= reach; ++dx) {
-            const double worldX = viewport.toWorldX(cursor.x + static_cast<float>(dx));
-            const double worldY = graph.evaluate(worldX);
-            if (!std::isfinite(worldY)) continue;
+        for (long long n = -steps; n <= steps; ++n) {
+            const double u = uCursor + static_cast<double>(n) * step;
+            const double v = graph.evaluate(u);
+            if (!std::isfinite(v)) continue;
 
-            const sf::Vector2f screen = viewport.toScreen({worldX, worldY});
+            const sf::Vector2f screen = transform.toScreen({u, v});
             const float distance = (screen - cursor).length();
             if (distance < bestDistance) {
                 bestDistance = distance;
-                best = CurvePoint{graph.id(), graph.color(), {worldX, worldY}, screen};
+                best = CurvePoint{graph.id(), graph.color(), {u, v}, screen};
             }
+        }
+    }
+    return best;
+}
+
+std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f cursor,
+                                               float maxDistance) {
+    std::optional<CurvePoint> best;
+    float bestDistance = maxDistance;
+    for (const Intersection& point : scene.intersections()) {
+        const float distance = (point.screen - cursor).length();
+        if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = CurvePoint{point.first, canvas::kIntersection, point.coordinates, point.screen,
+                              CurvePoint::Kind::Intersection};
+        }
+    }
+    return best;
+}
+
+sf::Vector2f basisVectorTip(const PlotTransform& transform, BasisVector which) {
+    return transform.toScreen(which == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
+}
+
+std::optional<BasisVector> findBasisHandleNear(const PlotTransform& transform, sf::Vector2f cursor,
+                                               float maxDistance) {
+    std::optional<BasisVector> best;
+    float bestDistance = maxDistance;
+    for (const BasisVector which : {BasisVector::I, BasisVector::J}) {
+        const float distance = (basisVectorTip(transform, which) - cursor).length();
+        if (distance <= bestDistance) {
+            bestDistance = distance;
+            best = which;
         }
     }
     return best;

@@ -3,13 +3,13 @@
 /// @file Viewport.hpp
 /// @brief Mapping between world (math) coordinates and screen pixels.
 
+#include "plot/Mat2.hpp"
+#include "plot/Vec2.hpp"
+
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/System/Vector2.hpp>
 
 namespace gc::plot {
-
-/// A point in world coordinates. Doubles keep precision at deep zoom.
-using Vec2d = sf::Vector2<double>;
 
 /// The part of the plane that is currently visible.
 struct WorldBounds {
@@ -21,10 +21,19 @@ struct WorldBounds {
 
 /// The camera over the coordinate plane.
 ///
+/// It works in *world* (standard) coordinates. Which coordinates the
+/// functions use is decided by the Basis; PlotTransform combines the two.
+///
 /// The plot is drawn inside a screen rectangle — the *canvas*. The viewport
 /// knows which world point is at the canvas center and how many pixels one
-/// world unit takes (the *scale*). The world Y axis points up, the screen Y
-/// axis points down.
+/// world unit takes along each axis — the *scale* (sx, sy). The world Y axis
+/// points up, the screen Y axis points down:
+///
+///     screen = canvasCenter + diag(sx, −sy) · (world − center)
+///
+/// The two scales are independent, so the X and Y axes can be zoomed
+/// separately (a horizontal or vertical trackpad pinch); ordinary zoom
+/// multiplies both by the same factor and keeps their ratio.
 ///
 /// Zooming is animated: zoom() sets a target scale and update() moves
 /// towards it smoothly, keeping the point under the cursor in place.
@@ -37,10 +46,10 @@ public:
     ///                   so the default view shows the same area on any screen.
     explicit Viewport(double pixelScale = 1.0)
         : m_defaultScale(kDefaultScale * pixelScale),
-          m_scale(m_defaultScale),
-          m_targetScale(m_defaultScale) {}
+          m_scale(m_defaultScale, m_defaultScale),
+          m_targetScale(m_scale) {}
 
-    /// The scale reset() returns to, in physical pixels per unit.
+    /// The scale reset() returns to on both axes, in physical pixels per unit.
     [[nodiscard]] double defaultScale() const { return m_defaultScale; }
 
     /// Sets the screen rectangle the plot occupies.
@@ -50,8 +59,12 @@ public:
     /// True if the screen point lies inside the canvas.
     [[nodiscard]] bool contains(sf::Vector2f screen) const { return m_canvas.contains(screen); }
 
-    /// Pixels per world unit.
-    [[nodiscard]] double scale() const { return m_scale; }
+    /// Pixels per world unit along X and along Y.
+    [[nodiscard]] Vec2d scale() const { return m_scale; }
+
+    /// The linear part of the world → screen map, diag(sx, −sy): how a world
+    /// displacement moves on screen.
+    [[nodiscard]] Mat2 linearPart() const { return {m_scale.x, 0.0, 0.0, -m_scale.y}; }
 
     [[nodiscard]] double toScreenX(double worldX) const;
     [[nodiscard]] double toScreenY(double worldY) const;
@@ -67,14 +80,22 @@ public:
     /// @p pixelDelta.
     void pan(sf::Vector2f pixelDelta);
 
-    /// Starts zooming around @p screenAnchor: the scale is multiplied by
-    /// @p factor (> 1 zooms in, < 1 zooms out). Successive calls accumulate.
-    void zoom(sf::Vector2f screenAnchor, double factor);
+    /// Starts zooming around @p screenAnchor: the X scale is multiplied by
+    /// @p factors.x and the Y scale by @p factors.y (> 1 zooms in, < 1 zooms
+    /// out). Successive calls accumulate. Non-positive factors are ignored.
+    void zoom(sf::Vector2f screenAnchor, Vec2d factors);
+
+    /// Uniform zoom: both axes by the same @p factor.
+    void zoom(sf::Vector2f screenAnchor, double factor) { zoom(screenAnchor, {factor, factor}); }
 
     /// Like zoom(), but applies the change at once, without animation. Used
     /// for direct manipulation such as a trackpad pinch, where the plot must
     /// follow the fingers.
-    void zoomImmediately(sf::Vector2f screenAnchor, double factor);
+    void zoomImmediately(sf::Vector2f screenAnchor, Vec2d factors);
+
+    void zoomImmediately(sf::Vector2f screenAnchor, double factor) {
+        zoomImmediately(screenAnchor, {factor, factor});
+    }
 
     /// Screen position of the canvas centre, the anchor for keyboard and
     /// button zoom.
@@ -83,18 +104,18 @@ public:
     /// Advances the zoom animation by @p dtSeconds.
     void update(double dtSeconds);
 
-    /// Returns to the origin at the default scale.
+    /// Returns to the origin at the default scale on both axes.
     void reset();
 
 private:
     /// Changes the scale while keeping the world point under @p anchor fixed.
-    void setScaleAround(double scale, sf::Vector2f anchor);
+    void setScaleAround(Vec2d scale, sf::Vector2f anchor);
 
     sf::FloatRect m_canvas;
     Vec2d m_center{0.0, 0.0};
     double m_defaultScale;
-    double m_scale;
-    double m_targetScale;
+    Vec2d m_scale;
+    Vec2d m_targetScale;
     sf::Vector2f m_zoomAnchor;
 };
 

@@ -12,9 +12,11 @@ namespace {
 // pointers to them, so they must outlive the font atlas.
 
 constexpr ImWchar kTextRanges[] = {
-    0x0020, 0x00FF,  // Basic Latin + Latin-1 (×, ·, ²)
+    0x0020, 0x00FF,  // Basic Latin + Latin-1 (×, ·, ², î)
+    0x0100, 0x017F,  // Latin Extended-A (ĵ)
     0x2000, 0x206F,  // General Punctuation (thin space, –, …)
     0x2070, 0x209F,  // Superscripts and Subscripts
+    0x2190, 0x21FF,  // Arrows (↔)
     0x2200, 0x22FF,  // Mathematical Operators (−)
     0,
 };

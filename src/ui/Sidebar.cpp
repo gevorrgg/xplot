@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cfloat>
+#include <cmath>
 #include <string_view>
 
 namespace gc::ui {
@@ -33,6 +34,30 @@ constexpr std::array<std::string_view, 8> kExamples{
     "sin(x)",   "x^2 - 2", "1/x",      "sqrt(abs(x))",
     "e^(-x^2)", "tan(x)",  "x^3 - 3x", "floor(x)",
 };
+
+/// A named basis the user can switch to with one click.
+struct BasisPreset {
+    const char* name;
+    const char* hint;
+    plot::Vec2d i;
+    plot::Vec2d j;
+};
+
+constexpr double kHalfSqrt2 = 0.70710678118654752;  // cos 45° = sin 45°
+constexpr double kHalfSqrt3 = 0.86602540378443865;  // sin 60°
+
+constexpr std::array<BasisPreset, 6> kBasisPresets{{
+    {"Standard", "\u00EE = (1, 0),  \u0135 = (0, 1)", {1.0, 0.0}, {0.0, 1.0}},
+    {"Rotate 45\u00B0", "The whole plane turned by 45\u00B0", {kHalfSqrt2, kHalfSqrt2}, {-kHalfSqrt2, kHalfSqrt2}},
+    {"Shear", "\u0135 = (1, 1): the lines x = const lean right", {1.0, 0.0}, {1.0, 1.0}},
+    {"60\u00B0 lattice", "\u0135 at 60\u00B0 to \u00EE: a triangular grid", {1.0, 0.0}, {0.5, kHalfSqrt3}},
+    {"Stretch", "Twice as wide, half as tall", {2.0, 0.0}, {0.0, 0.5}},
+    {"Swap x \u2194 y",
+     "\u00EE and \u0135 exchanged: every graph is mirrored in the line y = x,\n"
+     "so y = f(x) shows the inverse function. The plane turns over about\n"
+     "that line like a page.",
+     {0.0, 1.0}, {1.0, 0.0}},
+}};
 
 struct SyntaxRow {
     const char* topic;
@@ -62,10 +87,43 @@ void tooltip(const Fonts& fonts, const char* text) {
 
 ImVec2 center(ImVec2 min, ImVec2 max) { return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f}; }
 
+/// Draws a minimal eye centred at @p c, @p width wide: an almond outline
+/// with a small pupil when @p open; when closed, only the lower lid — a
+/// shut eye. Drawn with lines, so it needs no icon font and stays sharp at
+/// any scale.
+void drawEye(ImDrawList* drawList, ImVec2 c, float width, bool open, ImU32 color, float thickness) {
+    const float a = width / 2.0f;   // half the width
+    const float h = width * 0.3f;   // half the height of the almond
+    // A quadratic Bézier peaks at half its control point's offset.
+    if (open) {
+        drawList->PathLineTo({c.x - a, c.y});
+        drawList->PathBezierQuadraticCurveTo({c.x, c.y - 2.0f * h}, {c.x + a, c.y});
+        drawList->PathBezierQuadraticCurveTo({c.x, c.y + 2.0f * h}, {c.x - a, c.y});
+        drawList->PathStroke(color, ImDrawFlags_Closed, thickness);
+        drawList->AddCircleFilled(c, h * 0.5f, color);
+    } else {
+        drawList->PathLineTo({c.x - a, c.y - 0.25f * h});
+        drawList->PathBezierQuadraticCurveTo({c.x, c.y + 1.5f * h}, {c.x + a, c.y - 0.25f * h});
+        drawList->PathStroke(color, ImDrawFlags_None, thickness);
+    }
+}
+
+/// Flow layout for a row of buttons: keeps the next item of @p width on the
+/// current line while it fits. @p rowWidth carries the state between items.
+void flowLayout(std::size_t index, float width, float& rowWidth) {
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    if (index > 0 && rowWidth + spacing + width <= ImGui::GetContentRegionAvail().x) {
+        ImGui::SameLine();
+        rowWidth += spacing + width;
+    } else {
+        rowWidth = width;
+    }
+}
+
 }  // namespace
 
-void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport,
-                   std::optional<plot::Vec2d> cursor) {
+void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,
+                   bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
     const ImGuiViewport* screen = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(screen->Pos);
     ImGui::SetNextWindowSize({width(), screen->Size.y});
@@ -88,6 +146,8 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport,
         if (edits.removeIndex) graphs.removeAt(*edits.removeIndex);
         if (edits.addEmpty) m_focusRequest = graphs.add().id();
 
+        ImGui::Dummy({0.0f, px(8.0f)});
+        drawBasisEditor(basis, showBasisVectors);
         ImGui::Dummy({0.0f, px(8.0f)});
         drawExamples(graphs);
         ImGui::Dummy({0.0f, px(4.0f)});
@@ -123,13 +183,13 @@ void Sidebar::drawGraphCard(plot::Graph& graph, std::size_t index, PendingEdits&
     ImGui::BeginChild("##card", {0.0f, 0.0f}, kCardFlags);
     ImGui::PopStyleVar();
 
-    // Row: [● swatch] [input field] [× delete]
-    drawVisibilitySwatch(graph);
+    // Row: [● color] [input field] [👁 show/hide] [× delete]
+    drawColorSwatch(graph);
     ImGui::SameLine();
 
     const float buttonSize = ImGui::GetFrameHeight();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - buttonSize -
-                            ImGui::GetStyle().ItemSpacing.x);
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 2.0f * (buttonSize + spacing));
     if (m_focusRequest == graph.id()) {
         ImGui::SetKeyboardFocusHere();
         m_focusRequest.reset();
@@ -144,12 +204,14 @@ void Sidebar::drawGraphCard(plot::Graph& graph, std::size_t index, PendingEdits&
     if (ImGui::IsItemDeactivated() && enterPressed) edits.addEmpty = true;
 
     ImGui::SameLine();
+    drawVisibilityToggle(graph);
+
+    ImGui::SameLine();
     ImGui::PushStyleColor(ImGuiCol_Button, {0.0f, 0.0f, 0.0f, 0.0f});
     ImGui::PushStyleColor(ImGuiCol_Border, {0.0f, 0.0f, 0.0f, 0.0f});
     ImGui::PushStyleColor(ImGuiCol_Text, palette::kTextMuted);
     if (ImGui::Button("×##delete", {buttonSize, buttonSize})) edits.removeIndex = index;
     ImGui::PopStyleColor(3);
-    tooltip(m_fonts, "Delete");
 
     drawFormulaPreview(graph);
     drawCardAccent(graph);
@@ -171,13 +233,23 @@ void Sidebar::drawCardAccent(const plot::Graph& graph) const {
     drawList->PopClipRect();
 }
 
-void Sidebar::drawVisibilitySwatch(plot::Graph& graph) const {
+void Sidebar::drawVisibilityToggle(plot::Graph& graph) const {
+    const float size = ImGui::GetFrameHeight();
+    if (ImGui::InvisibleButton("##visibility", {size, size})) graph.setVisible(!graph.isVisible());
+
+    // No button frame and no hover effect: just the eye.
+    const ImVec4 color = graph.isVisible() ? palette::kTextMuted : palette::kTextFaint;
+    drawEye(ImGui::GetWindowDrawList(), center(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()),
+            px(13.0f), graph.isVisible(), ImGui::GetColorU32(color), px(1.25f));
+}
+
+void Sidebar::drawColorSwatch(plot::Graph& graph) const {
     const float size = ImGui::GetFrameHeight();
     ImGui::InvisibleButton("##swatch", {size, size},
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) graph.setVisible(!graph.isVisible());
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) ImGui::OpenPopup("##color");
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+        ImGui::OpenPopup("##color");
+    }
 
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const ImVec2 c = center(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
@@ -188,8 +260,7 @@ void Sidebar::drawVisibilitySwatch(plot::Graph& graph) const {
         drawList->AddCircle(c, px(7.5f), toImU32(graph.color()), 0, px(2.0f));
     }
 
-    tooltip(m_fonts, graph.isVisible() ? "Hide graph\nRight-click to change color"
-                                       : "Show graph\nRight-click to change color");
+    tooltip(m_fonts, "Change color");
 
     if (ImGui::BeginPopup("##color")) {
         ImGui::TextDisabled("Graph color");
@@ -253,21 +324,12 @@ void Sidebar::drawExamples(plot::GraphList& graphs) const {
     ImGui::PopFont();
 
     ImGui::PushFont(m_fonts.mathSmall);
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float available = ImGui::GetContentRegionAvail().x;
     float rowWidth = 0.0f;
 
     for (std::size_t i = 0; i < kExamples.size(); ++i) {
         const std::string label = math::toPrettyMath(kExamples[i]);
-        const float width = ImGui::CalcTextSize(label.c_str()).x + 2.0f * style.FramePadding.x;
-
-        // Flow layout: continue the row while the chip fits.
-        if (i > 0 && rowWidth + style.ItemSpacing.x + width <= available) {
-            ImGui::SameLine();
-            rowWidth += style.ItemSpacing.x + width;
-        } else {
-            rowWidth = width;
-        }
+        flowLayout(i, ImGui::CalcTextSize(label.c_str()).x + 2.0f * ImGui::GetStyle().FramePadding.x,
+                   rowWidth);
 
         ImGui::PushID(static_cast<int>(i));
         if (ImGui::Button(label.c_str())) graphs.add(std::string(kExamples[i]));
@@ -275,6 +337,94 @@ void Sidebar::drawExamples(plot::GraphList& graphs) const {
         tooltip(m_fonts, kExamples[i].data());
     }
     ImGui::PopFont();
+}
+
+void Sidebar::drawBasisEditor(plot::AnimatedBasis& basis, bool& showBasisVectors) {
+    ImGui::PushFont(m_fonts.bold);
+    const bool open = ImGui::CollapsingHeader("Coordinate basis", ImGuiTreeNodeFlags_DefaultOpen);
+    ImGui::PopFont();
+    if (!open) return;
+
+    drawBasisVectorInput(basis, plot::BasisVector::I);
+    drawBasisVectorInput(basis, plot::BasisVector::J);
+
+    // det B is the factor by which the basis scales areas; its sign tells
+    // whether the plane keeps its orientation or appears mirrored.
+    const double det = basis.target().determinant();
+    ImGui::PushStyleColor(ImGuiCol_Text, palette::kTextMuted);
+    ImGui::TextWrapped("det = %s:  areas \u00D7%s, %s", formatNumber(det).c_str(),
+                       formatNumber(std::abs(det)).c_str(),
+                       det > 0.0 ? "orientation kept" : "mirrored");
+    ImGui::PopStyleColor();
+
+    if (m_basisError) {
+        ImGui::PushStyleColor(ImGuiCol_Text, palette::kError);
+        ImGui::TextWrapped("%s", plot::describe(*m_basisError).data());
+        ImGui::PopStyleColor();
+    }
+
+    drawBasisPresets(basis);
+
+    ImGui::Checkbox("Show \u00EE and \u0135 on the plot", &showBasisVectors);
+    tooltip(m_fonts, "Drag the arrow tips to change the basis.\n"
+                     "They snap to the grid; hold Shift to move them freely.");
+}
+
+void Sidebar::drawBasisVectorInput(plot::AnimatedBasis& basis, plot::BasisVector which) {
+    const bool isI = which == plot::BasisVector::I;
+    ImGui::PushID(isI ? "i" : "j");
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::PushFont(m_fonts.bold);
+    ImGui::PushStyleColor(ImGuiCol_Text, toImVec4(isI ? plot::canvas::kBasisI : plot::canvas::kBasisJ));
+    ImGui::TextUnformatted(isI ? "\u00EE" : "\u0135");
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+
+    ImGui::SameLine(0.0f, px(10.0f));
+    ImGui::SetNextItemWidth(-FLT_MIN);
+
+    // Shows where the basis is heading, so an animation in progress does
+    // not make the numbers flicker.
+    const plot::Vec2d vector = basis.target().vector(which);
+    std::array<double, 2> components{vector.x, vector.y};
+    // Plain text fields: one click to edit. The value is applied as you
+    // type; while the text is not a number ImGui keeps the old value.
+    if (ImGui::InputScalarN("##components", ImGuiDataType_Double, components.data(), 2, nullptr,
+                            nullptr, "%.6g", ImGuiInputTextFlags_CharsScientific)) {
+        // An edit that would make the vectors parallel (or zero) is refused,
+        // so the plot always shows a valid basis.
+        if (const auto edited = basis.target().with(which, {components[0], components[1]})) {
+            basis.set(*edited);
+            m_basisError.reset();
+        } else {
+            m_basisError = edited.error();
+        }
+    }
+    // Leaving the field shows the last valid value again, so the
+    // explanation of a refused value is no longer needed.
+    if (ImGui::IsItemDeactivated()) m_basisError.reset();
+    ImGui::PopID();
+}
+
+void Sidebar::drawBasisPresets(plot::AnimatedBasis& basis) {
+    float rowWidth = 0.0f;
+    for (std::size_t i = 0; i < kBasisPresets.size(); ++i) {
+        const BasisPreset& preset = kBasisPresets[i];
+        flowLayout(i, ImGui::CalcTextSize(preset.name).x + 2.0f * ImGui::GetStyle().FramePadding.x,
+                   rowWidth);
+
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::Button(preset.name)) {
+            // The presets are valid bases by construction.
+            if (const auto target = plot::Basis::make(preset.i, preset.j)) {
+                basis.animateTo(*target);
+                m_basisError.reset();
+            }
+        }
+        ImGui::PopID();
+        tooltip(m_fonts, preset.hint);
+    }
 }
 
 void Sidebar::drawSyntaxHelp() const {

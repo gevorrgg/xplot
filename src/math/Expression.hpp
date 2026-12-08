@@ -19,7 +19,9 @@ namespace gc::math {
 ///  - constants `pi`, `e`, `tau` and extra functions `cot`, `sec`, `csc`,
 ///    `cbrt`, `floor`, `ceil`, `round`.
 ///
-/// Instances are move-only: each owns its own parser state.
+/// Instances are move-only: each owns its own parser state, so one instance
+/// must not be evaluated by two threads at once. Use clone() (or an
+/// ExpressionPool) to get an independent copy per thread.
 class Expression {
 public:
     /// Compiles @p source. On failure returns a human-readable message.
@@ -32,9 +34,15 @@ public:
     /// Evaluates the function at @p x. Returns NaN where it is undefined.
     [[nodiscard]] double operator()(double x) const;
 
+    /// An independent copy with its own parser state.
+    [[nodiscard]] Expression clone() const;
+
 private:
     struct Impl;
     explicit Expression(std::unique_ptr<Impl> impl);
+
+    /// Compiles text already in muparser syntax (see toParserSyntax()).
+    static std::expected<Expression, std::string> compileSyntax(std::string syntax);
 
     std::unique_ptr<Impl> m_impl;
 };

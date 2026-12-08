@@ -1,19 +1,21 @@
 # Architecture
 
-The code is split into four layers. Each one depends only on the layers below it:
+The code is split into layers. Each one depends only on the layers below it:
 
 ```
-        app        window, main loop, event handling
-       ╱   ╲
-     ui     │      ImGui panel: formula input, examples, help
+        app          window, main loop, event handling
+       ╱   ╲    ╲
+     ui     │    platform     OS-specific services            (library gc_platform)
        ╲   ╱
-       plot        graphs, camera, grid, SFML renderer        (library gc_plot)
-         │
-       math        parsing and pretty-printing (muparser)     (library gc_math)
+       plot          graphs, camera, grid, scene, renderer    (library gc_plot)
+       ╱   ╲
+    math    concurrency       muparser wrapper / thread pool  (gc_math, gc_concurrency)
 ```
 
-`gc_math` and `gc_plot` are static libraries with no ImGui dependency, which makes
-them easy to test: the tests link only against them.
+`gc_math`, `gc_concurrency` and `gc_plot` are static libraries with no ImGui
+dependency, which makes them easy to test: the tests link only against them.
+`gc_platform` depends only on SFML and knows nothing about plots; it is the only
+code that differs between operating systems.
 
 ## math — formulas
 
@@ -22,6 +24,7 @@ them easy to test: the tests link only against them.
 | `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses. Evaluates nothing. |
 | `Expression` | Wrapper around muparser. `Expression::compile(text)` returns `std::expected<Expression, std::string>`: either a function or a readable error message. |
 | `Formatter`  | `toPrettyMath(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
+| `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused. |
 
 **Why muparser plus a lexer of our own.** muparser does all the parsing and
 evaluation. The lexer only handles two things muparser cannot:
@@ -46,16 +49,70 @@ moving it never changes the address of `x`.
 | `Graph`        | One function: source text, compiled expression, error, color, visibility. `setSource()` recompiles immediately. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
 | `Palette`      | Curve and canvas colors. |
-| `Viewport`     | The camera: centre in world coordinates plus scale (pixels per unit). Converts world ↔ screen, pans, zooms smoothly around the cursor. |
+| `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
+| `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
+| `AnimatedBasis`| The current basis and smooth transitions to a new one. |
+| `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. |
+| `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
+| `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
-| `CurveSampler` | Evaluates the function at every horizontal pixel and splits the curve where it is undefined or crosses an asymptote. |
+| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. |
+| `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
+| `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
 | `Polyline`     | Builds triangles for a thick line with clean joins. |
-| `Picking`      | Finds the curve point near the cursor (for the coordinate readout). |
-| `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → highlighted point. |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. |
+| `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → intersection markers → basis vectors → highlighted point. |
 
-**Coordinate systems.** World Y points up, screen Y points down. All conversions
-live in `Viewport`; the rest of the code only uses them. World coordinates are
-`double` so that deep zoom keeps its precision.
+**Coordinate systems.** There are three:
+
+    basis coordinates (u, v) ──B──▶ standard (world) coordinates ──Viewport──▶ screen pixels
+
+The functions, the grid and the readouts use basis coordinates; the camera
+works in standard coordinates; world Y points up, screen Y down. `Basis` and
+`Viewport` are independent — changing the basis does not move the camera, and
+zooming does not change the basis — and `PlotTransform` composes them.
+Coordinates are `double` so that deep zoom keeps its precision.
+
+**The basis.** B = [î ĵ] has the basis vectors as columns, given in standard
+coordinates. The point with coordinates (u, v) is B·(u, v) = u·î + v·ĵ, so the
+graph of y = f(x) is the curve x ↦ B·(x, f(x)): the whole plane, grid and
+graphs together, undergoes the linear map B. The inverse uses Cramer's rule:
+u = (w × ĵ) / det B, v = (î × w) / det B. `Basis::make` only accepts pairs with
+|sin∠(î, ĵ)| ≥ 0.02 and sensible lengths, so B is always invertible and well
+conditioned; an edit or a drag that would violate this is refused, and the
+sidebar says why.
+
+**Grid in any basis.** The grid consists of the lines u = k·s (parallel to ĵ)
+and v = k·s (parallel to î). The distance between u = k and u = k + 1 is the
+unit cell's area over its side along ĵ, |det B| / |ĵ|; each family's step s is
+chosen from that on-screen distance, so lines never crowd however skewed the
+basis is. The visible k come from the canvas corners (u and v are linear, so
+their extremes over the canvas are at corners), and each line is clipped to the
+canvas. Tick labels sit where their line crosses the axis and slide along the
+line when the axis scrolls off screen — with the standard basis this is exactly
+the familiar behaviour.
+
+**Animating between bases.** Blending matrices entry by entry can pass through
+a singular matrix (halfway from +90° to −90° rotation is the zero matrix).
+`Basis::interpolate` instead splits each matrix into a rotation and a symmetric
+positive definite stretch (polar decomposition, M = R(θ)·P), turns θ the short
+way and blends P linearly; blends of positive definite matrices stay positive
+definite, so every intermediate basis is invertible.
+
+A mirrored target (det B changes sign) cannot be reached inside the plane —
+any path would cross det = 0 — so the plane turns over in space like a page
+and is shown from above. With N = B₁·B₀⁻¹, the polar decomposition N = Q·P
+gives a reflection Q in a line at angle φ and a stretch P. Then C = Q·B₁ =
+P·B₀ keeps B₀'s orientation, and
+
+    B(t) = R(φ)·diag(1, cos πt)·R(−φ) · rigid(B₀ → C, t)
+
+turns the plane by πt about that line (lengths across it scale by cos πt and
+come out mirrored) while the rigid path does the rest; at t = 1 the turn is Q
+and B = Q·C = B₁. Taking the axis from N itself leaves the rigid part no
+rotation to do: "swap x ↔ y" is a pure turn about the diagonal y = x. Halfway
+the plane is edge-on; |cos πt| is kept just above zero there so that every
+intermediate basis stays valid.
 
 **Exponential zoom.** Every input (wheel notch, pinch step, key, button) is
 turned into an exponent in `plot/Zoom.hpp`, and the scale is multiplied by
@@ -63,7 +120,7 @@ e^exponent. Equal inputs therefore always change the scale by the same ratio,
 at any zoom level, and zooming in and back out returns exactly to the start.
 
 **High-DPI / 4K rendering.** Everything is drawn in physical pixels.
-`app/DisplayScale` reports the display's pixels per logical point (2 on Retina
+`platform/DisplayScale` reports the display's pixels per logical point (2 on Retina
 and 4K, 1.5 at 150 % on Windows; override with `GC_UI_SCALE`), and that factor
 is passed to the fonts (rasterised at full size), the ImGui theme
 (`ScaleAllSizes`), the sidebar, the plot renderer (line widths, labels) and the
@@ -72,19 +129,73 @@ uses every pixel. On macOS SFML 3 supports this but switches it off at window
 creation; `cmake/patches/SfmlMacHighDpi.cmake` turns it on when SFML is fetched.
 
 **Trackpad pinch.** SFML does not report pinch gestures, so on macOS
-`app/PinchGesture_macos.mm` installs an `NSEvent` local monitor for magnify
+`platform/PinchGesture_macos.mm` installs an `NSEvent` local monitor for magnify
 events and hands them to `Application`, which applies them with
 `Viewport::zoomImmediately()` — without animation, so the plot follows the
-fingers. Other platforms use a no-op stub (`PinchGesture_stub.cpp`).
+fingers. Other platforms use a no-op implementation (`PinchGesture_none.cpp`).
+
+**Directional pinch.** The camera is anisotropic: screen = c + diag(sx, −sy)·(w − c),
+so the X and Y scales change independently, and `PlotTransform` uses the screen
+matrix M = diag(sx, −sy)·B — the grid then picks its step for each family of
+lines separately and adapts on its own. Magnify events say *how much* the
+fingers spread but not along which axis, so the view also receives indirect
+trackpad touches (`allowedTouchTypes |= NSTouchTypeMaskIndirect`), and each
+pinch step carries the offset between the same two fingers before and after
+it, in trackpad points. `zoom::pinchFactors` zooms each axis by how much the
+fingers spread along it:
+
+    factorₓ = (|afterₓ| + s) / (|beforeₓ| + s),   likewise for y   (s = 6 pt ≈ 2 mm)
+
+so spreading sideways zooms X, up and down zooms Y, diagonally both — with any
+grip: a thumb-and-index pinch is never horizontal, but its spread can be. The
+softening s keeps the ratio sane for nearly level fingers. An axis along which
+the fingers moved apart much less than along the other (below 20 %, fully from
+45 %, smoothstep in between) is faded out, so a one-axis pinch does not drift
+on the other axis. Without touches the pinch is uniform, e^(log(1 + m)).
+`GC_DEBUG_PINCH=1` prints every step. Windows reports a pinch as Ctrl+wheel,
+without a direction, and SFML reports none on Linux, so there the zoom is
+always uniform.
 
 **Smooth zoom.** The mouse wheel changes the *target* scale, and
 `Viewport::update(dt)` moves the current scale towards it exponentially in log
 space every frame. This is independent of the frame rate, and the point under the
 cursor stays put.
 
-**Asymptotes.** If the value jumps from above the canvas to below it (or back)
-between two neighbouring pixels, it is treated as a discontinuity and the line is
+**Asymptotes.** If the value jumps from above the visible range of v to below it
+(or back) between two neighbouring samples, it is treated as a discontinuity and the line is
 not connected. That is why `tan(x)` and `1/x` have no false vertical lines.
+
+**Intersections.** All graphs are sampled on the same grid, so for a pair the
+difference d = f − g is known at every sample. `findIntersections` looks for
+
+- sign changes of d — refined by bisection with exact evaluations. If |d| does
+  not shrink to rounding error, the sign change was a jump or an asymptote
+  (`tan x` against `0`, `floor x` against `0.5`) and is dropped;
+- local minima of |d| that are small for the local slope — refined by
+  golden-section search and kept only if d reaches zero: tangent points
+  (`sin x` and `1`), which have no sign change;
+- edges of the common domain (`sqrt x` and `x/2` at 0), found by bisection on
+  definedness.
+
+Runs where d is exactly zero (coinciding curves) have no isolated points and
+are skipped. Points are in basis coordinates, so they follow the basis.
+
+**Parallelism and caching.** `Scene::update()` runs once per frame and does
+only the work that is needed: a still frame costs nothing; editing one formula
+resamples that graph only; a new view (pan, zoom, basis) resamples all. The work
+goes to a `concurrency::ThreadPool` (hardware threads − 1 workers, the calling
+thread helps):
+
+1. every curve is cut into chunks of ≥ 256 samples, evaluated in parallel;
+2. polylines are built, one task per curve;
+3. intersections are found, one task per pair of curves.
+
+muparser keeps its variable and stack inside the parser, so one instance
+cannot be evaluated by two threads: each task leases its own copy from the
+graph's `math::ExpressionPool`. Copies are compiled under the pool's lock and
+reused. `update()` returns only when all tasks are done, so the renderer and
+picking read the scene without locks. The thread-related tests also pass under
+ThreadSanitizer.
 
 ## ui — interface
 
@@ -93,7 +204,7 @@ not connected. That is why `tan(x)` and `1/x` have no false vertical lines.
 | `ImGuiSession` | RAII: initialises and shuts down ImGui-SFML. |
 | `Fonts`        | Loads Inter (UI) and STIX Two Math (formulas) into the ImGui atlas. |
 | `Theme`        | Light theme: rounding, padding, colors. |
-| `Sidebar`      | Left panel: function cards, add button, examples, help, footer. |
+| `Sidebar`      | Left panel: function cards (color dot → color picker, eye → show/hide, × → delete), add button, basis editor, examples, help, footer. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
 
 **Fonts and Unicode.** Math italic letters live outside Unicode's Basic
@@ -104,28 +215,56 @@ Multilingual Plane (U+1D400+), so ImGui is compiled with `IMGUI_USE_WCHAR32`
 the panel iterates over them — that would invalidate references. User actions are
 collected in `PendingEdits` and applied after the loop.
 
+## platform — operating-system services
+
+Every feature has a portable header and one source file per OS, named
+`Feature_macos.mm` / `Feature_windows.cpp` / `Feature_linux.cpp`
+(`_none` / `_default` when several OSes share one). `src/CMakeLists.txt`
+compiles exactly one per feature, so no other code contains `#ifdef`s for the
+platform. Shared logic stays in a portable `Feature.cpp` and calls a
+`detail::` function the OS file provides.
+
+| Feature | macOS | Windows | Linux |
+|---------|-------|---------|-------|
+| `DisplayScale` — pixels per logical point (`GC_UI_SCALE` overrides) | `NSScreen.backingScaleFactor` | `GetDpiForWindow` / 96 | 1 |
+| `ErrorDialog` — fatal startup errors, always also on stderr | `NSAlert` | `MessageBoxW` | stderr only |
+| `ExecutablePath` — directory of the running program | `_NSGetExecutablePath` | `GetModuleFileNameW` | `/proc/self/exe` |
+| `PinchGesture` — trackpad pinch with direction | `NSEvent` magnify + `NSTouch` | none (arrives as Ctrl+wheel) | none |
+| `WindowIcon` — title-bar / taskbar icon | none (bundle icon) | `sf::Window::setIcon` | `sf::Window::setIcon` |
+
+`NativeWindow_macos.hpp` gets the `NSWindow` behind an SFML window for the
+Objective-C++ files, which are compiled with ARC.
+
 ## app — application
 
 `Application` owns the window, the ImGui session, fonts, the sidebar, the renderer,
-the graph list and the camera. Member order matters: ImGui is created after the
-window and destroyed before it.
+the graph list, the basis and the camera. Member order matters: ImGui is
+created after the window and destroyed before it.
 
 One frame:
 
 1. `processEvents()` — events go to ImGui and, when the event is over the plot
-   and no popup is open, to the camera: drag, wheel/pinch zoom, `Home`, `+`/`−`.
-2. `ImGui::SFML::Update()` and `Viewport::update(dt)`.
-3. Find the curve point under the cursor.
+   and no popup is open, to the plot: a drag that starts on the tip of î or ĵ
+   moves that vector, any other drag pans. The tip keeps the offset at which it
+   was grabbed, is pulled onto a round coordinate only within 5 points of one
+   (magnetic snapping; Shift turns it off), and the basis glides after it
+   (`AnimatedBasis::follow`: exponential approach, τ = 30 ms, frame-rate
+   independent) — this smooths the steps between mouse events. Positions that
+   would make the vectors parallel are skipped;
+   wheel/pinch zoom, `Home`, `+`/`−`.
+2. `ImGui::SFML::Update()`, `Viewport::update(dt)` and `AnimatedBasis::update(dt)`.
+3. `Scene::update()`, then find the basis vector tip, the intersection or the
+   curve point under the cursor.
 4. Build the UI (`Sidebar::draw`, `drawHoverLabel`).
 5. Render the plot with SFML, then the ImGui interface on top.
 
 ### Desktop integration
 
-- `Assets` finds the fonts relative to the executable: `../Resources/assets`
+- `Assets` finds the fonts relative to the executable (`platform::executableDirectory`): `../Resources/assets`
   (macOS bundle), `assets/` next to it (Windows, build tree),
   `../share/graphing-calculator/assets` (Linux install), then the working
   directory and the source tree.
-- `main.cpp` reports startup failures with `showFatalError` — a native dialog
+- `main.cpp` reports startup failures with `platform::showFatalError` — a native dialog
   (`NSAlert` on macOS, `MessageBox` on Windows, stderr on Linux), since a
   desktop app has no visible console.
 - `src/CMakeLists.txt` turns the executable into an `.app` bundle on macOS

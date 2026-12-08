@@ -27,8 +27,8 @@ void drawHoverLabel(const plot::CurvePoint& point, const Fonts& fonts, float pix
 
     if (ImGui::Begin("##hover", nullptr, kFlags)) {
         ImGui::PushFont(fonts.bold);
-        ImGui::Text("(%s;  %s)", formatNumber(point.world.x).c_str(),
-                    formatNumber(point.world.y).c_str());
+        ImGui::Text("(%s;  %s)", formatNumber(point.coordinates.x).c_str(),
+                    formatNumber(point.coordinates.y).c_str());
         ImGui::PopFont();
     }
     ImGui::End();

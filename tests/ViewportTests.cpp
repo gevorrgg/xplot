@@ -47,7 +47,8 @@ TEST_F(ViewportTest, ZoomKeepsPointUnderCursorInPlace) {
     viewport.zoom(anchor, 1.6);
     for (int frame = 0; frame < 120; ++frame) viewport.update(1.0 / 60.0);
 
-    EXPECT_GT(viewport.scale(), Viewport::kDefaultScale);
+    EXPECT_GT(viewport.scale().x, Viewport::kDefaultScale);
+    EXPECT_GT(viewport.scale().y, Viewport::kDefaultScale);
     const sf::Vector2f after = viewport.toScreen(anchored);
     EXPECT_NEAR(after.x, anchor.x, 0.05);
     EXPECT_NEAR(after.y, anchor.y, 0.05);
@@ -57,14 +58,16 @@ TEST_F(ViewportTest, ZoomFactorsAccumulateAndReachTheTarget) {
     viewport.zoom(viewport.canvasCenter(), 2.0);
     viewport.zoom(viewport.canvasCenter(), 1.5);
     for (int frame = 0; frame < 300; ++frame) viewport.update(1.0 / 60.0);
-    EXPECT_NEAR(viewport.scale(), Viewport::kDefaultScale * 3.0, 1e-6);
+    EXPECT_NEAR(viewport.scale().x, Viewport::kDefaultScale * 3.0, 1e-6);
+    EXPECT_NEAR(viewport.scale().y, Viewport::kDefaultScale * 3.0, 1e-6);
 }
 
 TEST_F(ViewportTest, InvalidZoomFactorsAreIgnored) {
     viewport.zoom(viewport.canvasCenter(), 0.0);
     viewport.zoom(viewport.canvasCenter(), -2.0);
     viewport.update(1.0);
-    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale);
+    EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale);
+    EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale);
 }
 
 TEST_F(ViewportTest, ResetReturnsToDefaultView) {
@@ -72,7 +75,8 @@ TEST_F(ViewportTest, ResetReturnsToDefaultView) {
     viewport.zoom({300.0f, 300.0f}, 0.5);
     viewport.update(1.0);
     viewport.reset();
-    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale);
+    EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale);
+    EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale);
     EXPECT_NEAR(viewport.toScreenX(0.0), 500.0, 1e-9);
 }
 
@@ -82,11 +86,35 @@ TEST_F(ViewportTest, ImmediateZoomAppliesAtOnceAroundTheAnchor) {
 
     viewport.zoomImmediately(anchor, 2.0);
 
-    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale * 2.0);
+    EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale * 2.0);
+    EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale * 2.0);
     const sf::Vector2f after = viewport.toScreen(anchored);
     EXPECT_NEAR(after.x, anchor.x, 1e-3);
     EXPECT_NEAR(after.y, anchor.y, 1e-3);
 
     viewport.update(1.0);  // nothing left to animate
-    EXPECT_DOUBLE_EQ(viewport.scale(), Viewport::kDefaultScale * 2.0);
+    EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale * 2.0);
+    EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale * 2.0);
+}
+
+TEST_F(ViewportTest, ZoomingOnlyXKeepsTheYScale) {
+    viewport.zoomImmediately({300.0f, 200.0f}, gc::plot::Vec2d{2.0, 1.0});
+    EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale * 2.0);
+    EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale);
+}
+
+TEST_F(ViewportTest, AnisotropicZoomKeepsTheAnchorFixed) {
+    const sf::Vector2f anchor{320.0f, 150.0f};
+    const gc::plot::Vec2d before = viewport.toWorld(anchor);
+    viewport.zoomImmediately(anchor, gc::plot::Vec2d{3.0, 0.5});
+    const sf::Vector2f after = viewport.toScreen(before);
+    EXPECT_NEAR(after.x, anchor.x, 1e-3);
+    EXPECT_NEAR(after.y, anchor.y, 1e-3);
+}
+
+TEST_F(ViewportTest, AnimatedAnisotropicZoomReachesBothTargets) {
+    viewport.zoom({500.0f, 300.0f}, gc::plot::Vec2d{1.0, 4.0});
+    viewport.update(10.0);
+    EXPECT_NEAR(viewport.scale().x, Viewport::kDefaultScale, 1e-9);
+    EXPECT_NEAR(viewport.scale().y, Viewport::kDefaultScale * 4.0, 1e-6);
 }

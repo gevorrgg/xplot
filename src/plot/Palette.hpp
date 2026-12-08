@@ -31,6 +31,10 @@ inline constexpr sf::Color kMajorGrid(214, 216, 224);
 inline constexpr sf::Color kAxis(70, 72, 84);
 inline constexpr sf::Color kLabel(96, 99, 112);
 inline constexpr sf::Color kLabelHalo(252, 252, 253, 230);
+inline constexpr sf::Color kBasisI(28, 150, 80);  ///< î: green
+inline constexpr sf::Color kBasisJ(222, 74, 50);  ///< ĵ: red
+inline constexpr sf::Color kIntersection(52, 54, 64);       ///< ring of an intersection marker
+inline constexpr sf::Color kIntersectionFill(255, 255, 255);
 }  // namespace canvas
 
 }  // namespace gc::plot

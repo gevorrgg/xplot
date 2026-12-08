@@ -10,16 +10,28 @@ own color.
 - **Typeset formulas** in STIX Two Math: `x^2 - 2*x` → 𝑥² − 2𝑥,
   `sqrt(abs(x))` → √|𝑥|, `x <= 1` → 𝑥 ≤ 1.
 - **Multiple graphs** at once, each with its own palette color.
-  Right-click the color dot to change the color, left-click it to hide the graph.
+  Click the eye to hide or show a graph, click the color dot to change its color.
 - **Clear error messages**: "Missing closing parenthesis", "Unknown name 'foo'".
-- **Exponential zoom** around the cursor — mouse wheel, trackpad pinch (macOS), keys or buttons — and drag to pan.
+- **Exponential zoom** around the cursor — mouse wheel, trackpad pinch, keys or
+  buttons — and drag to pan. On a macOS trackpad, spreading the fingers
+  sideways zooms only X, up and down only Y, diagonally both; the grid adapts
+  to each axis.
+- **Intersections** of the graphs are marked with rings; hover one to read its
+  coordinates.
 - **Coordinate readout** when hovering over a curve.
+- **Multithreaded**: curves and intersections are computed on all CPU cores and
+  cached, so a still frame costs nothing.
 - **Smart grid**: 1–2–5 × 10ⁿ steps, labels with just enough precision,
   scientific notation (`2·10⁶`) at extreme zoom levels.
 - **Native-resolution rendering** on Retina and 4K screens: the plot, text and
   formulas are drawn pixel-for-pixel, not upscaled. Set `GC_UI_SCALE=2` to
   scale the interface on Linux 4K displays, where the scale cannot be detected.
 - **Correct discontinuities**: `tan(x)`, `1/x`, `sqrt(x)` draw no false vertical lines.
+- **Any basis (î, ĵ)**: drag the green î and red ĵ arrows or type their
+  components, and the grid, the axes and every graph are rebuilt in the new
+  coordinates — y = f(x) is drawn at x·î + f(x)·ĵ. Presets (rotation, shear,
+  60° lattice, stretch, swapped axes) animate smoothly; the determinant shows
+  how areas and orientation change.
 
 ## Quick start
 
@@ -177,11 +189,14 @@ open build/docs/html/index.html
 |--------------------------|--------------------------------------------------|
 | Add a function           | "Add function" button, or `Enter` in an input field |
 | Delete a function        | `×` to the right of the field                    |
-| Hide / show a graph      | left-click the color dot                         |
-| Change color             | right-click the color dot                        |
+| Hide / show a graph      | click the eye next to the formula                |
+| Change color             | click the color dot                              |
 | Pan                      | drag with the left mouse button                  |
 | Zoom                     | mouse wheel or trackpad pinch (around the cursor), `+` / `−` keys, or the `+` / `−` buttons (hold to repeat) |
+| Zoom only X / only Y     | on a macOS trackpad, spread or pinch the fingers sideways / up and down; diagonally zooms both |
 | Back to the origin       | `Home` or the "Reset view" button                |
+| Change the basis         | drag the tip of î or ĵ (it clicks onto round values when close to one; hold `Shift` to move freely), or edit them under "Coordinate basis" |
+| Standard basis again     | "Standard" under "Coordinate basis"              |
 
 ## Formula syntax
 
@@ -213,7 +228,9 @@ graphical_calculator/
 ├── src/
 │   ├── main.cpp                entry point
 │   ├── app/                    window, main loop, asset lookup
+│   ├── concurrency/            thread pool (gc_concurrency)
 │   ├── math/                   parsing, evaluation, pretty-printing (gc_math)
+│   ├── platform/               OS-specific code, one file per OS: display scale, pinch, dialogs (gc_platform)
 │   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
 │   └── ui/                     Dear ImGui interface: sidebar, theme, fonts
 ├── .github/workflows/          CI: builds the installers for all platforms

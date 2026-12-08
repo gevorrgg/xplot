@@ -6,6 +6,12 @@ add_executable(gc_tests
     GridSpacingTests.cpp
     GraphTests.cpp
     ZoomTests.cpp
+    LinearAlgebraTests.cpp
+    BasisTests.cpp
+    PlotTransformTests.cpp
+    ConcurrencyTests.cpp
+    IntersectionTests.cpp
+    SceneTests.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_plot GTest::gtest_main)
 gc_enable_warnings(gc_tests)

@@ -26,6 +26,7 @@ void applyTheme(float pixelScale);
 namespace palette {
 inline constexpr ImVec4 kText{0.13f, 0.14f, 0.18f, 1.0f};
 inline constexpr ImVec4 kTextMuted{0.50f, 0.52f, 0.59f, 1.0f};
+inline constexpr ImVec4 kTextFaint{0.70f, 0.71f, 0.76f, 1.0f};
 inline constexpr ImVec4 kError{0.80f, 0.20f, 0.20f, 1.0f};
 inline constexpr ImVec4 kAccent{0.31f, 0.27f, 0.90f, 1.0f};
 inline constexpr ImVec4 kBorder{0.89f, 0.90f, 0.93f, 1.0f};

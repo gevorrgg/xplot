@@ -59,13 +59,15 @@ TEST(GraphList, AssignsUniqueIdsAndNextPaletteColor) {
 TEST(CurveSampler, SplitsCurvesAtAsymptotesAndWhereUndefined) {
     gc::plot::Viewport viewport;
     viewport.setCanvas({{0.0f, 0.0f}, {800.0f, 600.0f}});  // x in [-4, 4]
+    const gc::plot::Basis basis;
+    const gc::plot::PlotTransform transform(viewport, basis);
 
     const Graph tangent(1, "tan(x)", sf::Color::Red);
-    EXPECT_EQ(gc::plot::sampleCurve(tangent, viewport).size(), 3u);  // breaks at ±π/2
+    EXPECT_EQ(gc::plot::sampleCurve(tangent, transform).size(), 3u);  // breaks at ±π/2
 
     const Graph root(2, "sqrt(x)", sf::Color::Red);
-    EXPECT_EQ(gc::plot::sampleCurve(root, viewport).size(), 1u);
+    EXPECT_EQ(gc::plot::sampleCurve(root, transform).size(), 1u);
 
     const Graph line(3, "x", sf::Color::Red);
-    EXPECT_EQ(gc::plot::sampleCurve(line, viewport).size(), 1u);
+    EXPECT_EQ(gc::plot::sampleCurve(line, transform).size(), 1u);
 }

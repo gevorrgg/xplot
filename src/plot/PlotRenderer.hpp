@@ -3,13 +3,16 @@
 /// @file PlotRenderer.hpp
 /// @brief Draws the coordinate plane and all curves with SFML.
 
+#include "plot/Basis.hpp"
 #include "plot/GraphList.hpp"
 #include "plot/Picking.hpp"
-#include "plot/Viewport.hpp"
+#include "plot/PlotTransform.hpp"
+#include "plot/Scene.hpp"
 
 #include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include <SFML/Graphics/Text.hpp>
+#include <SFML/Graphics/VertexArray.hpp>
 
 #include <filesystem>
 #include <optional>
@@ -17,8 +20,21 @@
 
 namespace gc::plot {
 
-/// Renders one frame of the plot: grid, axes, tick labels, curves and the
-/// highlighted point under the cursor.
+/// How the basis vectors are shown on top of the plot.
+struct BasisOverlay {
+    bool visible = true;                ///< draw î and ĵ as arrows from the origin
+    std::optional<BasisVector> active;  ///< hovered or dragged: its handle is emphasised
+};
+
+/// Renders one frame of the plot: grid, axes, tick labels, curves, the
+/// intersections of the curves, the basis vectors and the highlighted point
+/// under the cursor. The curves come ready-made from a Scene; the renderer
+/// only draws.
+///
+/// Everything is drawn in the coordinates of the current basis: the grid
+/// consists of the lines u = const (parallel to ĵ) and v = const (parallel
+/// to î). With the standard basis these are the usual vertical and
+/// horizontal lines.
 class PlotRenderer {
 public:
     /// @param labelFont  font file used for the numbers along the axes.
@@ -27,22 +43,36 @@ public:
     /// @throws sf::Exception if the font cannot be loaded.
     PlotRenderer(const std::filesystem::path& labelFont, float pixelScale);
 
-    /// Draws everything inside the viewport's canvas.
-    void draw(sf::RenderTarget& target, const Viewport& viewport, const GraphList& graphs,
-              const std::optional<CurvePoint>& highlight) const;
+    /// Draws everything inside the viewport's canvas. @p scene must be up to
+    /// date for @p graphs and @p transform (Scene::update()).
+    void draw(sf::RenderTarget& target, const PlotTransform& transform, const GraphList& graphs,
+              const Scene& scene, const std::optional<CurvePoint>& highlight,
+              const BasisOverlay& overlay) const;
 
 private:
-    void drawGridLines(sf::RenderTarget& target, const Viewport& viewport, double step,
-                       sf::Color color) const;
-    void drawAxes(sf::RenderTarget& target, const Viewport& viewport) const;
-    void drawTickLabels(sf::RenderTarget& target, const Viewport& viewport, double step) const;
-    void drawCurves(sf::RenderTarget& target, const Viewport& viewport, const GraphList& graphs) const;
+    /// A coordinate axis of the basis: u (along î) or v (along ĵ).
+    enum class Axis { U, V };
+
+    void drawGridLines(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
+                       double step, sf::Color color) const;
+    void drawAxes(sf::RenderTarget& target, const PlotTransform& transform) const;
+    void drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
+                        double step) const;
+    void drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform) const;
+    void drawCurves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
+    void drawIntersections(sf::RenderTarget& target, const Scene& scene) const;
+    void drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
+                         BasisVector which, bool active) const;
     void drawHighlight(sf::RenderTarget& target, const CurvePoint& point) const;
+
+    /// Places @p label next to @p anchor, pushed away from it along the unit
+    /// vector @p away, and keeps it inside the canvas.
+    void placeLabel(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas) const;
 
     /// Converts a size in logical points to physical pixels.
     [[nodiscard]] float px(float points) const { return points * m_pixelScale; }
 
-    sf::Text makeLabel(const std::string& utf8) const;
+    [[nodiscard]] sf::Text makeLabel(const std::string& utf8, sf::Color color, float size) const;
 
     sf::Font m_font;
     float m_pixelScale;

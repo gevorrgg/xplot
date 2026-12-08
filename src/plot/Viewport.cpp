@@ -12,18 +12,29 @@ constexpr double kMaxScale = 1e9;
 /// Speed of the zoom animation: larger values catch up faster.
 constexpr double kZoomSmoothing = 14.0;
 
+/// The animation stops when both scales are within this log-ratio of the target.
+constexpr double kZoomTolerance = 1e-4;
+
 sf::Vector2<double> centerOf(const sf::FloatRect& canvas) {
     return {canvas.position.x + canvas.size.x / 2.0, canvas.position.y + canvas.size.y / 2.0};
 }
 
+bool isValidFactor(double factor) { return factor > 0.0 && std::isfinite(factor); }
+
+Vec2d clampScale(Vec2d scale) {
+    return {std::clamp(scale.x, kMinScale, kMaxScale), std::clamp(scale.y, kMinScale, kMaxScale)};
+}
+
+Vec2d multiply(Vec2d a, Vec2d b) { return {a.x * b.x, a.y * b.y}; }
+
 }  // namespace
 
 double Viewport::toScreenX(double worldX) const {
-    return centerOf(m_canvas).x + (worldX - m_center.x) * m_scale;
+    return centerOf(m_canvas).x + (worldX - m_center.x) * m_scale.x;
 }
 
 double Viewport::toScreenY(double worldY) const {
-    return centerOf(m_canvas).y - (worldY - m_center.y) * m_scale;
+    return centerOf(m_canvas).y - (worldY - m_center.y) * m_scale.y;
 }
 
 sf::Vector2f Viewport::toScreen(Vec2d world) const {
@@ -31,11 +42,11 @@ sf::Vector2f Viewport::toScreen(Vec2d world) const {
 }
 
 double Viewport::toWorldX(double screenX) const {
-    return m_center.x + (screenX - centerOf(m_canvas).x) / m_scale;
+    return m_center.x + (screenX - centerOf(m_canvas).x) / m_scale.x;
 }
 
 double Viewport::toWorldY(double screenY) const {
-    return m_center.y - (screenY - centerOf(m_canvas).y) / m_scale;
+    return m_center.y - (screenY - centerOf(m_canvas).y) / m_scale.y;
 }
 
 Vec2d Viewport::toWorld(sf::Vector2f screen) const {
@@ -54,22 +65,22 @@ WorldBounds Viewport::visibleBounds() const {
 }
 
 void Viewport::pan(sf::Vector2f pixelDelta) {
-    m_center.x -= pixelDelta.x / m_scale;
-    m_center.y += pixelDelta.y / m_scale;
+    m_center.x -= pixelDelta.x / m_scale.x;
+    m_center.y += pixelDelta.y / m_scale.y;
 }
 
-void Viewport::zoom(sf::Vector2f screenAnchor, double factor) {
-    if (!(factor > 0.0) || !std::isfinite(factor)) return;
+void Viewport::zoom(sf::Vector2f screenAnchor, Vec2d factors) {
+    if (!isValidFactor(factors.x) || !isValidFactor(factors.y)) return;
     m_zoomAnchor = screenAnchor;
-    m_targetScale = std::clamp(m_targetScale * factor, kMinScale, kMaxScale);
+    m_targetScale = clampScale(multiply(m_targetScale, factors));
 }
 
-void Viewport::zoomImmediately(sf::Vector2f screenAnchor, double factor) {
-    if (!(factor > 0.0) || !std::isfinite(factor)) return;
+void Viewport::zoomImmediately(sf::Vector2f screenAnchor, Vec2d factors) {
+    if (!isValidFactor(factors.x) || !isValidFactor(factors.y)) return;
     // Keep any animation already in progress: its remaining part is preserved.
-    const double pending = m_targetScale / m_scale;
-    setScaleAround(std::clamp(m_scale * factor, kMinScale, kMaxScale), screenAnchor);
-    m_targetScale = std::clamp(m_scale * pending, kMinScale, kMaxScale);
+    const Vec2d pending{m_targetScale.x / m_scale.x, m_targetScale.y / m_scale.y};
+    setScaleAround(clampScale(multiply(m_scale, factors)), screenAnchor);
+    m_targetScale = clampScale(multiply(m_scale, pending));
 }
 
 sf::Vector2f Viewport::canvasCenter() const {
@@ -78,24 +89,26 @@ sf::Vector2f Viewport::canvasCenter() const {
 }
 
 void Viewport::update(double dtSeconds) {
-    const double remaining = std::log(m_targetScale / m_scale);
-    if (std::abs(remaining) < 1e-4) {
+    const Vec2d remaining{std::log(m_targetScale.x / m_scale.x), std::log(m_targetScale.y / m_scale.y)};
+    if (std::abs(remaining.x) < kZoomTolerance && std::abs(remaining.y) < kZoomTolerance) {
         setScaleAround(m_targetScale, m_zoomAnchor);
         return;
     }
 
-    // Exponential approach in log-space: frame-rate independent and smooth.
+    // Exponential approach in log-space, per axis: frame-rate independent
+    // and smooth, and the ratio between the axes changes evenly too.
     const double t = 1.0 - std::exp(-kZoomSmoothing * dtSeconds);
-    setScaleAround(m_scale * std::exp(remaining * t), m_zoomAnchor);
+    setScaleAround({m_scale.x * std::exp(remaining.x * t), m_scale.y * std::exp(remaining.y * t)},
+                   m_zoomAnchor);
 }
 
 void Viewport::reset() {
     m_center = {0.0, 0.0};
-    m_scale = m_defaultScale;
-    m_targetScale = m_defaultScale;
+    m_scale = {m_defaultScale, m_defaultScale};
+    m_targetScale = m_scale;
 }
 
-void Viewport::setScaleAround(double scale, sf::Vector2f anchor) {
+void Viewport::setScaleAround(Vec2d scale, sf::Vector2f anchor) {
     const Vec2d anchored = toWorld(anchor);
     m_scale = scale;
     const Vec2d drifted = toWorld(anchor);

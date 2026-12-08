@@ -1,10 +1,22 @@
 # ---------------------------------------------------------------------------
+# gc_concurrency — a thread pool for data-parallel loops. Standard C++ only.
+# ---------------------------------------------------------------------------
+find_package(Threads REQUIRED)
+add_library(gc_concurrency STATIC
+    concurrency/ThreadPool.cpp
+)
+target_include_directories(gc_concurrency PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(gc_concurrency PUBLIC Threads::Threads)
+gc_enable_warnings(gc_concurrency)
+
+# ---------------------------------------------------------------------------
 # gc_math — expression parsing, evaluation and pretty-printing.
 # Depends only on muparser; has no knowledge of windows or rendering.
 # ---------------------------------------------------------------------------
 add_library(gc_math STATIC
     math/Tokenizer.cpp
     math/Expression.cpp
+    math/ExpressionPool.cpp
     math/Formatter.cpp
 )
 target_include_directories(gc_math PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -12,21 +24,75 @@ target_link_libraries(gc_math PRIVATE muparser::muparser)
 gc_enable_warnings(gc_math)
 
 # ---------------------------------------------------------------------------
-# gc_plot — the plot model (graphs, viewport) and its SFML renderer.
+# gc_plot — the plot model (graphs, basis, viewport) and its SFML renderer.
 # ---------------------------------------------------------------------------
 add_library(gc_plot STATIC
+    plot/Mat2.cpp
+    plot/Basis.cpp
+    plot/AnimatedBasis.cpp
     plot/Graph.cpp
     plot/GraphList.cpp
     plot/Viewport.cpp
+    plot/PlotTransform.cpp
+    plot/LineClipping.cpp
     plot/GridSpacing.cpp
     plot/CurveSampler.cpp
+    plot/Intersections.cpp
+    plot/Scene.cpp
     plot/Picking.cpp
     plot/Polyline.cpp
     plot/PlotRenderer.cpp
 )
 target_include_directories(gc_plot PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(gc_plot PUBLIC gc_math SFML::Graphics)
+target_link_libraries(gc_plot PUBLIC gc_math gc_concurrency SFML::Graphics)
 gc_enable_warnings(gc_plot)
+
+# ---------------------------------------------------------------------------
+# gc_platform — everything that differs between operating systems, behind
+# portable interfaces in platform/*.hpp. Each feature has one source file per
+# OS (Feature_macos.mm, Feature_windows.cpp, Feature_linux.cpp), picked here,
+# so the rest of the code has no #ifdefs.
+# ---------------------------------------------------------------------------
+add_library(gc_platform STATIC
+    platform/DisplayScale.cpp
+    platform/ErrorDialog.cpp
+)
+target_include_directories(gc_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(gc_platform PUBLIC SFML::Window PRIVATE SFML::Graphics)
+
+if(APPLE)
+    # Objective-C++ with ARC for the AppKit parts.
+    enable_language(OBJCXX)
+    set(objc_sources
+        platform/DisplayScale_macos.mm
+        platform/ErrorDialog_macos.mm
+        platform/PinchGesture_macos.mm
+    )
+    target_sources(gc_platform PRIVATE
+        ${objc_sources}
+        platform/ExecutablePath_macos.cpp
+        platform/WindowIcon_macos.cpp
+    )
+    set_source_files_properties(${objc_sources} PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    target_link_libraries(gc_platform PRIVATE "-framework AppKit")
+elseif(WIN32)
+    target_sources(gc_platform PRIVATE
+        platform/DisplayScale_windows.cpp
+        platform/ErrorDialog_windows.cpp
+        platform/ExecutablePath_windows.cpp
+        platform/PinchGesture_none.cpp
+        platform/WindowIcon_default.cpp
+    )
+else()
+    target_sources(gc_platform PRIVATE
+        platform/DisplayScale_linux.cpp
+        platform/ErrorDialog_linux.cpp
+        platform/ExecutablePath_linux.cpp
+        platform/PinchGesture_none.cpp
+        platform/WindowIcon_default.cpp
+    )
+endif()
+gc_enable_warnings(gc_platform)
 
 # ---------------------------------------------------------------------------
 # graphing_calculator — the desktop application: window, event loop and UI.
@@ -40,7 +106,6 @@ add_executable(graphing_calculator
     main.cpp
     app/Application.cpp
     app/Assets.cpp
-    app/DisplayScale.cpp
     ui/ImGuiSession.cpp
     ui/Fonts.cpp
     ui/Theme.cpp
@@ -48,20 +113,13 @@ add_executable(graphing_calculator
     ui/HoverLabel.cpp
 )
 set_target_properties(graphing_calculator PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
-target_link_libraries(graphing_calculator PRIVATE gc_plot ImGui-SFML::ImGui-SFML)
+target_link_libraries(graphing_calculator PRIVATE gc_plot gc_platform ImGui-SFML::ImGui-SFML)
 target_compile_definitions(graphing_calculator PRIVATE
     GC_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
 )
 gc_enable_warnings(graphing_calculator)
 
 if(APPLE)
-    # Platform code in Objective-C++ (ARC): pinch, display scale, error dialog.
-    enable_language(OBJCXX)
-    set(mac_sources app/PinchGesture_macos.mm app/DisplayScale_macos.mm app/ErrorDialog_macos.mm)
-    target_sources(graphing_calculator PRIVATE ${mac_sources})
-    set_source_files_properties(${mac_sources} PROPERTIES COMPILE_OPTIONS -fobjc-arc)
-    target_link_libraries(graphing_calculator PRIVATE "-framework AppKit")
-
     # The .app bundle.
     set(icon ${PROJECT_SOURCE_DIR}/packaging/macos/AppIcon.icns)
     target_sources(graphing_calculator PRIVATE ${icon})
@@ -78,8 +136,6 @@ if(APPLE)
     )
     set(assets_destination $<TARGET_BUNDLE_CONTENT_DIR:graphing_calculator>/Resources/assets)
 else()
-    target_sources(graphing_calculator PRIVATE
-        app/PinchGesture_stub.cpp app/DisplayScale_other.cpp app/ErrorDialog_other.cpp)
     set(assets_destination $<TARGET_FILE_DIR:graphing_calculator>/assets)
 endif()
 

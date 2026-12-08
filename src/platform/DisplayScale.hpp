@@ -5,7 +5,7 @@
 
 #include <SFML/Window/WindowBase.hpp>
 
-namespace gc {
+namespace gc::platform {
 
 /// Returns the UI scale of the display @p window is on: physical pixels per
 /// logical point. 1 on a classic screen; 2 on Retina and on 4K monitors used
@@ -20,4 +20,4 @@ namespace detail {
 [[nodiscard]] float nativeDisplayScale(const sf::WindowBase& window);
 }  // namespace detail
 
-}  // namespace gc
+}  // namespace gc::platform

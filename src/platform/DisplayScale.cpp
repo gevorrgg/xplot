@@ -1,10 +1,12 @@
-#include "app/DisplayScale.hpp"
+// Shared by all platforms: the GC_UI_SCALE override and the sanity clamp.
+
+#include "platform/DisplayScale.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <string>
 
-namespace gc {
+namespace gc::platform {
 
 float displayScale(const sf::WindowBase& window) {
     if (const char* override = std::getenv("GC_UI_SCALE")) {
@@ -17,4 +19,4 @@ float displayScale(const sf::WindowBase& window) {
     return std::clamp(detail::nativeDisplayScale(window), 0.5f, 4.0f);
 }
 
-}  // namespace gc
+}  // namespace gc::platform

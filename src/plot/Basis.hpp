@@ -1,0 +1,113 @@
+#pragma once
+
+/// @file Basis.hpp
+/// @brief The basis (î, ĵ) in which functions are plotted.
+
+#include "plot/Mat2.hpp"
+#include "plot/Vec2.hpp"
+
+#include <expected>
+#include <optional>
+#include <string_view>
+
+namespace gc::plot {
+
+/// Why a pair of vectors cannot serve as a basis.
+enum class BasisError {
+    NotFinite,  ///< a component is infinite or NaN
+    TooShort,   ///< a vector is (almost) zero
+    TooLong,    ///< a vector is too long to draw reliably
+    Parallel,   ///< the vectors are (almost) parallel, so they span only a line
+};
+
+/// A short, user-facing explanation of @p error.
+[[nodiscard]] std::string_view describe(BasisError error);
+
+/// Identifies one of the two basis vectors.
+enum class BasisVector { I, J };
+
+/// An ordered basis (î, ĵ) of the plane.
+///
+/// î and ĵ are given in *standard* coordinates, the coordinates of the
+/// camera (see Viewport). A point with coordinates (u, v) relative to the
+/// basis lies at
+///
+///     u·î + v·ĵ = B·(u, v),    B = [î ĵ]  (the vectors as columns).
+///
+/// A function y = f(x) is drawn in basis coordinates: its points are
+/// B·(x, f(x)). With the standard basis î = (1, 0), ĵ = (0, 1) this is the
+/// usual graph.
+///
+/// Invariant: B is invertible, and not just barely — the angle between î
+/// and ĵ is at least asin(kMinSine) and their lengths lie within
+/// [kMinLength, kMaxLength]. Instances are created through make(), which
+/// enforces this, so the conversions below are always well defined.
+class Basis {
+public:
+    /// Smallest |sin∠(î, ĵ)| accepted (≈ 1.1°). It bounds the condition of
+    /// B: closer to parallel, coordinates would explode and the grid
+    /// would degenerate into a smear of nearly coincident lines.
+    static constexpr double kMinSine = 0.02;
+    static constexpr double kMinLength = 1e-4;
+    static constexpr double kMaxLength = 1e4;
+
+    /// î = (1, 0), ĵ = (0, 1).
+    Basis() = default;
+
+    [[nodiscard]] static Basis standard() { return {}; }
+
+    /// Validates the pair and builds a basis from it.
+    [[nodiscard]] static std::expected<Basis, BasisError> make(Vec2d i, Vec2d j);
+
+    /// The same basis with one vector replaced, if the result is valid.
+    [[nodiscard]] std::expected<Basis, BasisError> with(BasisVector which, Vec2d vector) const;
+
+    [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }
+    [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }
+    [[nodiscard]] Vec2d vector(BasisVector which) const { return which == BasisVector::I ? i() : j(); }
+
+    /// B = [î ĵ].
+    [[nodiscard]] const Mat2& matrix() const { return m_matrix; }
+
+    /// det B = î × ĵ: the signed area of the unit cell. Negative when the
+    /// basis is "left-handed", i.e. the plane appears mirrored.
+    [[nodiscard]] double determinant() const { return m_matrix.determinant(); }
+
+    [[nodiscard]] bool isStandard() const { return m_matrix == Mat2::identity(); }
+
+    /// Basis coordinates (u, v) → standard coordinates: u·î + v·ĵ.
+    [[nodiscard]] Vec2d toStandard(Vec2d coordinates) const { return m_matrix * coordinates; }
+
+    /// Standard coordinates w → basis coordinates, by Cramer's rule:
+    /// from w = u·î + v·ĵ, crossing with ĵ and î gives
+    /// u = (w × ĵ) / det B and v = (î × w) / det B.
+    [[nodiscard]] Vec2d toCoordinates(Vec2d standard) const;
+
+    /// A basis "between" @p from (t = 0) and @p to (t = 1), for animation.
+    ///
+    /// The matrices are not blended entry by entry: halfway between a
+    /// rotation by +90° and one by −90° that would give the zero matrix.
+    /// Instead each is split into a rotation and a stretch (polar
+    /// decomposition): the angle turns the short way and the stretch is
+    /// blended linearly. Positive definite stretches stay positive definite
+    /// under blending, so every intermediate matrix is invertible.
+    ///
+    /// A mirror image (det changes sign) cannot be reached inside the plane:
+    /// the determinant would pass through zero. Then the plane turns over in
+    /// space like a page, about the axis of the mirroring, and is shown from
+    /// above; it passes nearly edge-on halfway (never exactly, so every
+    /// intermediate basis is still valid).
+    ///
+    /// Returns nothing only if an intermediate basis would violate the
+    /// invariant (e.g. extremely flat stretches).
+    [[nodiscard]] static std::optional<Basis> interpolate(const Basis& from, const Basis& to, double t);
+
+    [[nodiscard]] bool operator==(const Basis&) const = default;
+
+private:
+    explicit Basis(const Mat2& matrix) : m_matrix(matrix) {}
+
+    Mat2 m_matrix;
+};
+
+}  // namespace gc::plot

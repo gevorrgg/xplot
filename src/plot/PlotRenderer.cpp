@@ -1,16 +1,15 @@
 #include "plot/PlotRenderer.hpp"
 
-#include "plot/CurveSampler.hpp"
 #include "plot/GridSpacing.hpp"
+#include "plot/LineClipping.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Polyline.hpp"
 
 #include <SFML/Graphics/CircleShape.hpp>
-#include <SFML/Graphics/RectangleShape.hpp>
-#include <SFML/Graphics/Text.hpp>
-#include <SFML/Graphics/VertexArray.hpp>
+#include <SFML/Graphics/ConvexShape.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace gc::plot {
@@ -26,25 +25,54 @@ constexpr float kLabelMargin = 4.0f;
 constexpr float kMinMajorGridSpacing = 90.0f;
 constexpr float kHighlightRadius = 5.5f;
 constexpr float kHighlightOutline = 2.5f;
+constexpr float kIntersectionRadius = 4.0f;
+constexpr float kIntersectionRing = 2.0f;
+constexpr float kVectorWidth = 3.0f;
+constexpr float kVectorHeadLength = 15.0f;
+constexpr float kVectorLabelSize = 17.0f;
+constexpr float kHandleRadius = 13.0f;
 
 /// Guards against drawing millions of lines if something goes wrong.
-constexpr long long kMaxLinesPerAxis = 2000;
+constexpr long long kMaxLinesPerFamily = 2000;
 
 /// Centre of the pixel containing @p coordinate: crisp 1-pixel lines.
-float pixelCenter(double coordinate) {
-    return static_cast<float>(std::floor(coordinate)) + 0.5f;
-}
+double pixelCenter(double coordinate) { return std::floor(coordinate) + 0.5; }
 
 /// Integer multiples k of @p step with k·step inside [from, to].
-struct LineRange {
+struct MultipleRange {
     long long first;
     long long last;
 };
 
-LineRange multiplesWithin(double from, double to, double step) {
+MultipleRange multiplesWithin(double from, double to, double step) {
     const auto first = static_cast<long long>(std::ceil(from / step));
     const auto last = static_cast<long long>(std::floor(to / step));
-    return {first, std::min(last, first + kMaxLinesPerAxis)};
+    return {first, std::min(last, first + kMaxLinesPerFamily)};
+}
+
+Vec2d normalized(Vec2d v) {
+    const double length = v.length();
+    return length > 0.0 ? v / length : Vec2d{};
+}
+
+sf::FloatRect inset(const sf::FloatRect& rect, float by) {
+    return {rect.position + sf::Vector2f(by, by), rect.size - sf::Vector2f(2.0f * by, 2.0f * by)};
+}
+
+/// A grid line on screen: the point where it crosses the other axis and
+/// the screen step for one unit along it.
+struct ScreenLine {
+    Vec2d point;
+    Vec2d direction;
+};
+
+/// The line u = value (@p constantU) or v = value.
+///
+/// u = value is the set { (value, t) : t ∈ ℝ }: it crosses the u axis at
+/// (value, 0) and runs along ĵ. Likewise v = value runs along î.
+ScreenLine gridLine(const PlotTransform& transform, bool constantU, double value) {
+    if (constantU) return {transform.toScreenExact({value, 0.0}), transform.screenDelta({0.0, 1.0})};
+    return {transform.toScreenExact({0.0, value}), transform.screenDelta({1.0, 0.0})};
 }
 
 }  // namespace
@@ -52,142 +80,226 @@ LineRange multiplesWithin(double from, double to, double step) {
 PlotRenderer::PlotRenderer(const std::filesystem::path& labelFont, float pixelScale)
     : m_font(labelFont), m_pixelScale(pixelScale) {}
 
-sf::Text PlotRenderer::makeLabel(const std::string& utf8) const {
+sf::Text PlotRenderer::makeLabel(const std::string& utf8, sf::Color color, float size) const {
     // Glyphs are rasterised at the physical size, so labels stay sharp on
     // high-resolution screens.
-    const auto size = static_cast<unsigned>(std::lround(px(kLabelSize)));
-    sf::Text text(m_font, sf::String::fromUtf8(utf8.begin(), utf8.end()), size);
-    text.setFillColor(canvas::kLabel);
+    sf::Text text(m_font, sf::String::fromUtf8(utf8.begin(), utf8.end()),
+                  static_cast<unsigned>(std::lround(px(size))));
+    text.setFillColor(color);
     text.setOutlineColor(canvas::kLabelHalo);
     text.setOutlineThickness(px(kLabelHalo));
     return text;
 }
 
-void PlotRenderer::draw(sf::RenderTarget& target, const Viewport& viewport, const GraphList& graphs,
-                        const std::optional<CurvePoint>& highlight) const {
-    const GridSpacing spacing = chooseGridSpacing(viewport.scale(), px(kMinMajorGridSpacing));
+void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform,
+                        const GraphList& graphs, const Scene& scene,
+                        const std::optional<CurvePoint>& highlight, const BasisOverlay& overlay) const {
+    // Each family of lines gets its own step, chosen from the real distance
+    // between neighbouring lines on screen. For a skewed or stretched basis
+    // the two differ, and neither equals the length of î or ĵ.
+    const GridSpacing uSpacing =
+        chooseGridSpacing(transform.pixelsBetweenULines(), px(kMinMajorGridSpacing));
+    const GridSpacing vSpacing =
+        chooseGridSpacing(transform.pixelsBetweenVLines(), px(kMinMajorGridSpacing));
 
-    drawGridLines(target, viewport, spacing.minor, canvas::kMinorGrid);
-    drawGridLines(target, viewport, spacing.major, canvas::kMajorGrid);
-    drawAxes(target, viewport);
-    drawTickLabels(target, viewport, spacing.major);
-    drawCurves(target, viewport, graphs);
+    drawGridLines(target, transform, Axis::U, uSpacing.minor, canvas::kMinorGrid);
+    drawGridLines(target, transform, Axis::V, vSpacing.minor, canvas::kMinorGrid);
+    drawGridLines(target, transform, Axis::U, uSpacing.major, canvas::kMajorGrid);
+    drawGridLines(target, transform, Axis::V, vSpacing.major, canvas::kMajorGrid);
+    drawAxes(target, transform);
+    drawTickLabels(target, transform, Axis::U, uSpacing.major);
+    drawTickLabels(target, transform, Axis::V, vSpacing.major);
+    drawOriginLabel(target, transform);
+    drawCurves(target, graphs, scene);
+    drawIntersections(target, scene);
+
+    if (overlay.visible) {
+        for (const BasisVector which : {BasisVector::I, BasisVector::J}) {
+            drawBasisVector(target, transform, which, overlay.active == which);
+        }
+    }
     if (highlight) drawHighlight(target, *highlight);
 }
 
-void PlotRenderer::drawGridLines(sf::RenderTarget& target, const Viewport& viewport, double step,
-                                 sf::Color color) const {
-    const sf::FloatRect& canvas = viewport.canvas();
-    const WorldBounds bounds = viewport.visibleBounds();
-    const float top = canvas.position.y;
-    const float bottom = canvas.position.y + canvas.size.y;
-    const float left = canvas.position.x;
-    const float right = canvas.position.x + canvas.size.x;
+void PlotRenderer::drawGridLines(sf::RenderTarget& target, const PlotTransform& transform,
+                                 Axis axis, double step, sf::Color color) const {
+    const sf::FloatRect& canvas = transform.viewport().canvas();
+    const CoordinateRange range = transform.visibleRange();
+    const bool constantU = axis == Axis::U;
+    const auto [first, last] = constantU ? multiplesWithin(range.uMin, range.uMax, step)
+                                         : multiplesWithin(range.vMin, range.vMax, step);
 
     sf::VertexArray lines(sf::PrimitiveType::Lines);
+    for (long long k = first; k <= last; ++k) {
+        ScreenLine line = gridLine(transform, constantU, static_cast<double>(k) * step);
 
-    const auto [firstX, lastX] = multiplesWithin(bounds.left, bounds.right, step);
-    for (long long k = firstX; k <= lastX; ++k) {
-        const float x = pixelCenter(viewport.toScreenX(static_cast<double>(k) * step));
-        lines.append({{x, top}, color});
-        lines.append({{x, bottom}, color});
+        // Axis-parallel lines are snapped to pixel centres to stay crisp.
+        if (line.direction.x == 0.0) line.point.x = pixelCenter(line.point.x);
+        if (line.direction.y == 0.0) line.point.y = pixelCenter(line.point.y);
+
+        const auto visible = clipLine(line.point, line.direction, canvas);
+        if (!visible) continue;
+        lines.append({sf::Vector2f(line.point + line.direction * visible->from), color});
+        lines.append({sf::Vector2f(line.point + line.direction * visible->to), color});
     }
-
-    const auto [firstY, lastY] = multiplesWithin(bounds.bottom, bounds.top, step);
-    for (long long k = firstY; k <= lastY; ++k) {
-        const float y = pixelCenter(viewport.toScreenY(static_cast<double>(k) * step));
-        lines.append({{left, y}, color});
-        lines.append({{right, y}, color});
-    }
-
     target.draw(lines);
 }
 
-void PlotRenderer::drawAxes(sf::RenderTarget& target, const Viewport& viewport) const {
-    const sf::FloatRect& canvas = viewport.canvas();
+void PlotRenderer::drawAxes(sf::RenderTarget& target, const PlotTransform& transform) const {
+    const sf::FloatRect& canvas = transform.viewport().canvas();
+    const Vec2d origin = transform.toScreenExact({0.0, 0.0});
 
-    const auto originX = static_cast<float>(viewport.toScreenX(0.0));
-    if (originX >= canvas.position.x && originX <= canvas.position.x + canvas.size.x) {
-        sf::RectangleShape axis({px(kAxisWidth), canvas.size.y});
-        axis.setPosition({originX - px(kAxisWidth) / 2.0f, canvas.position.y});
-        axis.setFillColor(canvas::kAxis);
-        target.draw(axis);
+    sf::VertexArray triangles(sf::PrimitiveType::Triangles);
+    for (const Vec2d direction : {transform.screenDelta({1.0, 0.0}), transform.screenDelta({0.0, 1.0})}) {
+        const auto visible = clipLine(origin, direction, canvas);
+        if (!visible) continue;
+        const std::array ends{sf::Vector2f(origin + direction * visible->from),
+                              sf::Vector2f(origin + direction * visible->to)};
+        appendThickPolyline(triangles, ends, px(kAxisWidth), canvas::kAxis);
     }
+    target.draw(triangles);
+}
 
-    const auto originY = static_cast<float>(viewport.toScreenY(0.0));
-    if (originY >= canvas.position.y && originY <= canvas.position.y + canvas.size.y) {
-        sf::RectangleShape axis({canvas.size.x, px(kAxisWidth)});
-        axis.setPosition({canvas.position.x, originY - px(kAxisWidth) / 2.0f});
-        axis.setFillColor(canvas::kAxis);
-        target.draw(axis);
+void PlotRenderer::placeLabel(sf::Text& label, Vec2d anchor, Vec2d away,
+                              const sf::FloatRect& canvas) const {
+    const sf::FloatRect box = label.getLocalBounds();
+    const Vec2d half{box.size.x / 2.0, box.size.y / 2.0};
+
+    // Distance from the centre of the box to its edge in direction `away`
+    // (the support function of a rectangle), so the gap is the same
+    // whichever way the label is pushed.
+    const double reach = half.x * std::abs(away.x) + half.y * std::abs(away.y);
+    Vec2d center = anchor + away * (px(kLabelGap) + reach);
+
+    const sf::FloatRect area = inset(canvas, px(kLabelMargin));
+    center.x = std::clamp(center.x, area.position.x + half.x, area.position.x + area.size.x - half.x);
+    center.y = std::clamp(center.y, area.position.y + half.y, area.position.y + area.size.y - half.y);
+
+    label.setPosition(sf::Vector2f(center - half) - box.position);
+}
+
+void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform,
+                                  Axis axis, double step) const {
+    const sf::FloatRect& canvas = transform.viewport().canvas();
+    const sf::FloatRect labelArea = inset(canvas, px(kLabelMargin));
+    const CoordinateRange range = transform.visibleRange();
+    const bool constantU = axis == Axis::U;
+    const auto [first, last] = constantU ? multiplesWithin(range.uMin, range.uMax, step)
+                                         : multiplesWithin(range.vMin, range.vMax, step);
+
+    // Labels of the u axis sit on its −v side ("below"), those of the v axis
+    // on its −u side ("left"): with the standard basis, the usual places
+    // under the x axis and left of the y axis.
+    const Vec2d away = normalized(constantU ? -transform.screenDelta({0.0, 1.0})
+                                            : -transform.screenDelta({1.0, 0.0}));
+
+    for (long long k = first; k <= last; ++k) {
+        if (k == 0) continue;  // the origin gets a single label
+        const double value = static_cast<double>(k) * step;
+        const ScreenLine line = gridLine(transform, constantU, value);
+
+        // The label belongs on the axis, where its grid line crosses it
+        // (t = 0). When the axis has scrolled away, it slides along the grid
+        // line to the nearest point still on screen.
+        const auto visible = clipLine(line.point, line.direction, labelArea);
+        if (!visible) continue;
+        const double t = std::clamp(0.0, visible->from, visible->to);
+
+        sf::Text label = makeLabel(formatTickLabel(value, step), canvas::kLabel, kLabelSize);
+        placeLabel(label, line.point + line.direction * t, away, canvas);
+        target.draw(label);
     }
 }
 
-void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const Viewport& viewport,
-                                  double step) const {
-    const sf::FloatRect& canvas = viewport.canvas();
-    const WorldBounds bounds = viewport.visibleBounds();
-    const float left = canvas.position.x;
-    const float right = canvas.position.x + canvas.size.x;
-    const float top = canvas.position.y;
-    const float bottom = canvas.position.y + canvas.size.y;
+void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform) const {
+    const sf::FloatRect area = inset(transform.viewport().canvas(), px(kLabelMargin));
+    Vec2d origin = transform.toScreenExact({0.0, 0.0});
+    origin.x = std::clamp<double>(origin.x, area.position.x, area.position.x + area.size.x);
+    origin.y = std::clamp<double>(origin.y, area.position.y, area.position.y + area.size.y);
 
-    // Labels follow the axes but stay on screen when an axis scrolls away.
-    const float gap = px(kLabelGap);
-    const float margin = px(kLabelMargin);
-    const float lineHeight = px(kLabelSize) + 2.0f * margin;
-    const float xLabelsTop = std::clamp(static_cast<float>(viewport.toScreenY(0.0)) + gap,
-                                        top + margin, bottom - lineHeight);
-    const auto axisX = static_cast<float>(viewport.toScreenX(0.0));
+    // Between the −u and −v half-axes: the lower left corner, normally.
+    const Vec2d away = normalized(normalized(-transform.screenDelta({1.0, 0.0})) +
+                                  normalized(-transform.screenDelta({0.0, 1.0})));
 
-    const auto placeLeftOfAxis = [&](float width) {
-        return std::clamp(axisX - gap - width, left + margin, right - width - margin);
-    };
-
-    // Along the X axis: centred under each grid line.
-    const auto [firstX, lastX] = multiplesWithin(bounds.left, bounds.right, step);
-    for (long long k = firstX; k <= lastX; ++k) {
-        if (k == 0) continue;
-        const double value = static_cast<double>(k) * step;
-        sf::Text label = makeLabel(formatTickLabel(value, step));
-        const sf::FloatRect box = label.getLocalBounds();
-        label.setPosition({static_cast<float>(viewport.toScreenX(value)) - box.size.x / 2.0f -
-                               box.position.x,
-                           xLabelsTop});
-        target.draw(label);
-    }
-
-    // Along the Y axis: right-aligned, vertically centred on each grid line.
-    const auto [firstY, lastY] = multiplesWithin(bounds.bottom, bounds.top, step);
-    for (long long k = firstY; k <= lastY; ++k) {
-        if (k == 0) continue;
-        const double value = static_cast<double>(k) * step;
-        sf::Text label = makeLabel(formatTickLabel(value, step));
-        const sf::FloatRect box = label.getLocalBounds();
-        label.setPosition({placeLeftOfAxis(box.size.x) - box.position.x,
-                           static_cast<float>(viewport.toScreenY(value)) - box.size.y / 2.0f -
-                               box.position.y});
-        target.draw(label);
-    }
-
-    // The origin gets a single "0" in the lower-left corner of the axes.
-    sf::Text zero = makeLabel("0");
-    const sf::FloatRect box = zero.getLocalBounds();
-    zero.setPosition({placeLeftOfAxis(box.size.x) - box.position.x, xLabelsTop});
+    sf::Text zero = makeLabel("0", canvas::kLabel, kLabelSize);
+    placeLabel(zero, origin, away, transform.viewport().canvas());
     target.draw(zero);
 }
 
-void PlotRenderer::drawCurves(sf::RenderTarget& target, const Viewport& viewport,
-                              const GraphList& graphs) const {
+void PlotRenderer::drawCurves(sf::RenderTarget& target, const GraphList& graphs,
+                              const Scene& scene) const {
+    // In list order, so later graphs are drawn on top of earlier ones.
     for (const Graph& graph : graphs) {
-        if (!graph.isPlottable()) continue;
+        const SampledCurve* curve = scene.curve(graph.id());
+        if (curve == nullptr) continue;
 
         sf::VertexArray triangles(sf::PrimitiveType::Triangles);
-        for (const ScreenPolyline& piece : sampleCurve(graph, viewport)) {
+        for (const ScreenPolyline& piece : curve->pieces) {
             appendThickPolyline(triangles, piece, px(kCurveWidth), graph.color());
         }
         target.draw(triangles);
     }
+}
+
+void PlotRenderer::drawIntersections(sf::RenderTarget& target, const Scene& scene) const {
+    // Hollow rings: they mark the point without hiding the curves' colors.
+    const float radius = px(kIntersectionRadius);
+    sf::CircleShape marker(radius, 24);
+    marker.setOrigin({radius, radius});
+    marker.setFillColor(canvas::kIntersectionFill);
+    marker.setOutlineColor(canvas::kIntersection);
+    marker.setOutlineThickness(px(kIntersectionRing));
+    for (const Intersection& point : scene.intersections()) {
+        marker.setPosition(point.screen);
+        target.draw(marker);
+    }
+}
+
+void PlotRenderer::drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
+                                   BasisVector which, bool active) const {
+    const sf::Color color = which == BasisVector::I ? canvas::kBasisI : canvas::kBasisJ;
+    const sf::Vector2f origin = transform.toScreen({0.0, 0.0});
+    const sf::Vector2f tip = basisVectorTip(transform, which);
+    const sf::Vector2f arrow = tip - origin;
+    const float length = arrow.length();
+    if (length < 1.0f) return;
+
+    const sf::Vector2f direction = arrow / length;
+    const sf::Vector2f normal{-direction.y, direction.x};
+
+    if (active) {
+        const float radius = px(kHandleRadius);
+        sf::CircleShape handle(radius);
+        handle.setOrigin({radius, radius});
+        handle.setPosition(tip);
+        handle.setFillColor(sf::Color(color.r, color.g, color.b, 45));
+        handle.setOutlineColor(sf::Color(color.r, color.g, color.b, 150));
+        handle.setOutlineThickness(px(1.5f));
+        target.draw(handle);
+    }
+
+    // Shaft and head; the head shrinks for very short vectors.
+    const float headLength = std::min(px(kVectorHeadLength), 0.45f * length);
+    const float headHalfWidth = 0.42f * headLength;
+    const sf::Vector2f headBase = tip - direction * headLength;
+
+    sf::VertexArray shaft(sf::PrimitiveType::Triangles);
+    const std::array points{origin, headBase + direction * (0.2f * headLength)};
+    appendThickPolyline(shaft, points, px(kVectorWidth), color);
+    target.draw(shaft);
+
+    sf::ConvexShape head(3);
+    head.setPoint(0, tip);
+    head.setPoint(1, headBase + normal * headHalfWidth);
+    head.setPoint(2, headBase - normal * headHalfWidth);
+    head.setFillColor(color);
+    target.draw(head);
+
+    // "î" / "ĵ" just beyond the tip.
+    sf::Text name = makeLabel(which == BasisVector::I ? "î" : "ĵ", color, kVectorLabelSize);
+    name.setStyle(sf::Text::Bold);
+    placeLabel(name, Vec2d(tip), Vec2d(direction), transform.viewport().canvas());
+    target.draw(name);
 }
 
 void PlotRenderer::drawHighlight(sf::RenderTarget& target, const CurvePoint& point) const {
@@ -195,6 +307,7 @@ void PlotRenderer::drawHighlight(sf::RenderTarget& target, const CurvePoint& poi
     sf::CircleShape dot(radius);
     dot.setOrigin({radius, radius});
     dot.setPosition(point.screen);
+    // A curve point in its curve's color; an intersection in the marker color.
     dot.setFillColor(point.color);
     dot.setOutlineColor(sf::Color::White);
     dot.setOutlineThickness(px(kHighlightOutline));

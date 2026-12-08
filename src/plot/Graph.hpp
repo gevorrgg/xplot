@@ -4,10 +4,12 @@
 /// @brief One user-entered function together with its display settings.
 
 #include "math/Expression.hpp"
+#include "math/ExpressionPool.hpp"
 
 #include <SFML/Graphics/Color.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -45,7 +47,16 @@ public:
     [[nodiscard]] bool isPlottable() const { return m_visible && m_expression.has_value(); }
 
     /// Evaluates the function at @p x; NaN if it does not compile.
+    /// Not thread-safe: from other threads use evaluators().
     [[nodiscard]] double evaluate(double x) const;
+
+    /// Copies of the function for evaluating it on several threads at once;
+    /// null if it does not compile.
+    [[nodiscard]] const math::ExpressionPool* evaluators() const { return m_evaluators.get(); }
+
+    /// Changes whenever the function changes (not its color or visibility),
+    /// so cached samples of it can be recognised as out of date.
+    [[nodiscard]] std::uint64_t revision() const { return m_revision; }
 
     [[nodiscard]] sf::Color color() const { return m_color; }
     void setColor(sf::Color color) { m_color = color; }
@@ -61,6 +72,8 @@ private:
     std::string m_prettyText;
     std::string m_error;
     std::optional<math::Expression> m_expression;
+    std::unique_ptr<math::ExpressionPool> m_evaluators;
+    std::uint64_t m_revision = 0;
     sf::Color m_color;
     bool m_visible = true;
 };

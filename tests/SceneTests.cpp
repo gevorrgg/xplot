@@ -1,0 +1,116 @@
+#include "plot/CurveSampler.hpp"
+#include "plot/Picking.hpp"
+#include "plot/Scene.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+
+using gc::plot::Basis;
+using gc::plot::GraphList;
+using gc::plot::PlotTransform;
+using gc::plot::Scene;
+using gc::plot::Vec2d;
+using gc::plot::Viewport;
+
+namespace {
+
+class SceneTest : public testing::Test {
+protected:
+    SceneTest() { viewport.setCanvas({{0.0f, 0.0f}, {800.0f, 600.0f}}); }
+
+    gc::concurrency::ThreadPool threads{4};
+    Viewport viewport;
+    Basis basis;
+    PlotTransform transform{viewport, basis};
+    GraphList graphs;
+    Scene scene{threads};
+};
+
+}  // namespace
+
+TEST_F(SceneTest, ParallelSamplesEqualSequentialOnes) {
+    const auto& graph = graphs.add("tan(x) + sqrt(abs(x))");
+    scene.update(graphs, transform);
+
+    const auto* curve = scene.curve(graph.id());
+    ASSERT_NE(curve, nullptr);
+    ASSERT_EQ(curve->values.size(), scene.grid().count);
+    for (std::size_t n = 0; n < curve->values.size(); ++n) {
+        const double expected = graph.evaluate(scene.grid().u(n));
+        if (std::isnan(expected)) {
+            EXPECT_TRUE(std::isnan(curve->values[n]));
+        } else {
+            EXPECT_DOUBLE_EQ(curve->values[n], expected);
+        }
+    }
+    EXPECT_EQ(curve->pieces, gc::plot::sampleCurve(graph, transform));
+}
+
+TEST_F(SceneTest, FindsIntersectionsOfVisibleGraphsOnly) {
+    // The canvas shows x ∈ [−4, 4], y ∈ [−3, 3]: (−1, 1) is visible,
+    // (2, 4) is not.
+    graphs.add("x^2");
+    auto& line = graphs.add("x + 2");  // the last one added: the reference stays valid
+    scene.update(graphs, transform);
+    ASSERT_EQ(scene.intersections().size(), 1u);
+    EXPECT_NEAR(scene.intersections()[0].coordinates.x, -1.0, 1e-12);
+    EXPECT_NEAR(scene.intersections()[0].coordinates.y, 1.0, 1e-12);
+
+    line.setVisible(false);
+    scene.update(graphs, transform);
+    EXPECT_TRUE(scene.intersections().empty());
+    EXPECT_EQ(scene.curve(line.id()), nullptr);
+}
+
+TEST_F(SceneTest, IntersectionsFollowTheBasis) {
+    graphs.add("x^2");
+    graphs.add("x + 0.75");  // meet at (−0.5, 0.25) and (1.5, 2.25)
+    basis = Basis::make({1.0, -0.5}, {0.0, 1.0}).value();
+    scene.update(graphs, transform);
+    ASSERT_EQ(scene.intersections().size(), 2u);
+    // Still the same coordinates in the basis; on screen they moved.
+    const auto& point = scene.intersections()[1];
+    EXPECT_NEAR(point.coordinates.x, 1.5, 1e-12);
+    EXPECT_NEAR(point.coordinates.y, 2.25, 1e-12);
+    const sf::Vector2f expected = transform.toScreen(point.coordinates);
+    EXPECT_FLOAT_EQ(point.screen.x, expected.x);
+    EXPECT_FLOAT_EQ(point.screen.y, expected.y);
+}
+
+TEST_F(SceneTest, RecomputesOnlyWhatChanged) {
+    graphs.add("sin(x)");
+    graphs.add("cos(x)");
+    auto& first = graphs[0];  // (add() may move earlier graphs)
+    scene.update(graphs, transform);
+    const auto* sine = scene.curve(first.id());
+    const double* sineData = sine->values.data();
+
+    // Nothing changed: the very same samples are kept.
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.curve(first.id())->values.data(), sineData);
+
+    // A new formula for the first graph: its samples are redone.
+    first.setSource("x");
+    scene.update(graphs, transform);
+    EXPECT_DOUBLE_EQ(scene.curve(first.id())->values[10], scene.grid().u(10));
+
+    // A new view: everything is redone, on the new grid.
+    viewport.zoomImmediately({400.0f, 300.0f}, 2.0);
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.grid().count, gc::plot::sampleGrid(transform).count);
+    EXPECT_DOUBLE_EQ(scene.grid().step, gc::plot::sampleGrid(transform).step);
+}
+
+TEST_F(SceneTest, IntersectionsCanBePicked) {
+    graphs.add("x^2");
+    graphs.add("x + 2");
+    scene.update(graphs, transform);
+    const sf::Vector2f onScreen = transform.toScreen({-1.0, 1.0});
+
+    const auto picked = gc::plot::findIntersectionNear(scene, onScreen + sf::Vector2f(3.0f, -2.0f), 10.0f);
+    ASSERT_TRUE(picked.has_value());
+    EXPECT_EQ(picked->kind, gc::plot::CurvePoint::Kind::Intersection);
+    EXPECT_NEAR(picked->coordinates.x, -1.0, 1e-12);
+    EXPECT_FALSE(gc::plot::findIntersectionNear(scene, onScreen + sf::Vector2f(30.0f, 0.0f), 10.0f));
+}
