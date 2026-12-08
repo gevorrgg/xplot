@@ -180,8 +180,10 @@ void PlotRenderer::placeLabel(sf::Text& label, Vec2d anchor, Vec2d away,
 
 void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform,
                                   Axis axis, double step) const {
-    const sf::FloatRect& canvas = transform.viewport().canvas();
-    const sf::FloatRect labelArea = inset(canvas, px(kLabelMargin));
+    // Labels stay in the focus: when an axis scrolls away they slide to the
+    // edge the user can see, not under a floating sidebar.
+    const sf::FloatRect& focus = transform.viewport().focus();
+    const sf::FloatRect labelArea = inset(focus, px(kLabelMargin));
     const CoordinateRange range = transform.visibleRange();
     const bool constantU = axis == Axis::U;
     const auto [first, last] = constantU ? multiplesWithin(range.uMin, range.uMax, step)
@@ -206,13 +208,13 @@ void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform&
         const double t = std::clamp(0.0, visible->from, visible->to);
 
         sf::Text label = makeLabel(formatTickLabel(value, step), canvas::kLabel, kLabelSize);
-        placeLabel(label, line.point + line.direction * t, away, canvas);
+        placeLabel(label, line.point + line.direction * t, away, focus);
         target.draw(label);
     }
 }
 
 void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform) const {
-    const sf::FloatRect area = inset(transform.viewport().canvas(), px(kLabelMargin));
+    const sf::FloatRect area = inset(transform.viewport().focus(), px(kLabelMargin));
     Vec2d origin = transform.toScreenExact({0.0, 0.0});
     origin.x = std::clamp<double>(origin.x, area.position.x, area.position.x + area.size.x);
     origin.y = std::clamp<double>(origin.y, area.position.y, area.position.y + area.size.y);
@@ -222,7 +224,7 @@ void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform
                                   normalized(-transform.screenDelta({0.0, 1.0})));
 
     sf::Text zero = makeLabel("0", canvas::kLabel, kLabelSize);
-    placeLabel(zero, origin, away, transform.viewport().canvas());
+    placeLabel(zero, origin, away, transform.viewport().focus());
     target.draw(zero);
 }
 

@@ -23,6 +23,8 @@ own color.
   cached, so a still frame costs nothing.
 - **Smart grid**: 1–2–5 × 10ⁿ steps, labels with just enough precision,
   scientific notation (`2·10⁶`) at extreme zoom levels.
+- **Native look on macOS**: the sidebar floats as a rounded island with the
+  plot showing through; on Windows and Linux it is docked to the window edge.
 - **Native-resolution rendering** on Retina and 4K screens: the plot, text and
   formulas are drawn pixel-for-pixel, not upscaled. Set `GC_UI_SCALE=2` to
   scale the interface on Linux 4K displays, where the scale cannot be detected.

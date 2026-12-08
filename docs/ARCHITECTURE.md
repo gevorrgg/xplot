@@ -52,7 +52,7 @@ moving it never changes the address of `x`.
 | `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
 | `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
 | `AnimatedBasis`| The current basis and its motions: timed transitions (presets), exact rotations by an angle, and gliding after a dragged vector. |
-| `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. |
+| `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. Knows the canvas (where the plot is drawn) and its focus (the part no panel covers), and is anchored at the focus. |
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
@@ -217,6 +217,16 @@ ThreadSanitizer.
 | `Sidebar`      | Left panel: function cards (color dot → color picker, eye → show/hide, × → delete), add button, basis editor, examples, help, footer. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
 
+**Floating sidebar (macOS).** On macOS (`platform::prefersFloatingSidebar`)
+the panel is an island: inset 10 pt from the window edges, 14 pt corners, a
+hairline edge, a soft shadow (layered rounded rectangles on ImGui's background
+draw list) and a slightly translucent background through which the plot shows.
+The plot's canvas is then the whole window, and its *focus* — what the island
+leaves uncovered — anchors the view: the origin after "Reset view", the zoom
+buttons' centre and the sliding axis labels all stay in the open part. Mouse
+input over the island goes to the panel, not to the plot. Elsewhere the panel
+is docked to the left edge and canvas and focus coincide.
+
 **Fonts and Unicode.** Math italic letters live outside Unicode's Basic
 Multilingual Plane (U+1D400+), so ImGui is compiled with `IMGUI_USE_WCHAR32`
 (see `cmake/Dependencies.cmake`).
@@ -241,6 +251,7 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | `ExecutablePath` — directory of the running program | `_NSGetExecutablePath` | `GetModuleFileNameW` | `/proc/self/exe` |
 | `PinchGesture` — trackpad pinch with direction | `NSEvent` magnify + `NSTouch` | none (arrives as Ctrl+wheel) | none |
 | `WindowIcon` — title-bar / taskbar icon | none (bundle icon) | `sf::Window::setIcon` | `sf::Window::setIcon` |
+| `Appearance` — platform look: floating or docked sidebar | floating island | docked | docked |
 
 `NativeWindow_macos.hpp` gets the `NSWindow` behind an SFML window for the
 Objective-C++ files, which are compiled with ARC.

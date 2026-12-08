@@ -55,16 +55,16 @@ TEST_F(ViewportTest, ZoomKeepsPointUnderCursorInPlace) {
 }
 
 TEST_F(ViewportTest, ZoomFactorsAccumulateAndReachTheTarget) {
-    viewport.zoom(viewport.canvasCenter(), 2.0);
-    viewport.zoom(viewport.canvasCenter(), 1.5);
+    viewport.zoom(viewport.focusCenter(), 2.0);
+    viewport.zoom(viewport.focusCenter(), 1.5);
     for (int frame = 0; frame < 300; ++frame) viewport.update(1.0 / 60.0);
     EXPECT_NEAR(viewport.scale().x, Viewport::kDefaultScale * 3.0, 1e-6);
     EXPECT_NEAR(viewport.scale().y, Viewport::kDefaultScale * 3.0, 1e-6);
 }
 
 TEST_F(ViewportTest, InvalidZoomFactorsAreIgnored) {
-    viewport.zoom(viewport.canvasCenter(), 0.0);
-    viewport.zoom(viewport.canvasCenter(), -2.0);
+    viewport.zoom(viewport.focusCenter(), 0.0);
+    viewport.zoom(viewport.focusCenter(), -2.0);
     viewport.update(1.0);
     EXPECT_DOUBLE_EQ(viewport.scale().x, Viewport::kDefaultScale);
     EXPECT_DOUBLE_EQ(viewport.scale().y, Viewport::kDefaultScale);

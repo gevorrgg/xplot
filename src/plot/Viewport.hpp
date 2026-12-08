@@ -24,12 +24,17 @@ struct WorldBounds {
 /// It works in *world* (standard) coordinates. Which coordinates the
 /// functions use is decided by the Basis; PlotTransform combines the two.
 ///
-/// The plot is drawn inside a screen rectangle — the *canvas*. The viewport
-/// knows which world point is at the canvas center and how many pixels one
-/// world unit takes along each axis — the *scale* (sx, sy). The world Y axis
-/// points up, the screen Y axis points down:
+/// The plot is drawn inside a screen rectangle — the *canvas*. Part of it
+/// may be covered by a floating panel (the macOS sidebar island, through
+/// which the plot shows); the uncovered part is the *focus*. The view is
+/// anchored at the focus: the viewport knows which world point is at the
+/// focus centre and how many pixels one world unit takes along each axis —
+/// the *scale* (sx, sy). The world Y axis points up, the screen Y axis down:
 ///
-///     screen = canvasCenter + diag(sx, −sy) · (world − center)
+///     screen = focusCenter + diag(sx, −sy) · (world − center)
+///
+/// So the origin after reset(), the zoom buttons and the axis labels stay in
+/// the part the user can see, while curves still run under the panel.
 ///
 /// The two scales are independent, so the X and Y axes can be zoomed
 /// separately (a horizontal or vertical trackpad pinch); ordinary zoom
@@ -52,9 +57,19 @@ public:
     /// The scale reset() returns to on both axes, in physical pixels per unit.
     [[nodiscard]] double defaultScale() const { return m_defaultScale; }
 
-    /// Sets the screen rectangle the plot occupies.
-    void setCanvas(const sf::FloatRect& canvas) { m_canvas = canvas; }
+    /// Sets the screen rectangle the plot occupies; the whole of it is in
+    /// focus (nothing covers it).
+    void setCanvas(const sf::FloatRect& canvas) { setCanvas(canvas, canvas); }
+
+    /// Sets the screen rectangle the plot occupies and the part of it that
+    /// is not covered (@p focus, inside @p canvas).
+    void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus) {
+        m_canvas = canvas;
+        m_focus = focus;
+    }
+
     [[nodiscard]] const sf::FloatRect& canvas() const { return m_canvas; }
+    [[nodiscard]] const sf::FloatRect& focus() const { return m_focus; }
 
     /// True if the screen point lies inside the canvas.
     [[nodiscard]] bool contains(sf::Vector2f screen) const { return m_canvas.contains(screen); }
@@ -97,9 +112,9 @@ public:
         zoomImmediately(screenAnchor, {factor, factor});
     }
 
-    /// Screen position of the canvas centre, the anchor for keyboard and
+    /// Screen position of the focus centre, the anchor for keyboard and
     /// button zoom.
-    [[nodiscard]] sf::Vector2f canvasCenter() const;
+    [[nodiscard]] sf::Vector2f focusCenter() const;
 
     /// Advances the zoom animation by @p dtSeconds.
     void update(double dtSeconds);
@@ -112,6 +127,7 @@ private:
     void setScaleAround(Vec2d scale, sf::Vector2f anchor);
 
     sf::FloatRect m_canvas;
+    sf::FloatRect m_focus;
     Vec2d m_center{0.0, 0.0};
     double m_defaultScale;
     Vec2d m_scale;

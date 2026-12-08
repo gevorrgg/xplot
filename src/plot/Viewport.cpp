@@ -30,11 +30,11 @@ Vec2d multiply(Vec2d a, Vec2d b) { return {a.x * b.x, a.y * b.y}; }
 }  // namespace
 
 double Viewport::toScreenX(double worldX) const {
-    return centerOf(m_canvas).x + (worldX - m_center.x) * m_scale.x;
+    return centerOf(m_focus).x + (worldX - m_center.x) * m_scale.x;
 }
 
 double Viewport::toScreenY(double worldY) const {
-    return centerOf(m_canvas).y - (worldY - m_center.y) * m_scale.y;
+    return centerOf(m_focus).y - (worldY - m_center.y) * m_scale.y;
 }
 
 sf::Vector2f Viewport::toScreen(Vec2d world) const {
@@ -42,11 +42,11 @@ sf::Vector2f Viewport::toScreen(Vec2d world) const {
 }
 
 double Viewport::toWorldX(double screenX) const {
-    return m_center.x + (screenX - centerOf(m_canvas).x) / m_scale.x;
+    return m_center.x + (screenX - centerOf(m_focus).x) / m_scale.x;
 }
 
 double Viewport::toWorldY(double screenY) const {
-    return m_center.y - (screenY - centerOf(m_canvas).y) / m_scale.y;
+    return m_center.y - (screenY - centerOf(m_focus).y) / m_scale.y;
 }
 
 Vec2d Viewport::toWorld(sf::Vector2f screen) const {
@@ -83,8 +83,8 @@ void Viewport::zoomImmediately(sf::Vector2f screenAnchor, Vec2d factors) {
     m_targetScale = clampScale(multiply(m_scale, pending));
 }
 
-sf::Vector2f Viewport::canvasCenter() const {
-    const auto center = centerOf(m_canvas);
+sf::Vector2f Viewport::focusCenter() const {
+    const auto center = centerOf(m_focus);
     return {static_cast<float>(center.x), static_cast<float>(center.y)};
 }
 

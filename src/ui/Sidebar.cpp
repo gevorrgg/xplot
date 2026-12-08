@@ -31,6 +31,10 @@ constexpr ImGuiChildFlags kCardFlags =
 /// Width of the colored strip on the left edge of a card.
 constexpr float kCardAccentWidth = 4.0f;
 
+/// Corner radius of the floating panel, in logical points (macOS windows
+/// and sidebars use about this).
+constexpr float kIslandRounding = 14.0f;
+
 constexpr std::string_view kMathY = "\U0001D466 = ";  // "𝑦 = "
 
 constexpr std::array<std::string_view, 8> kExamples{
@@ -149,12 +153,49 @@ void flowLayout(std::size_t index, float width, float& rowWidth) {
 
 }  // namespace
 
+sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
+    if (m_placement == Placement::Docked) return {{0.0f, 0.0f}, {px(kWidth), windowSize.y}};
+    const float margin = px(kIslandMargin);
+    return {{margin, margin}, {px(kWidth), std::max(0.0f, windowSize.y - 2.0f * margin)}};
+}
+
+void Sidebar::drawIslandShadow(const sf::FloatRect& island) const {
+    // A soft drop shadow: rounded rectangles growing outwards, each fainter.
+    // Drawn on ImGui's background list — above the plot, below every window.
+    ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+    constexpr int kLayers = 10;
+    const float rounding = px(kIslandRounding);
+    for (int layer = kLayers; layer >= 1; --layer) {
+        const float spread = px(1.6f) * static_cast<float>(layer);
+        const float alpha = 0.010f * static_cast<float>(kLayers - layer + 1) / kLayers * 2.2f;
+        const ImVec2 min{island.position.x - spread, island.position.y - spread + px(3.0f)};
+        const ImVec2 max{island.position.x + island.size.x + spread,
+                         island.position.y + island.size.y + spread + px(3.0f)};
+        drawList->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, alpha}), rounding + spread);
+    }
+}
+
 void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,
                    bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
     const ImGuiViewport* screen = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(screen->Pos);
-    ImGui::SetNextWindowSize({width(), screen->Size.y});
+    const sf::FloatRect panel = bounds({screen->Size.x, screen->Size.y});
+    const bool floating = m_placement == Placement::Floating;
+
+    ImGui::SetNextWindowPos({screen->Pos.x + panel.position.x, screen->Pos.y + panel.position.y});
+    ImGui::SetNextWindowSize({panel.size.x, panel.size.y});
+    if (floating) {
+        drawIslandShadow(panel);
+        // Slightly translucent, like a macOS sidebar: the plot shows through.
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, palette::kIslandBackground);
+        ImGui::PushStyleColor(ImGuiCol_Border, palette::kIslandBorder);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(kIslandRounding));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);  // a hairline: one physical pixel
+    }
     ImGui::Begin("##sidebar", nullptr, kPanelFlags);
+    if (floating) {
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor(2);
+    }
 
     drawHeader();
 
@@ -184,10 +225,13 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
 
     drawFooter(viewport, cursor);
 
-    // A hairline separating the panel from the plot.
-    const float right = screen->Pos.x + width() - 0.5f;
-    ImGui::GetWindowDrawList()->AddLine({right, screen->Pos.y}, {right, screen->Pos.y + screen->Size.y},
-                                        ImGui::GetColorU32(ImGuiCol_Border));
+    if (!floating) {
+        // A hairline separating the docked panel from the plot.
+        const float right = screen->Pos.x + panel.size.x - 0.5f;
+        ImGui::GetWindowDrawList()->AddLine({right, screen->Pos.y},
+                                            {right, screen->Pos.y + screen->Size.y},
+                                            ImGui::GetColorU32(ImGuiCol_Border));
+    }
     ImGui::End();
 }
 
@@ -544,7 +588,7 @@ void Sidebar::drawFooter(plot::Viewport& viewport, std::optional<plot::Vec2d> cu
     // Zoom buttons: an alternative to the mouse wheel, zooming around the
     // centre of the plot.
     const float buttonSize = ImGui::GetFrameHeight();
-    const sf::Vector2f plotCenter = viewport.canvasCenter();
+    const sf::Vector2f plotCenter = viewport.focusCenter();
     ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);  // keep zooming while held
     ImGui::SameLine();
     if (ImGui::Button("\u2212##zoomOut", {buttonSize, buttonSize})) {

@@ -53,8 +53,13 @@ private:
     void onResize(sf::Vector2u size);
     void renderFrame();
 
-    /// The plot takes the whole window except the sidebar.
+    /// Sets the plot's canvas and focus from the window size and the
+    /// sidebar's placement.
     void updateCanvas();
+
+    /// True if a mouse event at @p position belongs to the plot: inside the
+    /// canvas, not over the sidebar, and no popup open.
+    [[nodiscard]] bool isOnPlot(sf::Vector2f position) const;
 
     /// The current mapping from basis coordinates to the screen.
     [[nodiscard]] plot::PlotTransform transform() const { return {m_viewport, m_basis.current()}; }

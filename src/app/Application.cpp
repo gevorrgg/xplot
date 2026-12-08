@@ -1,6 +1,7 @@
 #include "app/Application.hpp"
 
 #include "app/Assets.hpp"
+#include "platform/Appearance.hpp"
 #include "platform/DisplayScale.hpp"
 #include "platform/WindowIcon.hpp"
 #include "plot/GridSpacing.hpp"
@@ -66,7 +67,9 @@ Application::Application()
       m_imgui(m_window, m_pixelScale),
       m_pinch(m_window),
       m_fonts(ui::loadFonts(m_assets / "fonts", m_pixelScale)),
-      m_sidebar(m_fonts, m_pixelScale),
+      m_sidebar(m_fonts, m_pixelScale,
+                platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
+                                                   : ui::Sidebar::Placement::Docked),
       m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
       m_viewport(m_pixelScale) {
     // Everything is drawn in physical pixels. macOS already sizes the window
@@ -109,7 +112,7 @@ void Application::processEvents() {
 }
 
 void Application::handlePinch(const platform::Pinch& pinch) {
-    if (!m_viewport.contains(pinch.position) || isImGuiPopupOpen()) return;
+    if (!isOnPlot(pinch.position)) return;
 
     // Applied immediately, not animated, so the plot follows the fingers.
     if (pinch.fingers) {
@@ -127,15 +130,6 @@ void Application::handlePinch(const platform::Pinch& pinch) {
 }
 
 void Application::handlePlotInput(const sf::Event& event) {
-    // Decide by the event's own position. ImGui's WantCaptureMouse is not
-    // used here: ImGui-SFML only learns the cursor position from mouse-move
-    // events received while the window has focus, so until then it believes
-    // the cursor is at (0, 0) — over the sidebar — and claims every event.
-    // The sidebar is outside the canvas anyway, so only popups need a check.
-    const auto isOnPlot = [&](sf::Vector2f position) {
-        return m_viewport.contains(position) && !isImGuiPopupOpen();
-    };
-
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
         const sf::Vector2f position(press->position);
         if (press->button == sf::Mouse::Button::Left && isOnPlot(position)) {
@@ -167,7 +161,7 @@ void Application::handlePlotInput(const sf::Event& event) {
         }
     } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
         if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
-        const sf::Vector2f center = m_viewport.canvasCenter();
+        const sf::Vector2f center = m_viewport.focusCenter();
         switch (key->code) {
             case sf::Keyboard::Key::Home: m_viewport.reset(); break;
             case sf::Keyboard::Key::Equal:
@@ -221,8 +215,26 @@ void Application::onResize(sf::Vector2u size) {
 
 void Application::updateCanvas() {
     const sf::Vector2f window(m_window.getSize());
-    const float left = m_sidebar.width();
-    m_viewport.setCanvas({{left, 0.0f}, {std::max(1.0f, window.x - left), window.y}});
+    // The focus — what the panel leaves uncovered — is right of it. A
+    // docked panel takes its strip from the plot; under a floating one the
+    // plot goes on, so the canvas is the whole window.
+    const float reserved = std::min(m_sidebar.reservedWidth(), window.x - 1.0f);
+    const sf::FloatRect focus{{reserved, 0.0f}, {std::max(1.0f, window.x - reserved), window.y}};
+    if (m_sidebar.placement() == ui::Sidebar::Placement::Floating) {
+        m_viewport.setCanvas({{0.0f, 0.0f}, window}, focus);
+    } else {
+        m_viewport.setCanvas(focus);
+    }
+}
+
+bool Application::isOnPlot(sf::Vector2f position) const {
+    // Decided by the position itself. ImGui's WantCaptureMouse is not used:
+    // ImGui-SFML only learns the cursor position from mouse-move events
+    // received while the window has focus, so until then it believes the
+    // cursor is at (0, 0) — over the sidebar — and claims every event.
+    const sf::Vector2f window(m_window.getSize());
+    return m_viewport.contains(position) && !m_sidebar.bounds(window).contains(position) &&
+           !isImGuiPopupOpen();
 }
 
 void Application::renderFrame() {
@@ -236,8 +248,7 @@ void Application::renderFrame() {
     // and, maybe, a basis vector's tip or a curve point.
     const plot::PlotTransform view = transform();
     const sf::Vector2f mouse(sf::Mouse::getPosition(m_window));
-    const bool mouseOnPlot =
-        m_window.hasFocus() && m_viewport.contains(mouse) && !isImGuiPopupOpen();
+    const bool mouseOnPlot = m_window.hasFocus() && isOnPlot(mouse);
 
     // Curves and intersections for this view; cached, so a still frame
     // costs nothing.

@@ -70,6 +70,7 @@ if(APPLE)
     )
     target_sources(gc_platform PRIVATE
         ${objc_sources}
+        platform/Appearance_macos.cpp
         platform/ExecutablePath_macos.cpp
         platform/WindowIcon_macos.cpp
     )
@@ -77,6 +78,7 @@ if(APPLE)
     target_link_libraries(gc_platform PRIVATE "-framework AppKit")
 elseif(WIN32)
     target_sources(gc_platform PRIVATE
+        platform/Appearance_default.cpp
         platform/DisplayScale_windows.cpp
         platform/ErrorDialog_windows.cpp
         platform/ExecutablePath_windows.cpp
@@ -85,6 +87,7 @@ elseif(WIN32)
     )
 else()
     target_sources(gc_platform PRIVATE
+        platform/Appearance_default.cpp
         platform/DisplayScale_linux.cpp
         platform/ErrorDialog_linux.cpp
         platform/ExecutablePath_linux.cpp
