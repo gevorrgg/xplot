@@ -86,8 +86,7 @@ Application::Application()
 
     updateCanvas();
 
-    m_graphs.add("sin(x)");
-    m_graphs.add("x^2/4 - 1");
+    m_graphs.add();  // an empty field to type the first function in
 }
 
 int Application::run() {
