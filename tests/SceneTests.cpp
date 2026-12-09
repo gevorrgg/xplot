@@ -369,3 +369,70 @@ TEST_F(SceneTest, CurveIntersectionsFollowTheBasis) {
     scene.update(graphs, transform);
     expectPoints(meetingPoints(scene), {{-1.0, -1.0}, {1.0, 1.0}});
 }
+
+TEST_F(SceneTest, SearchesOnlyForIntersectionsOfTheChangedGraph) {
+    for (const char* source : {"sin(x)", "x/2", "x^2 + y^2 = 4", "(2cos(t), sin(t))"}) graphs.add(source);
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 6u + 4u);  // every pair, and every graph with the axes
+
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 0u);
+
+    graphs[0].setSource("cos(x)");
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 3u + 1u);  // its three pairs and its axis crossings
+
+    graphs[1].setVisible(false);  // nothing new to find
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 0u);
+    graphs[1].setVisible(true);
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 3u + 1u);
+
+    viewport.pan({10.0f, 0.0f});  // another view: everything
+    scene.update(graphs, transform);
+    EXPECT_EQ(scene.searchesRun(), 6u + 4u);
+}
+
+TEST_F(SceneTest, KeptIntersectionsEqualThoseFoundAnew) {
+    for (const char* source : {"a*sin(x)", "x/2", "x^2 + y^2 = 4", "(2cos(t), a*sin(t))", "cos(x)"}) graphs.add(source);
+    const auto setA = [&](double a) {
+        for (auto& graph : graphs) graph.setParameters([a](const std::string&) { return a; });
+    };
+    const auto check = [&](const char* step) {
+        SCOPED_TRACE(step);
+        scene.update(graphs, transform);
+        Scene fresh(threads);
+        fresh.update(graphs, transform);
+        ASSERT_EQ(scene.intersections().size(), fresh.intersections().size());
+        EXPECT_FALSE(scene.intersections().empty());
+        for (std::size_t i = 0; i < fresh.intersections().size(); ++i) {
+            const auto& kept = scene.intersections()[i];
+            const auto& found = fresh.intersections()[i];
+            EXPECT_EQ(kept.coordinates, found.coordinates);
+            EXPECT_EQ(kept.screen, found.screen);
+            EXPECT_EQ(kept.first, found.first);
+            EXPECT_EQ(kept.second, found.second);
+            EXPECT_EQ(kept.ring, found.ring);
+        }
+    };
+    setA(1.0);
+    check("start");
+    setA(1.5);
+    check("a parameter moved");
+    graphs[1].setSource("x/3 + 1");
+    check("a formula edited");
+    graphs[2].setColor(sf::Color::Red);
+    graphs[0].setSource("sin(2x)");
+    check("a color changed, another graph edited");
+    graphs[4].setVisible(false);
+    check("hidden");
+    graphs[4].setVisible(true);
+    check("shown again");
+    graphs.removeAt(1);
+    check("removed");
+    graphs.add("x - 1");
+    check("added");
+    viewport.zoomImmediately({400.0f, 300.0f}, 1.3);
+    check("zoomed");
+}
