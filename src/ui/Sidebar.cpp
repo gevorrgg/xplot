@@ -279,12 +279,15 @@ void Sidebar::drawShowButton() {
     ImGui::PushStyleColor(ImGuiCol_WindowBg, palette::kIslandBackground);
     ImGui::PushStyleColor(ImGuiCol_Border, palette::kIslandBorder);
     ImGui::Begin("##showSidebar", nullptr, kPanelFlags | ImGuiWindowFlags_NoScrollbar);
+    // The island style is for this window only: the tooltip below is a window
+    // too and must keep the usual padding, rounding and border.
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(3);
     ImGui::SetCursorPos({(box.size.x - ImGui::GetFrameHeight()) / 2.0f, (box.size.y - ImGui::GetFrameHeight()) / 2.0f});
     const std::string tip = "Show sidebar (" + m_toggleShortcut + ")";
     if (sidebarToggleButton("##show", tip.c_str())) m_shown = true;
     ImGui::End();
-    ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(4);
+    ImGui::PopStyleVar();  // alpha
 }
 
 void Sidebar::updateScrollbarVisibility() {

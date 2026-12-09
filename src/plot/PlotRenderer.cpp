@@ -195,6 +195,10 @@ void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform&
     const Vec2d away = normalized(constantU ? -transform.screenDelta({0.0, 1.0})
                                             : -transform.screenDelta({1.0, 0.0}));
 
+    // The axis these labels number: v = 0 for the u labels, u = 0 for the v ones.
+    const ScreenLine axisLine = gridLine(transform, !constantU, 0.0);
+    const bool axisOnScreen = clipLine(axisLine.point, axisLine.direction, labelArea).has_value();
+
     for (long long k = first; k <= last; ++k) {
         if (k == 0) continue;  // the origin gets a single label
         const double value = static_cast<double>(k) * step;
@@ -202,9 +206,14 @@ void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform&
 
         // The label belongs on the axis, where its grid line crosses it
         // (t = 0). When the axis has scrolled away, it slides along the grid
-        // line to the nearest point still on screen.
+        // line to the nearest point still on screen. While the axis is in
+        // view, a crossing off screen gets no label: in a rotated or sheared
+        // basis its grid line may still cross the screen, and the label
+        // would land at an edge, far from the axis it numbers.
         const auto visible = clipLine(line.point, line.direction, labelArea);
         if (!visible) continue;
+        const bool crossingOnScreen = visible->from <= 0.0 && 0.0 <= visible->to;
+        if (axisOnScreen && !crossingOnScreen) continue;
         const double t = std::clamp(0.0, visible->from, visible->to);
 
         sf::Text label = makeLabel(formatTickLabel(value, step), canvas::kLabel, kLabelSize);
