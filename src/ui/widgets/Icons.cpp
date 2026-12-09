@@ -37,6 +37,21 @@ void drawEye(ImDrawList* drawList, ImVec2 c, bool open, ImU32 color) {
     }
 }
 
+/// A solid triangle pointing right, its weight centred on @p c.
+void drawPlay(ImDrawList* drawList, ImVec2 c, ImU32 color) {
+    const float h = px(11.0f) / 2.0f;  // half the height
+    const float w = h * 1.7f;          // nearly equilateral
+    const float left = c.x - w / 3.0f;  // the centroid sits a third in from the flat side
+    drawList->AddTriangleFilled({left, c.y - h}, {left + w, c.y}, {left, c.y + h}, color);
+}
+
+/// Two solid upright bars.
+void drawPause(ImDrawList* drawList, ImVec2 c, ImU32 color) {
+    const float h = px(11.0f) / 2.0f, bar = px(3.0f), gap = px(3.0f);
+    drawList->AddRectFilled({c.x - gap / 2.0f - bar, c.y - h}, {c.x - gap / 2.0f, c.y + h}, color, px(0.75f));
+    drawList->AddRectFilled({c.x + gap / 2.0f, c.y - h}, {c.x + gap / 2.0f + bar, c.y + h}, color, px(0.75f));
+}
+
 }  // namespace
 
 void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color) {
@@ -44,6 +59,8 @@ void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color) {
         case Icon::Sidebar: drawSidebarGlyph(drawList, center, color); break;
         case Icon::Eye: drawEye(drawList, center, true, color); break;
         case Icon::EyeClosed: drawEye(drawList, center, false, color); break;
+        case Icon::Play: drawPlay(drawList, center, color); break;
+        case Icon::Pause: drawPause(drawList, center, color); break;
     }
 }
 

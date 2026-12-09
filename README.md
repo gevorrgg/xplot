@@ -17,6 +17,12 @@ own color.
   `sqrt(abs(x))` → √|𝑥|, `x <= 1` → 𝑥 ≤ 1.
 - **Multiple graphs** at once, each with its own palette color.
   Click the eye to hide or show a graph, click the color dot to change its color.
+- **Parameters with sliders**: any other letter is a parameter — type
+  `a sin(bx) + c` and sliders for 𝑎, 𝑏 and 𝑐 appear. Drag them, type a value,
+  the bounds or a step (the slider then moves by whole steps), or press ▶ to
+  sweep a parameter back and forth.
+- **Parametric curves**: `(cos(3t), sin(2t))` draws the curve traced by
+  (𝑥(𝑡), 𝑦(𝑡)) for 𝑡 from 0 to 2π, or any range you type under it.
 - **Clear error messages**: "Missing closing parenthesis", "Unknown name 'foo'".
 - **Exponential zoom** around the cursor — mouse wheel, trackpad pinch, keys or
   buttons — and drag to pan. On a macOS trackpad, spreading the fingers
@@ -221,7 +227,7 @@ cmake --build build --target docs
 | What               | How to write it                                                 |
 |--------------------|-----------------------------------------------------------------|
 | Operators          | `+  -  *  /  ^`, parentheses `( )`                              |
-| Multiplication     | may be omitted: `2x`, `3(x+1)`, `(x-1)(x+1)`, `2pi`, `x sin(x)` |
+| Multiplication     | may be omitted: `2x`, `3(x+1)`, `(x-1)(x+1)`, `2pi`, `x sin(x)`, `ax` |
 | Trigonometry       | `sin cos tan cot sec csc`, `asin acos atan`                     |
 | Hyperbolic         | `sinh cosh tanh asinh acosh atanh`                              |
 | Exponent, logs     | `exp`, `ln` (= `log`), `log10`, `log2`                          |
@@ -231,8 +237,11 @@ cmake --build build --target docs
 | Constants          | `pi`, `e`, `tau`                                                |
 | Comparisons        | `<  >  <=  >=  ==  !=`, logic `&&  \|\|`, conditional `cond ? a : b` |
 | Left-hand side     | `y = …` or `f(x) = …` is allowed                                |
+| Parameters         | any other letter, maybe with a subscript: `a`, `k2`, `a_1`; each gets a slider |
+| Parametric curves  | `(f(t), g(t))`, e.g. `(cos(t), sin(t))`; t runs from 0 to 2π unless changed |
 
-Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos(2x)/x`.
+Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos(2x)/x`,
+`a x^2 + b x + c`, `(t cos(t), t sin(t))`.
 
 ## Project layout
 

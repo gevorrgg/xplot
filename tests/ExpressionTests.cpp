@@ -1,7 +1,9 @@
 #include "math/Expression.hpp"
+#include "math/ExpressionPool.hpp"
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -89,7 +91,7 @@ TEST_P(ExpressionSyntaxError, IsReportedWithAMessage) {
 }
 
 INSTANTIATE_TEST_SUITE_P(InvalidInputs, ExpressionSyntaxError,
-                         testing::Values("x +", "sin(x", "foo(x)", "a + 1", "", "2 3"));
+                         testing::Values("x +", "sin(x", "foo(x)", "sinx", "y + 1", "", "2 3"));
 
 TEST(Expression, StaysValidAfterBeingMoved) {
     auto compiled = Expression::compile("x + 1");
@@ -117,4 +119,65 @@ TEST(EvaluateConstant, RejectsFunctionsOfXAndBadInput) {
     EXPECT_FALSE(gc::math::evaluateConstant("1/0"));
     EXPECT_FALSE(gc::math::evaluateConstant("2 +"));
     EXPECT_FALSE(gc::math::evaluateConstant(""));
+}
+
+TEST(ExpressionParameters, OtherLettersAreParametersStartingAtOne) {
+    auto expression = Expression::compile("a x^2 + b");
+    ASSERT_TRUE(expression) << expression.error();
+    ASSERT_EQ(expression->parameters().size(), 2u);
+    EXPECT_EQ(expression->parameters()[0], "a");
+    EXPECT_EQ(expression->parameters()[1], "b");
+    EXPECT_NEAR((*expression)(2.0), 5.0, kTolerance);
+
+    expression->setParameter(0, 3.0);
+    EXPECT_NEAR((*expression)(2.0), 13.0, kTolerance);
+    EXPECT_NEAR(expression->clone()(2.0), 13.0, kTolerance);  // a copy keeps the values
+}
+
+TEST(ExpressionParameters, ImplicitProductsWithParameters) {
+    auto expression = Expression::compile("k(x+1) + 2k_1x");
+    ASSERT_TRUE(expression) << expression.error();
+    expression->setParameter(0, 2.0);  // k
+    expression->setParameter(1, 5.0);  // k_1
+    EXPECT_NEAR((*expression)(1.0), 2.0 * 2.0 + 2.0 * 5.0 * 1.0, kTolerance);
+}
+
+TEST(ExpressionParameters, TheVariableCanBeT) {
+    auto expression = Expression::compile("r cos(t)", "t");
+    ASSERT_TRUE(expression) << expression.error();
+    ASSERT_EQ(expression->parameters().size(), 1u);
+    EXPECT_NEAR((*expression)(0.0), 1.0, kTolerance);
+    EXPECT_FALSE(Expression::compile("x + t", "t"));  // x is never a parameter
+}
+
+TEST(ExpressionParameters, PoolGivesCopiesTheLatestValues) {
+    auto expression = Expression::compile("a x");
+    ASSERT_TRUE(expression);
+    gc::math::ExpressionPool pool(*expression);
+    { const auto f = pool.acquire(); EXPECT_NEAR(f(3.0), 3.0, kTolerance); }
+    const std::array values{2.0};
+    pool.setParameters(values);
+    const auto f = pool.acquire();
+    EXPECT_NEAR(f(3.0), 6.0, kTolerance);
+}
+
+TEST(EvaluateConstant, RejectsParameters) {
+    const auto result = gc::math::evaluateConstant("2a");
+    ASSERT_FALSE(result);
+    EXPECT_EQ(result.error(), "Unknown name 'a'");
+}
+
+TEST(SplitPair, FindsTheTwoPartsOfAParametricCurve) {
+    const auto pair = gc::math::splitPair(" (cos(t), sin(2t)) ");
+    ASSERT_TRUE(pair);
+    EXPECT_EQ(pair->first, "cos(t)");
+    EXPECT_EQ(pair->second, " sin(2t)");
+}
+
+TEST(SplitPair, IgnoresOtherCommas) {
+    EXPECT_FALSE(gc::math::splitPair("max(1, x)"));
+    EXPECT_FALSE(gc::math::splitPair("(1, 2) + (3, 4)"));
+    EXPECT_FALSE(gc::math::splitPair("((1, 2))"));
+    EXPECT_FALSE(gc::math::splitPair("(1, 2, 3)"));
+    EXPECT_FALSE(gc::math::splitPair("(x + 1)"));
 }

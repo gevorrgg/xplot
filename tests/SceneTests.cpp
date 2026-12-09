@@ -114,3 +114,40 @@ TEST_F(SceneTest, IntersectionsCanBePicked) {
     EXPECT_NEAR(picked->coordinates.x, -1.0, 1e-12);
     EXPECT_FALSE(gc::plot::findIntersectionNear(scene, onScreen + sf::Vector2f(30.0f, 0.0f), 10.0f));
 }
+
+TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
+    const auto circle = graphs.add("(2cos(t), 2sin(t))").id();
+    graphs.add("x");  // a function through the circle: no intersections with curves
+    scene.update(graphs, transform);
+
+    const auto* curve = scene.curve(circle);
+    ASSERT_NE(curve, nullptr);
+    ASSERT_EQ(curve->pieces.size(), 1u);
+    const auto& piece = curve->pieces[0];
+    for (std::size_t i = 0; i < piece.size(); ++i) {
+        EXPECT_NEAR(viewport.toWorld(piece[i]).length(), 2.0, 1e-3);
+        if (i > 0) EXPECT_LE((piece[i] - piece[i - 1]).length(), 3.01f);
+    }
+    // Closed: it ends where it starts.
+    EXPECT_LT((piece.front() - piece.back()).length(), 0.01f);
+    EXPECT_TRUE(scene.intersections().empty());
+}
+
+TEST_F(SceneTest, BreaksParametricCurvesAtJumps) {
+    auto& curve = graphs.add("(t, tan(t))");
+    curve.setRange({-3.0, 3.0});
+    scene.update(graphs, transform);
+    // tan jumps at ±π/2: three branches.
+    EXPECT_EQ(scene.curve(curve.id())->pieces.size(), 3u);
+}
+
+TEST_F(SceneTest, PicksPointsOnParametricCurves) {
+    graphs.add("(2cos(t), 2sin(t))");
+    scene.update(graphs, transform);
+
+    const sf::Vector2f top = transform.toScreen({0.0, 2.0});
+    const auto picked = gc::plot::findParametricPointNear(graphs, scene, transform, top + sf::Vector2f(1.0f, -4.0f));
+    ASSERT_TRUE(picked);
+    EXPECT_NEAR(picked->coordinates.length(), 2.0, 0.02);
+    EXPECT_NEAR(picked->coordinates.y, 2.0, 0.02);
+}

@@ -22,32 +22,42 @@ code that differs between operating systems.
 
 | File | Responsibility |
 |------|----------------|
-| `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses. Evaluates nothing. |
-| `Expression` | Wrapper around muparser. `Expression::compile(text)` returns `std::expected<Expression, std::string>`: either a function or a readable error message. |
+| `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses, and runs of unknown letters into one-letter names (`ax` → `a x`). Evaluates nothing. |
+| `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `splitPair()` recognises a parametric curve `(f(t), g(t))`. |
 | `Formatter`  | `toPrettyMath(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
-| `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused. |
+| `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused, with the latest parameter values. |
 
 **Why muparser plus a lexer of our own.** muparser does all the parsing and
 evaluation. The lexer only handles two things muparser cannot:
 
 1. **Implicit multiplication.** `toParserSyntax("2x(x+1)")` inserts the asterisks
    (`2*x*(x+1)`) before the text reaches the parser. A name followed by `(` is a
-   function call unless it is `x`, `pi`, `e` or `tau`.
+   function call unless it is `x`, `pi`, `e`, `tau` or a parameter.
 2. **Pretty-printing.** The formatter walks the tokens and picks glyphs:
    variables become math italic (U+1D44E…), simple powers become superscripts,
    `sqrt` becomes `√`, `abs(…)` becomes `|…|`, binary minus becomes a spaced `−`.
    If an exponent cannot be written with superscripts (`2^(x/2)`), it is printed
    as typed — formatting never "breaks" the input.
 
-**Parser lifetime.** muparser keeps a pointer to the variable `x`. The parser state
-therefore lives on the heap (`Expression::Impl`), and `Expression` is move-only:
-moving it never changes the address of `x`.
+**Parameters.** As in written math, a run of letters that is not a known name
+is a product of one-letter names: `ax` is a·x, `2kpi` is 2·k·π. A letter may
+carry a subscript (`a1`, `a_1`, `v_max`). Every name other than the variable,
+`x`, `y`, the constants and the functions is a parameter: `compile()` defines it
+as a muparser variable with the value 1, and `setParameter()` changes it.
+Runs that start with a function name (`sinx`) or are called (`foo(x)`) are not
+split, so they are reported as unknown names rather than guessed.
+
+**Parser lifetime.** muparser keeps pointers to the variable and the
+parameters. The parser state therefore lives on the heap (`Expression::Impl`),
+the parameter values are sized once before muparser sees them, and
+`Expression` is move-only: moving it never changes those addresses.
 
 ## plot — model and rendering
 
 | File | Responsibility |
 |------|----------------|
-| `Graph`        | One function: source text, compiled expression, error, color, visibility. `setSource()` recompiles immediately. |
+| `Graph`        | One function `y = f(x)` or parametric curve `(f(t), g(t))` with its range of t: source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
+| `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap()` keeps the slider and the sweep on min + k·step) and a play state. `sync()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
 | `Palette`      | Curve and canvas colors. |
 | `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
@@ -57,11 +67,11 @@ moving it never changes the address of `x`.
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
-| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. |
+| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is a jump and breaks the curve. |
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
 | `Polyline`     | Builds triangles for a thick line with clean joins. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric curves are found on their traced polylines. |
 | `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → intersection markers → basis vectors → highlighted point. |
 
 **Coordinate systems.** There are three:
@@ -197,9 +207,14 @@ resamples that graph only; a new view (pan, zoom, basis) resamples all. The work
 goes to a `concurrency::ThreadPool` (hardware threads − 1 workers, the calling
 thread helps):
 
-1. every curve is cut into chunks of ≥ 256 samples, evaluated in parallel;
-2. polylines are built, one task per curve;
-3. intersections are found, one task per pair of curves.
+1. every function is cut into chunks of ≥ 256 samples, evaluated in parallel;
+2. polylines are built, one task per function;
+3. parametric curves are traced, one task per curve;
+4. intersections are found, one task per pair of functions (parametric
+   curves have none).
+
+A graph's revision changes with its formula, its parameter values and its
+range of t, so moving a slider resamples only the graphs that use it.
 
 muparser keeps its variable and stack inside the parser, so one instance
 cannot be evaluated by two threads: each task leases its own copy from the
@@ -260,7 +275,8 @@ into the tooltips opened from it.
 
 | File | Responsibility |
 |------|----------------|
-| `FunctionList` | The function cards (color dot → color picker, field, eye → show/hide, × → delete, formula preview) and "Add function". |
+| `FunctionList` | The function cards (color dot → color picker, field, eye → show/hide, × → delete, formula preview, range of t for a parametric curve) and "Add function". |
+| `ParameterList`| A card per parameter: play/pause, the value, the step, a slider between editable bounds. |
 | `BasisEditor`  | î and ĵ fields, determinant, presets, rotation by an angle, "Show î and ĵ". |
 | `Examples`     | Example functions as typeset chips. |
 | `SyntaxHelp`   | The collapsible syntax reference. |
@@ -346,7 +362,9 @@ One frame:
    independent) — this smooths the steps between mouse events. Positions that
    would make the vectors parallel are skipped;
    wheel/pinch zoom, `Home`, `+`/`−`.
-2. `ImGui::SFML::Update()`, `Viewport::update(dt)` and `AnimatedBasis::update(dt)`.
+2. `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
+   and `Parameters::animate(dt)`; `Parameters::sync()` hands the values to the
+   graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
    curve point under the cursor.
 4. Build the UI (`Sidebar::draw`, `drawHoverLabel`).

@@ -47,6 +47,38 @@ std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const Plot
     return best;
 }
 
+std::optional<CurvePoint> findParametricPointNear(const GraphList& graphs, const Scene& scene,
+                                                  const PlotTransform& transform, sf::Vector2f cursor,
+                                                  float maxDistance) {
+    std::optional<CurvePoint> best;
+    float bestDistance = maxDistance;
+
+    for (const Graph& graph : graphs) {
+        if (!graph.isPlottable() || !graph.isParametric()) continue;
+        const SampledCurve* curve = scene.curve(graph.id());
+        if (curve == nullptr) continue;
+
+        // The closest point of each segment: segments are a few pixels
+        // long, so this is the curve to within a fraction of a pixel.
+        for (const ScreenPolyline& piece : curve->pieces) {
+            for (std::size_t i = 1; i < piece.size(); ++i) {
+                const sf::Vector2f a = piece[i - 1];
+                const sf::Vector2f ab = piece[i] - a;
+                const float lengthSquared = ab.lengthSquared();
+                const float along =
+                    lengthSquared > 0.0f ? std::clamp((cursor - a).dot(ab) / lengthSquared, 0.0f, 1.0f) : 0.0f;
+                const sf::Vector2f closest = a + along * ab;
+                const float distance = (closest - cursor).length();
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = CurvePoint{graph.id(), graph.color(), transform.toCoordinates(closest), closest};
+                }
+            }
+        }
+    }
+    return best;
+}
+
 std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f cursor,
                                                float maxDistance) {
     std::optional<CurvePoint> best;

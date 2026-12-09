@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <numbers>
 
 using gc::plot::Graph;
 using gc::plot::GraphList;
@@ -70,4 +71,44 @@ TEST(CurveSampler, SplitsCurvesAtAsymptotesAndWhereUndefined) {
 
     const Graph line(3, "x", sf::Color::Red);
     EXPECT_EQ(gc::plot::sampleCurve(line, transform).size(), 1u);
+}
+
+TEST(Graph, PairOfFunctionsOfTIsAParametricCurve) {
+    const Graph graph(1, "(cos(t), sin(t))", sf::Color::Red);
+    ASSERT_TRUE(graph.isPlottable()) << graph.error();
+    EXPECT_TRUE(graph.isParametric());
+    const gc::plot::Vec2d point = graph.evaluatePoint(std::numbers::pi / 2.0);
+    EXPECT_NEAR(point.x, 0.0, 1e-9);
+    EXPECT_NEAR(point.y, 1.0, 1e-9);
+    EXPECT_TRUE(std::isnan(graph.evaluate(0.0)));  // not a function of x
+}
+
+TEST(Graph, ErrorInEitherPartOfACurveIsReported) {
+    const Graph graph(1, "(cos(t), sin(t)", sf::Color::Red);
+    EXPECT_FALSE(graph.isPlottable());
+    EXPECT_FALSE(graph.error().empty());
+}
+
+TEST(Graph, ParametersAreCollectedFromEveryPart) {
+    Graph graph(1, "(a cos(t), b sin(t) + a)", sf::Color::Red);
+    EXPECT_EQ(graph.parameters(), (std::vector<std::string>{"a", "b"}));
+
+    const auto revision = graph.revision();
+    graph.setParameters([](const std::string& name) { return name == "a" ? 2.0 : 3.0; });
+    EXPECT_NE(graph.revision(), revision);
+    EXPECT_NEAR(graph.evaluatePoint(0.0).x, 2.0, 1e-9);
+    EXPECT_NEAR(graph.evaluatePoint(0.0).y, 2.0, 1e-9);
+
+    // The same values again change nothing, so cached samples stay valid.
+    const auto unchanged = graph.revision();
+    graph.setParameters([](const std::string& name) { return name == "a" ? 2.0 : 3.0; });
+    EXPECT_EQ(graph.revision(), unchanged);
+}
+
+TEST(Graph, ChangingTheRangeOfTChangesTheRevision) {
+    Graph graph(1, "(t, t)", sf::Color::Red);
+    const auto revision = graph.revision();
+    graph.setRange({-1.0, 1.0});
+    EXPECT_NE(graph.revision(), revision);
+    EXPECT_EQ(graph.range().min, -1.0);
 }

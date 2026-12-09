@@ -14,14 +14,22 @@ ExpressionPool::Lease::~Lease() {
 
 ExpressionPool::Lease ExpressionPool::acquire() const {
     const std::scoped_lock lock(m_mutex);
+    std::unique_ptr<Expression> expression;
     if (m_idle.empty()) {
         // Compiled under the lock: muparser setup then never runs on two
         // threads at once.
-        return Lease(*this, std::make_unique<Expression>(m_prototype.clone()));
+        expression = std::make_unique<Expression>(m_prototype.clone());
+    } else {
+        expression = std::move(m_idle.back());
+        m_idle.pop_back();
     }
-    std::unique_ptr<Expression> expression = std::move(m_idle.back());
-    m_idle.pop_back();
+    for (std::size_t i = 0; i < m_parameters.size(); ++i) expression->setParameter(i, m_parameters[i]);
     return Lease(*this, std::move(expression));
+}
+
+void ExpressionPool::setParameters(std::span<const double> values) {
+    const std::scoped_lock lock(m_mutex);
+    m_parameters.assign(values.begin(), values.end());
 }
 
 void ExpressionPool::release(std::unique_ptr<Expression> expression) const {

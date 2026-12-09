@@ -58,3 +58,11 @@ TEST(ToSuperscript, RejectsCharactersWithoutSuperscriptForm) {
     EXPECT_EQ(gc::math::toSuperscript("12"), "¹²");
     EXPECT_FALSE(gc::math::toSuperscript("1.5").has_value());
 }
+
+TEST(Formatter, ParametersAreItalicWithSubscripts) {
+    EXPECT_EQ(toPrettyMath("ax^2"), "\U0001D44E\U0001D465²");
+    EXPECT_EQ(toPrettyMath("a_1 x"), "\U0001D44E₁\U0001D465");
+    EXPECT_EQ(toPrettyMath("k2"), "\U0001D458₂");
+    EXPECT_EQ(toPrettyMath("a(x+1)"), "\U0001D44E(\U0001D465 + 1)");
+    EXPECT_EQ(toPrettyMath("a sin(x)"), "\U0001D44E\u2009sin(\U0001D465)");
+}

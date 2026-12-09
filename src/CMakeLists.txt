@@ -31,6 +31,7 @@ add_library(gc_plot STATIC
     plot/Basis.cpp
     plot/AnimatedBasis.cpp
     plot/Graph.cpp
+    plot/Parameters.cpp
     plot/GraphList.cpp
     plot/Viewport.cpp
     plot/PlotTransform.cpp
@@ -114,6 +115,7 @@ add_library(gc_ui STATIC
     ui/sidebar/Examples.cpp
     ui/sidebar/Footer.cpp
     ui/sidebar/FunctionList.cpp
+    ui/sidebar/ParameterList.cpp
     ui/sidebar/SyntaxHelp.cpp
     ui/widgets/Containers.cpp
     ui/widgets/Context.cpp

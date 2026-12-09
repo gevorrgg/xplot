@@ -254,6 +254,8 @@ void Application::renderFrame() {
     ImGui::SFML::Update(m_window, dt);
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
+    m_parameters.animate(dt.asSeconds());
+    m_parameters.sync(m_graphs);
     if (!m_showBasisVectors) m_draggedVector.reset();
 
     // What is under the mouse: a point of the plane in basis coordinates
@@ -276,18 +278,28 @@ void Application::renderFrame() {
             // An intersection wins over the curves through it.
             const float radius = kPickRadius * m_pixelScale;
             highlight = plot::findIntersectionNear(m_scene, mouse, radius);
-            if (!highlight) highlight = plot::findCurvePointNear(m_graphs, view, mouse, radius);
+            if (!highlight) {
+                // The closer of the nearest function point and the nearest
+                // parametric one.
+                highlight = plot::findCurvePointNear(m_graphs, view, mouse, radius);
+                const float reach = highlight ? (highlight->screen - mouse).length() : radius;
+                if (auto point = plot::findParametricPointNear(m_graphs, m_scene, view, mouse, reach)) {
+                    highlight = point;
+                }
+            }
         }
     }
     if (activeHandle) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
-    m_sidebar.draw(m_graphs, m_viewport, m_basis, m_showBasisVectors, cursor);
+    m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor);
+    m_parameters.sync(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
     if (highlight) ui::drawHoverLabel(*highlight);
 
     m_window.clear(plot::canvas::kBackground);
-    // The sidebar may have changed the basis or a formula: draw the latest.
+    // The sidebar may have changed the basis, a formula or a parameter: draw
+    // the latest.
     const plot::PlotTransform latest = transform();
     m_scene.update(m_graphs, latest);
     m_renderer.draw(m_window, latest, m_graphs, m_scene, highlight,

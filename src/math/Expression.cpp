@@ -4,6 +4,8 @@
 
 #include <muParser.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -69,11 +71,11 @@ std::string describe(const mu::Parser::exception_type& error) {
 }
 
 /// True when two adjacent tokens are implicitly multiplied, e.g. `2 x`,
-/// `x (`, `) (`, `2 sin`. A function name followed by `(` is a call.
+/// `x (`, `) (`, `2 sin`, `a (`. A function name followed by `(` is a call.
 bool needsImplicitMultiplication(const Token& left, const Token& right) {
     const bool leftIsOperand =
         left.kind == TokenKind::Number || left.kind == TokenKind::RightParen ||
-        (left.kind == TokenKind::Identifier && isValueName(left.text));
+        (left.kind == TokenKind::Identifier && (isValueName(left.text) || isParameterName(left.text)));
 
     const bool rightStartsOperand =
         right.kind == TokenKind::Identifier || right.kind == TokenKind::LeftParen ||
@@ -94,12 +96,16 @@ bool wouldMerge(const Token& left, const Token& right) {
 
 // --- Expression::Impl -------------------------------------------------------
 
-/// Parser state. Lives on the heap so that the address of `x`, which
-/// muparser keeps a pointer to, never changes when an Expression is moved.
+/// Parser state. Lives on the heap so that the addresses of the variable
+/// and the parameters, which muparser keeps pointers to, never change when
+/// an Expression is moved.
 struct Expression::Impl {
     mu::Parser parser;
-    mutable double x = 0.0;
-    std::string syntax;  ///< the text given to muparser, for clone()
+    mutable double variable = 0.0;
+    std::string variableName;
+    std::vector<std::string> parameterNames;
+    std::vector<double> parameterValues;  ///< sized once, before muparser sees it
+    std::string syntax;                   ///< the text given to muparser, for clone()
 };
 
 Expression::Expression(std::unique_ptr<Impl> impl) : m_impl(std::move(impl)) {}
@@ -107,15 +113,33 @@ Expression::Expression(Expression&&) noexcept = default;
 Expression& Expression::operator=(Expression&&) noexcept = default;
 Expression::~Expression() = default;
 
-std::expected<Expression, std::string> Expression::compile(std::string_view source) {
-    return compileSyntax(toParserSyntax(source));
+std::expected<Expression, std::string> Expression::compile(std::string_view source,
+                                                          std::string_view variable) {
+    return compileSyntax(toParserSyntax(source), std::string(variable));
 }
 
-std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax) {
+std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax, std::string variable) {
     auto impl = std::make_unique<Impl>();
+
+    // Parameters: letters that are not the variable, x or y. Collected
+    // before any is defined, so the values never move.
+    for (const Token& token : tokenize(syntax)) {
+        const std::string& name = token.text;
+        const bool parameter = token.kind == TokenKind::Identifier && isParameterName(name) &&
+                               name != variable && name != "x" && name != "y";
+        if (parameter && std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
+            impl->parameterNames.push_back(name);
+        }
+    }
+    impl->parameterValues.assign(impl->parameterNames.size(), 1.0);
+
     try {
         registerExtensions(impl->parser);
-        impl->parser.DefineVar("x", &impl->x);
+        impl->variableName = std::move(variable);
+        impl->parser.DefineVar(impl->variableName, &impl->variable);
+        for (std::size_t i = 0; i < impl->parameterNames.size(); ++i) {
+            impl->parser.DefineVar(impl->parameterNames[i], &impl->parameterValues[i]);
+        }
         impl->syntax = std::move(syntax);
         impl->parser.SetExpr(impl->syntax);
         // muparser parses lazily: the first evaluation reports syntax errors.
@@ -129,13 +153,20 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
 Expression Expression::clone() const {
     // The syntax compiled once, so it compiles again: muparser is
     // deterministic. A failure here would be a bug, not a user error.
-    auto copy = compileSyntax(m_impl->syntax);
+    auto copy = compileSyntax(m_impl->syntax, m_impl->variableName);
     if (!copy) throw std::logic_error("Expression::clone: recompiling failed: " + copy.error());
+    copy->m_impl->parameterValues = m_impl->parameterValues;  // same size: the pointers stay valid
     return std::move(*copy);
 }
 
+std::span<const std::string> Expression::parameters() const { return m_impl->parameterNames; }
+
+double Expression::parameter(std::size_t index) const { return m_impl->parameterValues.at(index); }
+
+void Expression::setParameter(std::size_t index, double value) { m_impl->parameterValues.at(index) = value; }
+
 double Expression::operator()(double x) const {
-    m_impl->x = x;
+    m_impl->variable = x;
     try {
         return m_impl->parser.Eval();
     } catch (const mu::Parser::exception_type&) {
@@ -146,6 +177,9 @@ double Expression::operator()(double x) const {
 std::expected<double, std::string> evaluateConstant(std::string_view source) {
     auto expression = Expression::compile(source);
     if (!expression) return std::unexpected(std::move(expression.error()));
+    if (!expression->parameters().empty()) {
+        return std::unexpected(std::format("Unknown name '{}'", expression->parameters().front()));
+    }
     // A constant gives the same value wherever it is evaluated.
     const double value = (*expression)(0.0);
     const double elsewhere = (*expression)(1.7);
@@ -157,6 +191,29 @@ std::expected<double, std::string> evaluateConstant(std::string_view source) {
 }
 
 // --- Source preprocessing ---------------------------------------------------
+
+std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source) {
+    const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    while (!source.empty() && isSpace(source.front())) source.remove_prefix(1);
+    while (!source.empty() && isSpace(source.back())) source.remove_suffix(1);
+    if (source.size() < 2 || source.front() != '(' || source.back() != ')') return std::nullopt;
+
+    // One comma directly inside the outer parentheses, which must enclose
+    // everything: `(a, b)` but not `(a, b) + (c, d)` or `max(a, b)`.
+    std::optional<std::size_t> comma;
+    int depth = 0;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const char c = source[i];
+        if (c == '(') ++depth;
+        if (c == ')' && --depth == 0 && i + 1 != source.size()) return std::nullopt;
+        if (c == ',' && depth == 1) {
+            if (comma) return std::nullopt;
+            comma = i;
+        }
+    }
+    if (!comma) return std::nullopt;
+    return std::pair{source.substr(1, *comma - 1), source.substr(*comma + 1, source.size() - *comma - 2)};
+}
 
 std::string_view stripDefinitionPrefix(std::string_view source) {
     const std::size_t eq = source.find('=');

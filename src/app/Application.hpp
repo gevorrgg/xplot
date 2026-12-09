@@ -7,6 +7,7 @@
 #include "platform/PinchGesture.hpp"
 #include "plot/AnimatedBasis.hpp"
 #include "plot/GraphList.hpp"
+#include "plot/Parameters.hpp"
 #include "plot/PlotRenderer.hpp"
 #include "plot/PlotTransform.hpp"
 #include "plot/Scene.hpp"
@@ -26,7 +27,8 @@ namespace gc {
 
 /// Owns the window, the model and the views, and runs the main loop.
 ///
-/// Each frame: process input → advance the zoom and basis animations →
+/// Each frame: process input → advance the zoom, basis and parameter
+/// animations →
 /// update the scene (curves and intersections, in parallel on the thread
 /// pool) → build the UI → draw the plot → draw the UI on top.
 ///
@@ -78,6 +80,7 @@ private:
     concurrency::ThreadPool m_threads;
 
     plot::GraphList m_graphs;
+    plot::Parameters m_parameters;
     plot::Viewport m_viewport;
     plot::AnimatedBasis m_basis;
     plot::Scene m_scene{m_threads};

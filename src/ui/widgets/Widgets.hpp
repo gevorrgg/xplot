@@ -240,6 +240,7 @@ public:
 
     /// Takes the rest of the row.
     NumberFields&& fillWidth() &&;
+    NumberFields&& widthPixels(float width) &&;
 
     /// Draws the fields.
     operator InputState() &&;  // NOLINT(google-explicit-constructor): reads like a result
@@ -249,7 +250,32 @@ private:
 
     std::string m_id;
     std::span<double> m_values;
-    bool m_fillWidth = false;
+    std::optional<float> m_width;
+    bool m_drawn = false;
+};
+
+/// A horizontal slider for a number between two bounds.
+class Slider {
+public:
+    Slider(std::string_view id, double& value, double min, double max)
+        : m_id(id), m_value(value), m_min(min), m_max(max) {}
+    Slider(const Slider&) = delete;
+    Slider& operator=(const Slider&) = delete;
+    ~Slider();
+
+    Slider&& widthPixels(float width) &&;
+
+    /// Draws the slider; true while it changes the value.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    std::string m_id;
+    double& m_value;
+    double m_min;
+    double m_max;
+    std::optional<float> m_width;
     bool m_drawn = false;
 };
 

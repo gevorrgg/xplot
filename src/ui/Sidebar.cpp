@@ -2,6 +2,7 @@
 
 #include "ui/sidebar/Examples.hpp"
 #include "ui/sidebar/Footer.hpp"
+#include "ui/sidebar/ParameterList.hpp"
 #include "ui/sidebar/SyntaxHelp.hpp"
 #include "ui/widgets/Widgets.hpp"
 
@@ -53,8 +54,8 @@ bool Sidebar::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
     return !m_shown && showButtonBounds().contains(point);
 }
 
-void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,
-                   bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
+void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
+                   plot::AnimatedBasis& basis, bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
     advanceReveal(ImGui::GetIO().DeltaTime);
     drawShowButton();
     if (m_reveal <= 0.0) return;  // fully hidden
@@ -79,6 +80,10 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
         const ScrollArea list("##scroll", m_scroll, -footerHeight);
         m_functions.draw(graphs);
         verticalSpace(8.0f);
+        if (!parameters.used().empty()) {
+            drawParameterList(parameters);
+            verticalSpace(8.0f);
+        }
         m_basisEditor.draw(basis, showBasisVectors);
         verticalSpace(8.0f);
         drawExamples(graphs);

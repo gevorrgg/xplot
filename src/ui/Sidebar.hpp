@@ -5,6 +5,7 @@
 
 #include "plot/AnimatedBasis.hpp"
 #include "plot/GraphList.hpp"
+#include "plot/Parameters.hpp"
 #include "plot/Viewport.hpp"
 #include "ui/sidebar/BasisEditor.hpp"
 #include "ui/sidebar/FunctionList.hpp"
@@ -22,8 +23,8 @@ namespace gc::ui {
 /// The panel where the user types functions and chooses the basis.
 ///
 /// From top to bottom: the header, then a scrolling list — the functions
-/// (FunctionList), the coordinate basis (BasisEditor), examples and the
-/// syntax reference — and a footer pinned to the bottom with the view
+/// (FunctionList), the sliders of their parameters (ParameterList), the
+/// coordinate basis (BasisEditor), examples and the syntax reference — and a footer pinned to the bottom with the view
 /// buttons and the cursor position.
 ///
 /// The panel is either docked to the left window edge or, on macOS, floats
@@ -77,12 +78,13 @@ public:
 
     /// Draws the panel and applies the user's edits.
     /// @param graphs           the functions, edited in place.
+    /// @param parameters       the values of the formulas' parameters.
     /// @param viewport         the camera, for the zoom buttons and Reset.
     /// @param basis            the coordinate basis, for its editor and presets.
     /// @param showBasisVectors whether î and ĵ are drawn on the plot.
     /// @param cursor           the point under the mouse in basis coordinates, if any.
-    void draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::AnimatedBasis& basis,
-              bool& showBasisVectors, std::optional<plot::Vec2d> cursor);
+    void draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
+              plot::AnimatedBasis& basis, bool& showBasisVectors, std::optional<plot::Vec2d> cursor);
 
 private:
     void drawHeader();

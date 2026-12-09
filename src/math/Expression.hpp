@@ -5,8 +5,12 @@
 
 #include <expected>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace gc::math {
 
@@ -15,17 +19,24 @@ namespace gc::math {
 /// Create one with Expression::compile(). The accepted syntax is muparser's
 /// plus a few conveniences:
 ///  - an optional left-hand side: `y = ...` or `f(x) = ...`;
-///  - implicit multiplication: `2x`, `3(x+1)`, `(x-1)(x+1)`, `2pi`;
+///  - implicit multiplication: `2x`, `3(x+1)`, `(x-1)(x+1)`, `2pi`, `ax`;
 ///  - constants `pi`, `e`, `tau` and extra functions `cot`, `sec`, `csc`,
-///    `cbrt`, `floor`, `ceil`, `round`.
+///    `cbrt`, `floor`, `ceil`, `round`;
+///  - parameters: any other letter, maybe with a subscript (`a`, `k_1`), is
+///    a number the user chooses — with a slider in the interface. Its value
+///    is set with setParameter() and starts at 1. `x` and `y` are never
+///    parameters, nor is the variable.
 ///
 /// Instances are move-only: each owns its own parser state, so one instance
 /// must not be evaluated by two threads at once. Use clone() (or an
 /// ExpressionPool) to get an independent copy per thread.
 class Expression {
 public:
-    /// Compiles @p source. On failure returns a human-readable message.
-    [[nodiscard]] static std::expected<Expression, std::string> compile(std::string_view source);
+    /// Compiles @p source as a function of @p variable (`x`, or `t` for
+    /// the parts of a parametric curve). On failure returns a
+    /// human-readable message.
+    [[nodiscard]] static std::expected<Expression, std::string> compile(std::string_view source,
+                                                                        std::string_view variable = "x");
 
     Expression(Expression&&) noexcept;
     Expression& operator=(Expression&&) noexcept;
@@ -34,15 +45,22 @@ public:
     /// Evaluates the function at @p x. Returns NaN where it is undefined.
     [[nodiscard]] double operator()(double x) const;
 
-    /// An independent copy with its own parser state.
+    /// An independent copy with its own parser state and parameter values.
     [[nodiscard]] Expression clone() const;
+
+    /// Names of the parameters, in order of first appearance.
+    [[nodiscard]] std::span<const std::string> parameters() const;
+
+    /// Value of parameter @p index (an index into parameters()).
+    [[nodiscard]] double parameter(std::size_t index) const;
+    void setParameter(std::size_t index, double value);
 
 private:
     struct Impl;
     explicit Expression(std::unique_ptr<Impl> impl);
 
     /// Compiles text already in muparser syntax (see toParserSyntax()).
-    static std::expected<Expression, std::string> compileSyntax(std::string syntax);
+    static std::expected<Expression, std::string> compileSyntax(std::string syntax, std::string variable);
 
     std::unique_ptr<Impl> m_impl;
 };
@@ -51,6 +69,10 @@ private:
 /// functions: `30`, `-pi/6`, `2pi/3`, `sqrt(2)/2`. Fails with a readable
 /// message if it does not compile, depends on x, or is not finite.
 [[nodiscard]] std::expected<double, std::string> evaluateConstant(std::string_view source);
+
+/// If @p source is a pair `(a, b)` — a parametric curve `(f(t), g(t))` —
+/// returns its two parts; otherwise std::nullopt.
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source);
 
 /// Removes an optional `y =` / `f(x) =` prefix from @p source.
 [[nodiscard]] std::string_view stripDefinitionPrefix(std::string_view source);

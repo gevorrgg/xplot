@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 
 namespace gc::plot {
 namespace {
@@ -57,15 +58,24 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         return std::ranges::none_of(plotted, [&](const Graph* g) { return g->id() == entry.first; });
     });
 
+    const auto isFunction = [](const Graph* graph) { return !graph->isParametric(); };
     if (!stale.empty()) {
-        sampleCurves(stale);
-        buildPolylines(stale, transform);
+        std::vector<const Graph*> functions;
+        std::vector<const Graph*> parametric;
+        for (const Graph* graph : stale) (isFunction(graph) ? functions : parametric).push_back(graph);
+        sampleCurves(functions);
+        buildPolylines(functions, transform);
+        traceParametric(parametric, transform);
     }
 
+    std::vector<const Graph*> functions;
     std::vector<std::pair<GraphId, std::uint64_t>> inputs;
-    for (const Graph* graph : plotted) inputs.emplace_back(graph->id(), graph->revision());
+    for (const Graph* graph : plotted | std::views::filter(isFunction)) {
+        functions.push_back(graph);
+        inputs.emplace_back(graph->id(), graph->revision());
+    }
     if (inputs != m_intersectionInputs) {
-        findAllIntersections(plotted, transform);
+        findAllIntersections(functions, transform);
         m_intersectionInputs = std::move(inputs);
     }
 }
@@ -96,6 +106,22 @@ void Scene::buildPolylines(std::span<const Graph* const> stale, const PlotTransf
     m_pool->parallelFor(stale.size(), [&](std::size_t i) {
         SampledCurve& curve = m_curves.at(stale[i]->id());
         curve.pieces = plot::buildPolylines(m_grid, curve.values, transform);
+    });
+}
+
+void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform) {
+    for (const Graph* graph : stale) {
+        SampledCurve& curve = m_curves[graph->id()];
+        curve.revision = graph->revision();
+        curve.values.clear();
+        curve.pieces.clear();
+    }
+    m_pool->parallelFor(stale.size(), [&](std::size_t i) {
+        const Graph& graph = *stale[i];
+        const auto x = graph.evaluators(0)->acquire();
+        const auto y = graph.evaluators(1)->acquire();
+        m_curves.at(graph.id()).pieces =
+            sampleParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
     });
 }
 

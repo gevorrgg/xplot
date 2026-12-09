@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,7 +16,9 @@
 namespace gc::ui {
 namespace {
 
-constexpr std::string_view kMathY = "\U0001D466 = ";  // "𝑦 = "
+constexpr std::string_view kMathY = "\U0001D466 = ";                      // "𝑦 = "
+constexpr std::string_view kMathXY = "(\U0001D465, \U0001D466) = ";        // "(𝑥, 𝑦) = "
+constexpr std::string_view kMathTIn = "\U0001D461 \u2208";                 // "𝑡 ∈"
 
 /// The color dot. A click opens a popup with the palette and a color wheel;
 /// hovering shows a soft halo.
@@ -63,20 +66,31 @@ void drawColorSwatch(plot::Graph& graph) {
     ImGui::EndPopup();
 }
 
-/// The formula typeset as math under the field, or why it cannot be read.
-void drawFormulaPreview(const plot::Graph& graph) {
+/// The formula typeset as math under the field, or why it cannot be read;
+/// for a parametric curve also the range of t.
+void drawFormulaPreview(plot::Graph& graph) {
     if (graph.isBlank()) return;
 
     // Under the field, past the color dot.
     const Indented indent(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
     if (!graph.error().empty()) {
         Text(graph.error()).error().wrapped();
-    } else {
-        Text(std::string(kMathY) + graph.prettyText())
-            .math()
-            .color(graph.isVisible() ? palette::kText : palette::kTextMuted)
-            .wrapped();
+        return;
     }
+
+    const std::string_view lhs = graph.isParametric() ? kMathXY : kMathY;
+    Text(std::string(lhs) + graph.prettyText())
+        .math()
+        .color(graph.isVisible() ? palette::kText : palette::kTextMuted)
+        .wrapped();
+    if (!graph.isParametric()) return;
+
+    // Row: 𝑡 ∈ [from] [to]
+    Text(kMathTIn).math().muted().alignedToFrame();
+    ImGui::SameLine();
+    std::array<double, 2> range{graph.range().min, graph.range().max};
+    const InputState edit = NumberFields("t range", range).fillWidth();
+    if (edit.changed) graph.setRange({range[0], range[1]});
 }
 
 }  // namespace

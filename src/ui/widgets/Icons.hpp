@@ -13,6 +13,8 @@ enum class Icon {
     Sidebar,    ///< a window outline with a narrow left pane: show/hide the sidebar
     Eye,        ///< an open eye: the graph is shown
     EyeClosed,  ///< only the lower lid, a shut eye: the graph is hidden
+    Play,       ///< a triangle pointing right: start an animation
+    Pause,      ///< two bars: stop it
 };
 
 /// Draws @p icon centred at @p center in @p color, at its natural size.

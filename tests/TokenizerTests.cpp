@@ -35,3 +35,32 @@ TEST(Tokenizer, RecognisesTwoCharacterOperators) {
 TEST(Tokenizer, KeepsDigitsInsideIdentifiers) {
     EXPECT_EQ(tokenize("log10"), (std::vector<Token>{{TokenKind::Identifier, "log10"}}));
 }
+
+TEST(Tokenizer, SplitsUnknownLettersIntoOneLetterNames) {
+    const std::vector<Token> expected{{TokenKind::Identifier, "a"}, {TokenKind::Identifier, "x"}};
+    EXPECT_EQ(tokenize("ax"), expected);
+
+    const std::vector<Token> withPi{
+        {TokenKind::Number, "2"}, {TokenKind::Identifier, "k"}, {TokenKind::Identifier, "pi"}};
+    EXPECT_EQ(tokenize("2kpi"), withPi);
+}
+
+TEST(Tokenizer, LetterWithSubscriptIsOneName) {
+    EXPECT_EQ(tokenize("a_1"), (std::vector<Token>{{TokenKind::Identifier, "a_1"}}));
+    const std::vector<Token> expected{{TokenKind::Identifier, "a1"}, {TokenKind::Identifier, "x"}};
+    EXPECT_EQ(tokenize("a1x"), expected);
+}
+
+TEST(Tokenizer, KeepsUnknownCallsAndFunctionLikeWordsWhole) {
+    EXPECT_EQ(tokenize("foo(x)")[0], (Token{TokenKind::Identifier, "foo"}));
+    EXPECT_EQ(tokenize("sinx"), (std::vector<Token>{{TokenKind::Identifier, "sinx"}}));
+}
+
+TEST(Tokenizer, ParameterNames) {
+    EXPECT_TRUE(gc::math::isParameterName("a"));
+    EXPECT_TRUE(gc::math::isParameterName("k2"));
+    EXPECT_TRUE(gc::math::isParameterName("v_max"));
+    EXPECT_FALSE(gc::math::isParameterName("e"));
+    EXPECT_FALSE(gc::math::isParameterName("ab"));
+    EXPECT_FALSE(gc::math::isParameterName("a_"));
+}

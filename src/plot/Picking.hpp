@@ -19,17 +19,24 @@ struct CurvePoint {
 
     GraphId graph;        ///< which graph the point belongs to (the first, for an intersection)
     sf::Color color;      ///< that graph's color, or the marker color for an intersection
-    Vec2d coordinates;    ///< (x, f(x)) in the current basis
+    Vec2d coordinates;    ///< (x, f(x)), or (x(t), y(t)), in the current basis
     sf::Vector2f screen;  ///< position in the window
     Kind kind = Kind::OnCurve;
 };
 
-/// Returns the point of a visible curve closest to @p cursor, if one lies
-/// within @p maxDistance pixels.
+/// Returns the point of a visible function's graph closest to @p cursor,
+/// if one lies within @p maxDistance pixels.
 [[nodiscard]] std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs,
                                                            const PlotTransform& transform,
                                                            sf::Vector2f cursor,
                                                            float maxDistance = 10.0f);
+
+/// The same for the visible parametric curves, found on their traced
+/// polylines in @p scene.
+[[nodiscard]] std::optional<CurvePoint> findParametricPointNear(const GraphList& graphs, const Scene& scene,
+                                                                const PlotTransform& transform,
+                                                                sf::Vector2f cursor,
+                                                                float maxDistance = 10.0f);
 
 /// The intersection marker within @p maxDistance pixels of @p cursor
 /// (the closest one), as a point to highlight.

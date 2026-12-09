@@ -9,6 +9,7 @@
 #include <SFML/System/Vector2.hpp>
 
 #include <cstddef>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -45,8 +46,20 @@ struct SampleGrid {
                                                          std::span<const double> values,
                                                          const PlotTransform& transform);
 
-/// Samples @p graph on the view's grid and builds its polylines, on the
-/// calling thread. (The Scene does the same in parallel and caches it.)
+/// Traces the parametric curve t ↦ @p point(t), t ∈ @p range, given in
+/// basis coordinates, as screen polylines.
+///
+/// t is sampled evenly, then every segment longer than a few pixels on
+/// screen is halved until it is short enough — so tight loops are smooth
+/// and straight stretches cost little. The curve is split where it is
+/// undefined and across jumps that halving does not close (`(t, tan(t))`).
+[[nodiscard]] std::vector<ScreenPolyline> sampleParametric(const std::function<Vec2d(double)>& point,
+                                                           TRange range,
+                                                           const PlotTransform& transform);
+
+/// Samples @p graph on the view's grid (or along t, for a parametric curve)
+/// and builds its polylines, on the calling thread. (The Scene does the
+/// same in parallel and caches it.)
 [[nodiscard]] std::vector<ScreenPolyline> sampleCurve(const Graph& graph,
                                                       const PlotTransform& transform);
 

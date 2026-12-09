@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <mutex>
+#include <span>
 #include <vector>
 
 namespace gc::math {
@@ -39,15 +40,25 @@ public:
         std::unique_ptr<Expression> m_expression;
     };
 
-    explicit ExpressionPool(const Expression& prototype) : m_prototype(prototype.clone()) {}
+    explicit ExpressionPool(const Expression& prototype) : m_prototype(prototype.clone()) {
+        for (std::size_t i = 0; i < m_prototype.parameters().size(); ++i) {
+            m_parameters.push_back(m_prototype.parameter(i));
+        }
+    }
 
-    /// A copy no other thread is using. Safe to call from any thread.
+    /// A copy no other thread is using, with the latest parameter values.
+    /// Safe to call from any thread.
     [[nodiscard]] Lease acquire() const;
+
+    /// Sets the parameter values (in the order of Expression::parameters())
+    /// that copies acquired from now on use.
+    void setParameters(std::span<const double> values);
 
 private:
     void release(std::unique_ptr<Expression> expression) const;
 
     mutable std::mutex m_mutex;
+    std::vector<double> m_parameters;
     Expression m_prototype;  ///< only cloned, under the mutex
     mutable std::vector<std::unique_ptr<Expression>> m_idle;
 };

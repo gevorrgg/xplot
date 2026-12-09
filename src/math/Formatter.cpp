@@ -84,9 +84,27 @@ std::string_view functionGlyph(std::string_view name) {
     return name;
 }
 
+std::optional<std::string> toSubscript(std::string_view digits) {
+    if (digits.empty()) return std::nullopt;
+    std::string out;
+    for (const char c : digits) {
+        if (c < '0' || c > '9') return std::nullopt;
+        out += utf8(U'₀' + static_cast<char32_t>(c - '0'));
+    }
+    return out;
+}
+
 std::string valueGlyph(std::string_view name) {
     if (name == "pi") return "π";   // π
     if (name == "tau") return "τ";  // τ
+    // A parameter with a subscript: a1 and a_1 → 𝑎₁; other subscripts stay
+    // as typed after the italic letter, a_max → 𝑎_max.
+    if (name.size() > 1 && isParameterName(name)) {
+        const std::string letter = toMathItalic(name.substr(0, 1));
+        const std::string_view subscript = name.substr(name[1] == '_' ? 2 : 1);
+        if (const auto digits = toSubscript(subscript)) return letter + *digits;
+        return letter + "_" + std::string(subscript);
+    }
     return toMathItalic(name);
 }
 
@@ -101,8 +119,8 @@ std::optional<std::size_t> matchingParen(std::span<const Token> tokens, std::siz
 }
 
 bool isAtom(const Token& t) {
-    return t.kind == TokenKind::Number || (t.kind == TokenKind::Identifier && isValueName(t.text)) ||
-           (t.kind == TokenKind::Identifier && t.text.size() == 1);
+    return t.kind == TokenKind::Number ||
+           (t.kind == TokenKind::Identifier && (isValueName(t.text) || isParameterName(t.text)));
 }
 
 /// Walks the token list once and builds the pretty string.
@@ -138,7 +156,7 @@ private:
 
     void identifier(const Token& token) {
         const bool isCall = has(m_pos + 1) && at(m_pos + 1).kind == TokenKind::LeftParen &&
-                            !isValueName(token.text);
+                            !isValueName(token.text) && !isParameterName(token.text);
         if (!isCall) {
             emitOperand(valueGlyph(token.text));
             return;

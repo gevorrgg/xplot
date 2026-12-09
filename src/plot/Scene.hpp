@@ -20,14 +20,14 @@
 
 namespace gc::plot {
 
-/// One function sampled on the scene's grid.
+/// One function sampled on the scene's grid, or a parametric curve traced.
 struct SampledCurve {
     std::uint64_t revision = 0;          ///< Graph::revision() it was sampled from
-    std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined
+    std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined; empty for a parametric curve
     std::vector<ScreenPolyline> pieces;  ///< ready to draw
 };
 
-/// A point where two visible graphs meet.
+/// A point where two visible functions meet.
 struct Intersection {
     Vec2d coordinates;    ///< (u, v) in the current basis
     sf::Vector2f screen;  ///< position in the window
@@ -45,7 +45,9 @@ struct Intersection {
 ///     each chunk with its own copy of the function (math::ExpressionPool),
 ///     because one muparser instance cannot be used by two threads;
 ///  2. the curves are turned into polylines, one task per curve;
-///  3. intersections are searched for, one task per pair of curves.
+///  3. intersections are searched for, one task per pair of functions.
+/// Parametric curves are traced one task per curve, in place of steps 1–2;
+/// their intersections are not searched for.
 /// update() returns when all of it is done, so reading the scene needs no
 /// synchronisation.
 class Scene {
@@ -58,7 +60,7 @@ public:
     /// The samples of graph @p id, or null if it is not plotted.
     [[nodiscard]] const SampledCurve* curve(GraphId id) const;
 
-    /// Intersections of every pair of visible graphs, inside the canvas.
+    /// Intersections of every pair of visible functions, inside the canvas.
     [[nodiscard]] std::span<const Intersection> intersections() const { return m_intersections; }
 
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }
@@ -74,6 +76,7 @@ private:
 
     void sampleCurves(std::span<const Graph* const> stale);
     void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
+    void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);
     void findAllIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
 
     concurrency::ThreadPool* m_pool;

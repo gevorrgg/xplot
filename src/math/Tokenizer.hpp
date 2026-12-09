@@ -35,10 +35,24 @@ struct Token {
 };
 
 /// Splits @p source into tokens. Whitespace is skipped.
+///
+/// A run of letters that is not a known name is read as a product of
+/// one-letter names, as in written math: `ax` → `a x`, `kpi` → `k pi`. A
+/// letter may carry a subscript — digits (`a1`) or `_` and more characters
+/// (`a_1`, `v_max`) — which ends the run. Runs that start with a function
+/// name (`sinx`) or that are called (`foo(x)`) are left whole, so the parser
+/// reports them as unknown instead of guessing.
 [[nodiscard]] std::vector<Token> tokenize(std::string_view source);
 
 /// Returns true if @p name is a named value (a variable or a constant)
 /// rather than a function: `x`, `pi`, `e`, `tau`.
 [[nodiscard]] bool isValueName(std::string_view name);
+
+/// Returns true if @p name is a built-in function: `sin`, `log10`, `max`…
+[[nodiscard]] bool isFunctionName(std::string_view name);
+
+/// Returns true if @p name has the shape of a parameter: one letter, maybe
+/// with a subscript (`a`, `k2`, `a_1`, `v_max`). The constant `e` is not one.
+[[nodiscard]] bool isParameterName(std::string_view name);
 
 }  // namespace gc::math

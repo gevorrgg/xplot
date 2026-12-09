@@ -326,7 +326,12 @@ NumberFields::~NumberFields() {
 }
 
 NumberFields&& NumberFields::fillWidth() && {
-    m_fillWidth = true;
+    m_width = -FLT_MIN;
+    return std::move(*this);
+}
+
+NumberFields&& NumberFields::widthPixels(float width) && {
+    m_width = width;
     return std::move(*this);
 }
 
@@ -334,7 +339,7 @@ NumberFields::operator InputState() && { return draw(); }
 
 InputState NumberFields::draw() {
     m_drawn = true;
-    if (m_fillWidth) ImGui::SetNextItemWidth(-FLT_MIN);
+    if (m_width) ImGui::SetNextItemWidth(*m_width);
 
     // Plain text fields: one click to edit. While the text is not a number
     // ImGui keeps the old value.
@@ -345,6 +350,65 @@ InputState NumberFields::draw() {
     state.deactivated = ImGui::IsItemDeactivated();
     state.submitted = state.deactivated && enterPressed();
     return state;
+}
+
+// --- Slider ------------------------------------------------------------------
+
+Slider::~Slider() {
+    if (!m_drawn) draw();
+}
+
+Slider&& Slider::widthPixels(float width) && {
+    m_width = width;
+    return std::move(*this);
+}
+
+Slider::operator bool() && { return draw(); }
+
+bool Slider::draw() {
+    m_drawn = true;
+    if (m_width) ImGui::SetNextItemWidth(*m_width);
+
+    // ImGui handles the input; the look is drawn here: a thin rail, filled
+    // up to the value, and a round knob. ImGui's own frame and grab are
+    // made invisible, but the grab keeps the knob's width so that values
+    // map to the same positions.
+    const float knob = px(14.0f);
+    const float grabPadding = 2.0f;  // ImGui's fixed inset of the grab
+    bool changed = false;
+    {
+        const Style style = Style()
+                                .var(ImGuiStyleVar_GrabMinSize, knob)
+                                .var(ImGuiStyleVar_FrameBorderSize, 0.0f)
+                                .color(ImGuiCol_FrameBg, kTransparent)
+                                .color(ImGuiCol_FrameBgHovered, kTransparent)
+                                .color(ImGuiCol_FrameBgActive, kTransparent)
+                                .color(ImGuiCol_SliderGrab, kTransparent)
+                                .color(ImGuiCol_SliderGrabActive, kTransparent);
+        changed = ImGui::SliderScalar(labelWithId("", m_id).c_str(), ImGuiDataType_Double, &m_value, &m_min,
+                                      &m_max, "", ImGuiSliderFlags_NoRoundToFormat);
+    }
+
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float y = (min.y + max.y) / 2.0f;
+    const float left = min.x + grabPadding + knob / 2.0f;
+    const float right = max.x - grabPadding - knob / 2.0f;
+    const double span = m_max - m_min;
+    const auto fraction = static_cast<float>(span > 0.0 ? std::clamp((m_value - m_min) / span, 0.0, 1.0) : 0.0);
+    const float x = left + (right - left) * fraction;
+
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const float rail = px(4.0f);
+    drawList->AddRectFilled({left, y - rail / 2.0f}, {right, y + rail / 2.0f}, ImGui::GetColorU32(ImGuiCol_Border),
+                            rail / 2.0f);
+    drawList->AddRectFilled({left, y - rail / 2.0f}, {x, y + rail / 2.0f},
+                            ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.6f), rail / 2.0f);
+
+    const bool hot = ImGui::IsItemHovered() || ImGui::IsItemActive();
+    drawList->AddCircleFilled({x, y}, knob / 2.0f + (hot ? px(1.0f) : 0.0f), ImGui::GetColorU32(ImGuiCol_SliderGrab));
+    drawList->AddCircleFilled({x, y}, knob / 2.0f - px(3.0f), IM_COL32(255, 255, 255, 255));
+    return changed;
 }
 
 // --- Section -----------------------------------------------------------------

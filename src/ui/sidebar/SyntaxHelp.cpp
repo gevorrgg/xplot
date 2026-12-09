@@ -15,13 +15,15 @@ struct SyntaxRow {
     std::string_view text;
 };
 
-constexpr std::array<SyntaxRow, 5> kSyntax{{
+constexpr std::array<SyntaxRow, 7> kSyntax{{
     {"Operators", "+   -   *   /   ^   ( )"},
     {"Functions",
      "sin cos tan cot sec csc, asin acos atan, sinh cosh tanh, exp ln log10 log2, "
      "sqrt cbrt abs sign, floor ceil round, min max"},
     {"Constants", "pi   e   tau"},
-    {"Products", "2x = 2*x,  3(x+1),  (x-1)(x+1),  2pi"},
+    {"Products", "2x = 2*x,  3(x+1),  (x-1)(x+1),  2pi,  ax = a*x"},
+    {"Parameters", "any other letter, as in a x^2 + b, gets a slider; a_1 and k2 too"},
+    {"Curves", "(cos(t), sin(t)) is a parametric curve; set the range of t below it"},
     {"Notation", "you may write \"y = …\" or \"f(x) = …\""},
 }};
 
