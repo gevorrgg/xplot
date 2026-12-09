@@ -104,7 +104,7 @@ elseif(WIN32)
         "Delete '$DESKTOP\\${GC_APP_NAME}.lnk'")
 
 else()
-    # File names without spaces, e.g. xplot-2.3.2-linux-x86_64.
+    # File names without spaces, e.g. xplot-2.3.3-linux-x86_64.
     set(CPACK_PACKAGE_FILE_NAME
         "xplot-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR}")
     set(CPACK_PACKAGING_INSTALL_PREFIX /usr)

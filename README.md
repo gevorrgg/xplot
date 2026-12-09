@@ -134,9 +134,9 @@ Ready-made installers for every platform are on the
 
 | Platform | File |
 |----------|------|
-| macOS 13.3+ (Apple Silicon and Intel) | `XPlot-2.3.2-macOS.dmg` |
-| Windows 10+ | `XPlot-2.3.2-Windows.exe` (installer) or `…-Windows.zip` (portable) |
-| Linux | `xplot-2.3.2-linux-x86_64.run` (any distribution), `.deb`, `.rpm` |
+| macOS 13.3+ (Apple Silicon and Intel) | `XPlot-2.3.3-macOS.dmg` |
+| Windows 10+ | `XPlot-2.3.3-Windows.exe` (installer) or `…-Windows.zip` (portable) |
+| Linux | `xplot-2.3.3-linux-x86_64.run` (any distribution), `.deb`, `.rpm` |
 
 The macOS app is not notarized: the first time, right-click it and choose **Open**.
 See [Desktop app and installers](#desktop-app-and-installers) for details.
@@ -215,9 +215,9 @@ One command builds the app and its installers into `build/packages/`. Like
 
 | Platform | Command                    | Result                                             |
 |----------|----------------------------|----------------------------------------------------|
-| macOS    | `./packaging/package.sh`   | `XPlot-2.3.2-macOS.dmg`                            |
-| Windows  | `packaging\package.bat` (double-click) or `.\packaging\package.ps1` | `XPlot-2.3.2-Windows.exe` (installer), `…-Windows.zip` (portable) |
-| Linux    | `./packaging/package.sh`   | `xplot-2.3.2-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
+| macOS    | `./packaging/package.sh`   | `XPlot-2.3.3-macOS.dmg`                            |
+| Windows  | `packaging\package.bat` (double-click) or `.\packaging\package.ps1` | `XPlot-2.3.3-Windows.exe` (installer), `…-Windows.zip` (portable) |
+| Linux    | `./packaging/package.sh`   | `xplot-2.3.3-linux-<arch>.run` (any distribution), `.deb`, and `.rpm` on Fedora/openSUSE |
 
 With the tools already installed, `cmake --build build --target package` does the same.
 
@@ -237,9 +237,9 @@ the Visual C++ runtime, so the target PC needs nothing else. Windows 10 or newer
 **Linux** — the `.run` installer works on any distribution:
 
 ```bash
-sh xplot-2.3.2-linux-x86_64.run        # for you, into ~/.local (no root)
-sudo sh xplot-2.3.2-linux-x86_64.run   # for all users, into /usr/local
-sh xplot-2.3.2-linux-x86_64.run --help # --prefix DIR, --uninstall, --yes
+sh xplot-2.3.3-linux-x86_64.run        # for you, into ~/.local (no root)
+sudo sh xplot-2.3.3-linux-x86_64.run   # for all users, into /usr/local
+sh xplot-2.3.3-linux-x86_64.run --help # --prefix DIR, --uninstall, --yes
 ```
 
 It adds a menu entry and icons, checks that the system's X11/OpenGL libraries
@@ -257,7 +257,7 @@ the build machine's, so build on the oldest distribution you want to support
 No Windows PC (or Mac, or Linux box)? `.github/workflows/build.yml` builds all
 installers on GitHub's machines on every push: open **Actions → the latest run →
 Artifacts** and download `windows`, `macos` or `linux`. Pushing a tag such as
-`v2.3.2` also publishes them as a GitHub Release. The macOS app there is
+`v2.3.3` also publishes them as a GitHub Release. The macOS app there is
 universal (Apple Silicon and Intel); the Linux packages are built on Ubuntu
 22.04, so they run on that and newer distributions.
 
