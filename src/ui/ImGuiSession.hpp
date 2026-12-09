@@ -8,13 +8,12 @@
 namespace gc::ui {
 
 /// Initializes ImGui-SFML for @p window on construction and shuts it down
-/// on destruction. Exactly one session may exist at a time.
+/// on destruction. Apply a theme and load fonts before the first frame. Exactly one session may exist at a time.
 class ImGuiSession {
 public:
-    /// @param window     the window ImGui draws into and takes input from.
-    /// @param pixelScale physical pixels per logical point; scales the theme.
+    /// @param window the window ImGui draws into and takes input from.
     /// @throws std::runtime_error if ImGui-SFML fails to initialize.
-    ImGuiSession(sf::RenderWindow& window, float pixelScale);
+    explicit ImGuiSession(sf::RenderWindow& window);
     ~ImGuiSession();
 
     ImGuiSession(const ImGuiSession&) = delete;

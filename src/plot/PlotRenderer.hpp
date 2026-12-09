@@ -38,11 +38,9 @@ struct BasisOverlay {
 /// horizontal lines.
 class PlotRenderer {
 public:
-    /// @param labelFont  font file used for the numbers along the axes.
-    /// @param pixelScale physical pixels per logical point (2 on Retina / 4K);
-    ///                   line widths, label sizes and gaps are multiplied by it.
+    /// @param labelFont font file used for the numbers along the axes.
     /// @throws sf::Exception if the font cannot be loaded.
-    PlotRenderer(const std::filesystem::path& labelFont, float pixelScale);
+    explicit PlotRenderer(const std::filesystem::path& labelFont);
 
     /// Draws everything inside the viewport's canvas. @p scene must be up to
     /// date for @p graphs and @p transform (Scene::update()).
@@ -54,7 +52,8 @@ public:
     /// outlive the renderer (kLightCanvas and kDarkCanvas do).
     void setTheme(const CanvasTheme& theme) { m_theme = &theme; }
 
-    /// Physical pixels per logical point from now on.
+    /// Physical pixels per logical point from now on (2 on Retina / 4K; 1
+    /// until set): line widths, label sizes and gaps are multiplied by it.
     void setPixelScale(float pixelScale) { m_pixelScale = pixelScale; }
 
 private:
@@ -83,7 +82,7 @@ private:
     [[nodiscard]] sf::Text makeLabel(const std::string& utf8, sf::Color color, float size) const;
 
     sf::Font m_font;
-    float m_pixelScale;
+    float m_pixelScale = 1.0f;
     const CanvasTheme* m_theme = &kLightCanvas;
 };
 

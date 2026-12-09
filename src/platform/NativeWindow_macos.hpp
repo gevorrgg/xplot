@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file NativeWindow_macos.hpp
-/// @brief The NSWindow behind an SFML window (Objective-C++ only).
+/// @brief The NSWindow behind an SFML window, and its screen (Objective-C++ only).
 
 #include <SFML/Window/WindowBase.hpp>
 
@@ -17,5 +17,8 @@ inline NSWindow* nativeWindow(const sf::WindowBase& window) {
     if ([object isKindOfClass:[NSView class]]) return [(NSView*)object window];
     return nil;
 }
+
+/// The screen @p window is on; the main one while it is on none.
+inline NSScreen* screenOf(NSWindow* window) { return window.screen != nil ? window.screen : NSScreen.mainScreen; }
 
 }  // namespace gc::platform

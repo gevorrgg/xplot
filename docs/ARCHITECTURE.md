@@ -64,6 +64,7 @@ the parameter values are sized once before muparser sees them, and
 | `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
 | `AnimatedBasis`| The current basis and its motions: timed transitions (presets), exact rotations by an angle, and gliding after a dragged vector. |
 | `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. Knows the canvas (where the plot is drawn) and its focus (the part no panel covers), and is anchored at the focus. |
+| `PlotDrag`     | One mouse drag on the plot, from press to release: pans the camera or moves a basis vector, which snaps to round coordinates. |
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
@@ -144,15 +145,15 @@ at any zoom level, and zooming in and back out returns exactly to the start.
 
 **High-DPI / 4K rendering.** Everything is drawn in physical pixels.
 `platform/DisplayScale` reports the display's pixels per logical point (2 on Retina
-and 4K, 1.5 at 150 % on Windows; override with `GC_UI_SCALE`), and that factor
-is passed to the fonts (rasterised at full size), the ImGui theme
+and 4K, 1.5 at 150 % on Windows; override with `GC_UI_SCALE`), and
+`Application::applyPixelScale()` passes that factor to the fonts (rasterised at full size), the ImGui theme
 (`ScaleAllSizes`), the sidebar, the plot renderer (line widths, labels) and the
 viewport (default scale), so the window looks the same size on any screen but
 uses every pixel. On macOS SFML 3 supports this but switches it off at window
 creation; `cmake/patches/SfmlMacHighDpi.cmake` turns it on when SFML is fetched.
-At startup the window is scaled the same way but kept within the screen. When
-it later moves to a display with another scale,
-`Application::followDisplayScale()` rebuilds all of the above.
+`platform/WindowSizing` sizes the window to match, but never larger than the
+screen. When the window moves to a display with another scale,
+`Application::followDisplayScale()` does both again.
 
 **Trackpad pinch.** SFML does not report pinch gestures, so on macOS
 `platform/PinchGesture_macos.mm` installs an `NSEvent` local monitor for magnify
@@ -318,11 +319,20 @@ button while hidden, Cmd+B / Ctrl+B) animates a reveal value over 0.45 s with
 cubic ease-in-out (the same curve both ways, so a toggle mid-way turns the
 panel around where it is): the panel slides left past the window edge while it
 fades out completely, the corner button fades in, and the plot's focus grows
-by the same amount every frame. `Viewport::setCanvas`
+by the same amount every frame. `Viewport::setCanvas` (`Keep::ScreenPositions`)
 keeps the world → screen mapping when the focus changes — it moves the world
 point at the anchor along with the anchor — so the plot stays still and more
-of it is revealed, instead of sliding by half the panel's width. (A window
-resize works the same way.)
+of it is revealed, instead of sliding by half the panel's width. A resized
+window is different (`Keep::Centre`): what was in the middle of the plot stays
+in the middle.
+
+**Resizing the sidebar.** The width belongs to the user, as in VS Code: the
+window's size does not change it, except that a narrow window leaves the plot
+at least 300 pt. A strip over the panel's right edge, an ImGui window of its
+own, takes the drag. Below half the minimum width the panel hides, and
+returns when dragged back in the same motion; a double click restores the
+default. The strip shows a thin grey line once the mouse has rested on it for
+0.3 s.
 
 **Smooth scrolling** (`ScrollArea`). The sidebar's list turns ImGui's wheel scrolling off
 (`NoScrollWithMouse`) and scrolls itself: a wheel notch or a trackpad delta
@@ -359,7 +369,8 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | Feature | macOS | Windows | Linux |
 |---------|-------|---------|-------|
 | `DisplayScale` — pixels per logical point (`GC_UI_SCALE` overrides) | `NSScreen.backingScaleFactor` | `GetDpiForWindow` / 96 | 1 |
-| `DisplayScale` — the window scaled for another display | the system does it | `SetWindowPos`, around the middle | no |
+| `WindowSizing` — same size in points on any display, within the screen | AppKit sizes in points; only the limits are set | resized in pixels, around the middle when the scale changes | sized in pixels at startup |
+| `LiveResize` — frames while a window edge is dragged | `NSWindowDidResize` + a timer in the tracking run loop | window subclass: `WM_SIZE` + `WM_TIMER` | not needed: the event loop is not blocked |
 | `WindowVisibility` — whether drawing can be seen | `NSWindow.occlusionState`: also false when covered | not minimised or hidden | always true |
 | `ErrorDialog` — fatal startup errors, always also on stderr | `NSAlert` | `MessageBoxW` | stderr only |
 | `ExecutablePath` — directory of the running program | `_NSGetExecutablePath` | `GetModuleFileNameW` | `/proc/self/exe` |
@@ -370,12 +381,34 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | `Appearance` — dark title bar | `NSWindow.appearance` | `DWMWA_USE_IMMERSIVE_DARK_MODE` | the window manager's |
 | `Appearance` — drawing under the title bar, so it changes with the theme | transparent title bar over a full-size content view, with an empty unified toolbar that insets the window buttons into the floating sidebar's corner (as macOS Tahoe's System Settings); a press on an empty part of the strip moves the window (`performWindowDragWithEvent`), a double click zooms or minimises it as set in System Settings | no | no |
 
+**Live resizing.** While an edge is dragged, macOS and Windows run an event loop
+of their own inside `pollEvent()`, and the main loop stands still. `LiveResize`
+calls back from inside that loop, and the app draws a complete frame for every
+size. Three things keep this smooth:
+
+- `sf::Window::getSize()` is only updated by events, which come after the drag;
+  `cmake/patches/SfmlLiveWindowSize.cmake` makes it ask the window.
+- These frames do not wait for vsync: the edge cannot move on until the frame is
+  done, so waiting makes it lag behind the mouse.
+- On macOS a frame and the window size it was drawn for may reach the screen at
+  different moments. The system would stretch the picture to fit in between,
+  and all of it would shake; it is pinned to the top left corner instead
+  (`layerContentsPlacement`).
+
 `NativeWindow_macos.hpp` gets the `NSWindow` behind an SFML window for the
 Objective-C++ files, which are compiled with ARC.
 
 ## app — application
 
-`Application` owns the window, the ImGui session, fonts, the sidebar, the renderer,
+| File | Responsibility |
+|------|----------------|
+| `Application`     | The window, the main loop, and the wiring between input, model and views. |
+| `FrameScheduler`  | When the next frame is worth drawing. Pure logic on times passed in. |
+| `FrameTimer`      | How much time a frame advances the animations by. |
+| `ThemeTransition` | The new theme spreading over the window. |
+| `Assets`          | Where the fonts and icons are. |
+
+`Application` owns the window, the ImGui session, the sidebar, the renderer,
 the graph list, the basis and the camera. Member order matters: ImGui is
 created after the window and destroyed before it.
 
@@ -392,12 +425,13 @@ One frame:
 
 1. `processEvents()` — events go to ImGui and, when the event is over the plot
    and no popup is open, to the plot: a drag that starts on the tip of î or ĵ
-   moves that vector, any other drag pans. The tip keeps the offset at which it
+   moves that vector, any other drag pans (`PlotDrag`). The tip keeps the offset at which it
    was grabbed, is pulled onto a round coordinate only within 5 points of one
    (magnetic snapping; Shift turns it off), and the basis glides after it
    (`AnimatedBasis::follow`: exponential approach, τ = 30 ms, frame-rate
    independent) — this smooths the steps between mouse events. Positions that
-   would make the vectors parallel are skipped;
+   would make the vectors parallel are skipped. A drag also ends when the
+   window loses focus, as its release may never arrive. Then
    wheel/pinch zoom, `Home`, `+`/`−`.
 2. `updateTheme()` — `ThemeSwitch` follows the system's appearance; when the
    theme changes, the ImGui colors, the renderer's `CanvasTheme` and the
@@ -458,7 +492,8 @@ One frame:
 widgets on a headless ImGui context (no window, no renderer): `Style` always
 leaves ImGui's style stacks as it found them, every widget is drawn exactly
 once whether or not its result is read, and simulated clicks reach buttons and
-segmented controls. Each `TEST` is
+segmented controls. `FrameScheduler`, `FrameTimer` and `fitToScreen` take times
+and sizes as arguments, so they are tested without a window or waiting. Each `TEST` is
 registered with CTest through `gtest_discover_tests`, so `ctest` lists and runs
 them individually.
 
@@ -469,4 +504,14 @@ them individually.
   table `kSyntax` in `ui/sidebar/SyntaxHelp.cpp`.
 - **A new constant** — the same places plus `isValueName()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
+- **An animation** — a state advanced by the frame's dt and an `isAnimating()`,
+  added to `Application::pace()`; otherwise it stops a second after the last input.
+- **Something sized in pixels** — in the interface, `px()` is enough. Anything
+  that stores the scale gets a `setPixelScale()` called from
+  `Application::applyPixelScale()`.
+- **An OS feature** — `platform/Feature.hpp` and one source file per OS, listed in
+  `src/CMakeLists.txt`.
+- **A patch to a library** — a script in `cmake/patches/` that calls
+  `gc_patch_file()`, added to the library's `PATCH_COMMAND` in
+  `cmake/Dependencies.cmake`.
 - **A palette color** — `kGraphColors` in `plot/Palette.hpp`.

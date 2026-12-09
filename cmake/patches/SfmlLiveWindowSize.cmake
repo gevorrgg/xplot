@@ -12,8 +12,7 @@
 #
 # Run as: cmake -P SfmlLiveWindowSize.cmake   (working directory: SFML source root)
 
-set(file "src/SFML/Window/WindowBase.cpp")
-file(READ "${file}" content)
+include("${CMAKE_CURRENT_LIST_DIR}/PatchFile.cmake")
 
 set(original "Vector2u WindowBase::getSize() const\n{\n    return m_size;\n}")
 set(patched  "Vector2u WindowBase::getSize() const
@@ -30,15 +29,4 @@ set(patched  "Vector2u WindowBase::getSize() const
     return m_size;
 }")
 
-string(FIND "${content}" "${patched}" already_patched)
-if(already_patched GREATER -1)
-    return()
-endif()
-
-string(FIND "${content}" "${original}" position)
-if(position EQUAL -1)
-    message(FATAL_ERROR "SfmlLiveWindowSize.cmake: pattern not found in ${file}; update the patch for this SFML version.")
-endif()
-
-string(REPLACE "${original}" "${patched}" content "${content}")
-file(WRITE "${file}" "${content}")
+gc_patch_file("src/SFML/Window/WindowBase.cpp" "${original}" "${patched}")
