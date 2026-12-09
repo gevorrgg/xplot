@@ -35,6 +35,7 @@ add_library(gc_plot STATIC
     plot/Parameters.cpp
     plot/GraphList.cpp
     plot/Viewport.cpp
+    plot/PlotDrag.cpp
     plot/PlotTransform.cpp
     plot/LineClipping.cpp
     plot/GridSpacing.cpp
@@ -60,6 +61,7 @@ gc_enable_warnings(gc_plot)
 add_library(gc_platform STATIC
     platform/DisplayScale.cpp
     platform/ErrorDialog.cpp
+    platform/WindowSizing.cpp
 )
 target_include_directories(gc_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gc_platform PUBLIC SFML::Window PRIVATE SFML::Graphics)
@@ -73,6 +75,7 @@ if(APPLE)
         platform/ErrorDialog_macos.mm
         platform/LiveResize_macos.mm
         platform/PinchGesture_macos.mm
+        platform/WindowSizing_macos.mm
         platform/WindowVisibility_macos.mm
     )
     target_sources(gc_platform PRIVATE
@@ -91,6 +94,7 @@ elseif(WIN32)
         platform/LiveResize_windows.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
+        platform/WindowSizing_windows.cpp
         platform/WindowVisibility_windows.cpp
     )
     target_link_libraries(gc_platform PRIVATE comctl32 dwmapi)
@@ -103,6 +107,7 @@ else()
         platform/LiveResize_none.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
+        platform/WindowSizing_linux.cpp
         platform/WindowVisibility_linux.cpp
     )
     target_link_libraries(gc_platform PRIVATE Threads::Threads)

@@ -120,7 +120,7 @@
         <li><b>Smart grid</b>: 1–2–5 × 10ⁿ steps, labels with just enough precision, <code>2·10⁶</code> at extreme zoom.</li>
         <li><b>Correct discontinuities</b>: <code>tan(x)</code>, <code>1/x</code>, <code>sqrt(x)</code> draw no false vertical lines.</li>
         <li><b>Multithreaded and cached</b>: curves and intersections use all CPU cores, and a still window draws nothing.</li>
-        <li><b>Native resolution</b> on Retina and 4K; set <code>GC_UI_SCALE=2</code> on Linux 4K displays.</li>
+        <li><b>Native resolution</b> on Retina and 4K; set <code>GC_UI_SCALE=2</code> on Linux 4K displays. The interface adapts when the window moves to a display with another scale.</li>
         <li><b>Many graphs</b>, each with its own color — click the dot to change it, the eye to hide it.</li>
       </ul>
     </td>
@@ -346,14 +346,16 @@ xplot/
 ├── CMakeLists.txt              top-level CMake: options, subdirectories
 ├── cmake/
 │   ├── Dependencies.cmake      FetchContent: SFML, ImGui, ImGui-SFML, muparser, GoogleTest
+│   ├── patches/                small fixes applied to SFML when it is fetched
 │   ├── Packaging.cmake         install rules + installers (CPack)
 │   └── CompilerWarnings.cmake  strict warnings for the project's own targets
 ├── src/
 │   ├── main.cpp                entry point
-│   ├── app/                    window, main loop, asset lookup, theme transition
+│   ├── app/                    window, main loop, frame scheduling, asset lookup, theme transition
 │   ├── concurrency/            thread pool (gc_concurrency)
 │   ├── math/                   parsing, evaluation, pretty-printing (gc_math)
-│   ├── platform/               OS-specific code, one file per OS: display scale, pinch, dialogs, appearance (gc_platform)
+│   ├── platform/               OS-specific code, one file per OS: display scale, window size and resizing,
+│   │                           pinch, dialogs, appearance (gc_platform)
 │   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
 │   └── ui/                     Dear ImGui interface (gc_ui): widgets/ (Button, Text, Style, Card…),
 │                               sidebar/ (its sections), theme, fonts

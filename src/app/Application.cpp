@@ -4,14 +4,16 @@
 #include "platform/Appearance.hpp"
 #include "platform/DisplayScale.hpp"
 #include "platform/WindowIcon.hpp"
+#include "platform/WindowSizing.hpp"
 #include "platform/WindowVisibility.hpp"
-#include "plot/GridSpacing.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
 #include "plot/Zoom.hpp"
 #include "ui/Cursor.hpp"
+#include "ui/Fonts.hpp"
 #include "ui/HoverLabel.hpp"
 #include "ui/Theme.hpp"
+#include "ui/widgets/Context.hpp"
 
 #include <SFML/Graphics/View.hpp>
 #include <SFML/System/Sleep.hpp>
@@ -24,6 +26,7 @@
 #include <chrono>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
 namespace gc {
 namespace {
@@ -37,12 +40,6 @@ constexpr float kPickRadius = 10.0f;
 
 /// How close (in logical points) the cursor must be to the tip of î or ĵ.
 constexpr float kHandleRadius = 13.0f;
-
-/// Dragged basis vectors are pulled onto round coordinates (multiples of a
-/// 1-2-5 step at least kSnapSpacing logical points apart) when they come
-/// within kSnapRadius points of one; in between they move freely.
-constexpr float kSnapSpacing = 30.0f;
-constexpr float kSnapRadius = 5.0f;
 
 /// Width of the shadow the theme transition's circle casts, in logical points.
 constexpr float kTransitionShadow = 28.0f;
@@ -82,31 +79,16 @@ Application::Application()
     : m_assets(findAssetsDirectory()),
       m_window(createWindow()),
       m_pixelScale(platform::displayScale(m_window)),
-      m_imgui(m_window, m_pixelScale),
+      m_imgui(m_window),
       m_pinch(m_window),
-      m_fonts(ui::loadFonts(m_assets / "fonts", m_pixelScale)),
       m_sidebar(platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
                                                    : ui::Sidebar::Placement::Docked,
                 std::string(platform::shortcutModifierName()) + "+B"),
       m_themeSwitch(platform::prefersFloatingSidebar() ? ui::Sidebar::kIslandMargin : 8.0f),
-      m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
-      m_viewport(m_pixelScale),
+      m_renderer(m_assets / "fonts" / "Inter-Regular.ttf"),
       m_liveResize(m_window, [this] { renderWhileResizing(); }) {
-    // What every widget draws with; needed before anything is laid out.
-    ui::setContext({.fonts = m_fonts, .pixelScale = m_pixelScale});
-
-    // Everything is drawn in physical pixels. macOS already sizes the window
-    // in points (and reports pixels); elsewhere enlarge it to the same
-    // physical size so it does not look tiny on a 4K screen — but not larger
-    // than the screen, which a scaled-up window on a small one would be.
-    const sf::Vector2u physicalSize = platform::fitToScreen(sf::Vector2u(sf::Vector2f(kInitialSize) * m_pixelScale),
-                                                            platform::usableScreenSize(m_window));
-    if (m_window.getSize() != physicalSize) {
-        m_window.setSize(physicalSize);
-        platform::centerWindow(m_window);
-    }
-    setMinimumSize(physicalSize);
-
+    applyPixelScale();  // before anything is laid out
+    platform::openAtSize(m_window, kInitialSize, kMinimumSize, m_pixelScale);
     platform::setWindowIcon(m_window, m_assets / "icons" / "icon-256.png");
 
     // Draw under the title bar, so it changes with the theme like the rest.
@@ -164,32 +146,23 @@ bool Application::surroundingsChanged() {
     return scaled || platform::systemPrefersDark() != m_systemDark || platform::titleBar(m_window) != m_titleBar;
 }
 
+void Application::applyPixelScale() {
+    ui::applyTheme(m_pixelScale);
+    ui::setContext({.fonts = ui::loadFonts(m_assets / "fonts", m_pixelScale), .pixelScale = m_pixelScale});
+    m_renderer.setPixelScale(m_pixelScale);
+    m_viewport.setPixelScale(m_pixelScale);
+}
+
 bool Application::followDisplayScale() {
     const float scale = platform::displayScale(m_window);
     if (scale == m_pixelScale) return false;
-    const float factor = scale / m_pixelScale;
-    m_pixelScale = scale;
-
-    ui::applyTheme(scale);
-    m_fonts = ui::loadFonts(m_assets / "fonts", scale);
-    ui::setContext({.fonts = m_fonts, .pixelScale = scale});
-    m_renderer.setPixelScale(scale);
-    m_viewport.setPixelScale(scale);
-    m_dragAnchor.reset();  // in the old pixels
-    m_draggedVector.reset();
-
-    setMinimumSize(platform::fitToScreen(sf::Vector2u(sf::Vector2f(kInitialSize) * scale),
-                                         platform::usableScreenSize(m_window)));
-    platform::rescaleWindow(m_window, factor);
+    const float previous = std::exchange(m_pixelScale, scale);
+    m_drag.end();  // its positions are in the old pixels
+    applyPixelScale();
+    platform::adaptToScale(m_window, kMinimumSize, previous, scale);
     updateTitleBar();
     onResize(m_window.getSize());
     return true;
-}
-
-void Application::setMinimumSize(sf::Vector2u most) {
-    const sf::Vector2f pixels(std::min(static_cast<float>(kMinimumSize.x) * m_pixelScale, static_cast<float>(most.x)),
-                              std::min(static_cast<float>(kMinimumSize.y) * m_pixelScale, static_cast<float>(most.y)));
-    m_window.setMinimumSize(sf::Vector2u(platform::minimumSizeIsInPoints() ? pixels / m_pixelScale : pixels));
 }
 
 void Application::processEvents() {
@@ -203,8 +176,7 @@ void Application::processEvents() {
         } else if (event->is<sf::Event::FocusLost>()) {
             // The button may be released where the window does not hear of
             // it: the plot would stick to the mouse.
-            m_dragAnchor.reset();
-            m_draggedVector.reset();
+            m_drag.end();
         } else if (const auto* resized = event->getIf<sf::Event::Resized>()) {
             onResize(resized->size);
         } else {
@@ -250,27 +222,14 @@ void Application::handlePlotInput(const sf::Event& event) {
             return;
         }
         if (press->button == sf::Mouse::Button::Left && isOnPlot(position)) {
-            // Grabbing the tip of î or ĵ moves that vector; anywhere else pans.
-            if (const auto handle = basisHandleAt(position)) {
-                m_draggedVector = handle;
-                m_grabOffset = plot::basisVectorTip(transform(), *handle) - position;
-            } else {
-                m_dragAnchor = position;
-            }
+            m_drag.begin(position, basisHandleAt(position));
         }
     } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
-        if (release->button == sf::Mouse::Button::Left) {
-            m_dragAnchor.reset();
-            m_draggedVector.reset();
-        }
+        if (release->button == sf::Mouse::Button::Left) m_drag.end();
     } else if (const auto* move = event.getIf<sf::Event::MouseMoved>()) {
-        if (m_draggedVector) {
-            dragBasisVector(*m_draggedVector, sf::Vector2f(move->position));
-        } else if (m_dragAnchor) {
-            const sf::Vector2f position(move->position);
-            m_viewport.pan(position - *m_dragAnchor);
-            m_dragAnchor = position;
-        }
+        // Shift turns the snapping off. (ImGui tracks the modifiers from key
+        // events; polling the keyboard would need extra permissions on macOS.)
+        m_drag.moveTo(sf::Vector2f(move->position), !ImGui::GetIO().KeyShift);
     } else if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
         const sf::Vector2f position(wheel->position);
         if (wheel->wheel == sf::Mouse::Wheel::Vertical && isOnPlot(position)) {
@@ -301,36 +260,6 @@ void Application::handlePlotInput(const sf::Event& event) {
 std::optional<plot::BasisVector> Application::basisHandleAt(sf::Vector2f mouse) const {
     if (!m_showBasisVectors) return std::nullopt;
     return plot::findBasisHandleNear(transform(), mouse, kHandleRadius * m_pixelScale);
-}
-
-void Application::dragBasisVector(plot::BasisVector which, sf::Vector2f mouse) {
-    // Basis vectors are given in standard coordinates, the camera's world
-    // coordinates: the tip follows the mouse in world space, keeping the
-    // offset at which it was grabbed.
-    plot::Vec2d tip = m_viewport.toWorld(mouse + m_grabOffset);
-
-    // Magnetic snapping unless Shift is held. (ImGui tracks the modifiers
-    // from key events; polling the keyboard directly would need extra
-    // permissions on macOS.)
-    if (!ImGui::GetIO().KeyShift) tip = snapToRoundValues(tip);
-
-    // The basis glides to the new tip (AnimatedBasis::follow), which hides
-    // the steps between mouse events. The other vector is taken from the
-    // target, where the drag is heading. A position that would make î and ĵ
-    // (nearly) parallel is skipped: the vector keeps its last valid target.
-    if (const auto basis = m_basis.target().with(which, tip)) m_basis.follow(*basis);
-}
-
-plot::Vec2d Application::snapToRoundValues(plot::Vec2d tip) const {
-    // Each axis separately: X and Y may be zoomed differently.
-    const plot::Vec2d scale = m_viewport.scale();
-    const auto snap = [&](double value, double pixelsPerUnit) {
-        const double step = plot::chooseGridSpacing(pixelsPerUnit, kSnapSpacing * m_pixelScale).major;
-        const double nearest = std::round(value / step) * step;
-        const bool close = std::abs(nearest - value) * pixelsPerUnit <= kSnapRadius * m_pixelScale;
-        return close ? nearest : value;
-    };
-    return {snap(tip.x, scale.x), snap(tip.y, scale.y)};
 }
 
 void Application::onResize(sf::Vector2u size) {
@@ -429,7 +358,7 @@ void Application::renderFrame() {
     m_basis.update(dt.asSeconds());
     m_parameters.animate(dt.asSeconds());
     m_parameters.sync(m_graphs);
-    if (!m_showBasisVectors) m_draggedVector.reset();
+    if (!m_showBasisVectors && m_drag.vector()) m_drag.end();
 
     // What is under the mouse: a point of the plane in basis coordinates
     // and, maybe, a basis vector's tip or a curve point.
@@ -442,12 +371,12 @@ void Application::renderFrame() {
     m_scene.update(m_graphs, view);
 
     std::optional<plot::Vec2d> cursor;
-    std::optional<plot::BasisVector> activeHandle = m_draggedVector;
+    std::optional<plot::BasisVector> activeHandle = m_drag.vector();
     std::optional<plot::CurvePoint> highlight;
     if (mouseOnPlot) {
         cursor = view.toCoordinates(mouse);
-        if (!m_dragAnchor && !activeHandle) activeHandle = basisHandleAt(mouse);
-        if (!m_dragAnchor && !activeHandle) {
+        if (!m_drag.isPanning() && !activeHandle) activeHandle = basisHandleAt(mouse);
+        if (!m_drag.isPanning() && !activeHandle) {
             highlight = plot::findPointNear(m_graphs, m_scene, view, mouse, kPickRadius * m_pixelScale);
         }
     }
