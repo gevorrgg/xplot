@@ -136,3 +136,41 @@ TEST_F(ViewportTest, ChangingTheFocusKeepsEverythingInPlace) {
     EXPECT_FLOAT_EQ(origin.x, 600.0f);
     EXPECT_FLOAT_EQ(origin.y, 300.0f);
 }
+
+TEST_F(ViewportTest, AResizedWindowKeepsTheCentreInTheMiddle) {
+    // Going full screen: what was in the middle of the plot stays there.
+    viewport.pan({37.0f, -12.0f});
+    const sf::Vector2f middle = viewport.toScreen(viewport.toWorld({500.0f, 300.0f}));
+    const gc::plot::Vec2d centre = viewport.toWorld(middle);
+
+    using Keep = gc::plot::Viewport::Keep;
+    viewport.setCanvas({{0.0f, 0.0f}, {1600.0f, 1000.0f}}, {{300.0f, 0.0f}, {1300.0f, 1000.0f}}, Keep::Centre);
+    const sf::Vector2f after = viewport.toScreen(centre);
+    EXPECT_NEAR(after.x, 950.0f, 1e-3);
+    EXPECT_NEAR(after.y, 500.0f, 1e-3);
+}
+
+TEST_F(ViewportTest, IsAnimatingUntilTheZoomArrives) {
+    EXPECT_FALSE(viewport.isAnimating());
+    viewport.zoom({100.0f, 100.0f}, 2.0);
+    EXPECT_TRUE(viewport.isAnimating());
+    for (int i = 0; i < 120; ++i) viewport.update(1.0 / 60.0);
+    EXPECT_FALSE(viewport.isAnimating());
+}
+
+TEST_F(ViewportTest, AnotherPixelScaleShowsTheSamePartOfThePlane) {
+    viewport.pan({37.0f, -12.0f});
+    viewport.zoomImmediately({100.0f, 100.0f}, 1.7);
+    const sf::FloatRect canvas = viewport.canvas();
+    const gc::plot::WorldBounds before = viewport.visibleBounds();
+
+    viewport.setPixelScale(2.0);
+    viewport.setCanvas({canvas.position * 2.0f, canvas.size * 2.0f}, gc::plot::Viewport::Keep::Centre);
+    const gc::plot::WorldBounds after = viewport.visibleBounds();
+    EXPECT_NEAR(after.left, before.left, 1e-6);
+    EXPECT_NEAR(after.right, before.right, 1e-6);
+    EXPECT_NEAR(after.top, before.top, 1e-6);
+    EXPECT_NEAR(after.bottom, before.bottom, 1e-6);
+    EXPECT_FALSE(viewport.isAnimating());
+    EXPECT_DOUBLE_EQ(viewport.defaultScale(), 2.0 * gc::plot::Viewport::kDefaultScale);
+}

@@ -1,0 +1,23 @@
+#include "platform/DisplayScale.hpp"
+
+#include <gtest/gtest.h>
+
+using gc::platform::fitToScreen;
+
+TEST(DisplayScale, WindowKeepsItsSizeWhereItFits) {
+    EXPECT_EQ(fitToScreen({1360, 860}, {1920, 1040}), sf::Vector2u(1360, 860));
+    EXPECT_EQ(fitToScreen({2720, 1720}, {3840, 2080}), sf::Vector2u(2720, 1720));
+}
+
+TEST(DisplayScale, WindowStaysWithinASmallScreen) {
+    // 1366 × 768 at 125 %: the scaled window would be wider than the screen.
+    const sf::Vector2u size = fitToScreen({1700, 1075}, {1366, 720});
+    EXPECT_LT(size.x, 1366u);
+    EXPECT_LT(size.y, 720u);
+    EXPECT_GT(size.x, 1200u);
+    EXPECT_GT(size.y, 600u);
+}
+
+TEST(DisplayScale, UnknownScreenDoesNotShrinkTheWindow) {
+    EXPECT_EQ(fitToScreen({1360, 860}, {0, 0}), sf::Vector2u(1360, 860));
+}

@@ -71,7 +71,9 @@ void setDarkTitleBar(sf::WindowBase&, bool) {
     // The window manager draws the title bar, in the desktop's own theme.
 }
 
-TitleBar extendIntoTitleBar(sf::WindowBase&) { return {}; }
+void extendIntoTitleBar(sf::WindowBase&) {}
+
+TitleBar titleBar(const sf::WindowBase&) { return {}; }
 
 void dragWindow(sf::WindowBase&) {}
 

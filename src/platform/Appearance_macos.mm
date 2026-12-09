@@ -5,6 +5,19 @@
 #include "platform/NativeWindow_macos.hpp"
 
 namespace gc::platform {
+namespace {
+
+/// Makes the OpenGL surface follow its view after the view changed size
+/// without a resize (SFML draws through NSOpenGLContext, deprecated in
+/// favour of Metal but still the only OpenGL path).
+void updateOpenGLSurface() {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [[NSOpenGLContext currentContext] update];
+#pragma clang diagnostic pop
+}
+
+}  // namespace
 
 bool prefersFloatingSidebar() { return true; }
 
@@ -30,25 +43,54 @@ void setDarkTitleBar(sf::WindowBase& window, bool dark) {
     }
 }
 
-TitleBar extendIntoTitleBar(sf::WindowBase& window) {
+void extendIntoTitleBar(sf::WindowBase& window) {
     @autoreleasepool {
         NSWindow* native = nativeWindow(window);
-        if (native == nil) return {};
+        if (native == nil) return;
         native.styleMask |= NSWindowStyleMaskFullSizeContentView;
         native.titlebarAppearsTransparent = YES;
         native.titleVisibility = NSWindowTitleHidden;  // the sidebar's header names the app
         // An empty toolbar in the unified style moves the window buttons in
         // from the corner, evenly (19 points each way), as in System Settings.
-        native.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
-        native.toolbarStyle = NSWindowToolbarStyleUnified;
+        const auto addToolbar = [](NSWindow* target) {
+            target.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
+            target.toolbarStyle = NSWindowToolbarStyleUnified;
+        };
+        addToolbar(native);
+
+        // In full screen the toolbar would become an opaque strip over the
+        // top of the app (the window buttons are gone, nothing to inset):
+        // take it away there, and put it back once the window is out.
+        __weak NSWindow* weakWindow = native;
+        NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+        [center addObserverForName:NSWindowWillEnterFullScreenNotification
+                            object:native
+                             queue:nil
+                        usingBlock:^(NSNotification*) { weakWindow.toolbar = nil; }];
+        [center addObserverForName:NSWindowDidExitFullScreenNotification
+                            object:native
+                             queue:nil
+                        usingBlock:^(NSNotification*) {
+                            if (NSWindow* strong = weakWindow) {
+                                addToolbar(strong);
+                                updateOpenGLSurface();
+                            }
+                        }];
+
         [native layoutIfNeeded];
-        // The OpenGL surface must follow the content view, now grown by the
-        // title bar's height. (SFML draws through NSOpenGLContext, deprecated
-        // in favour of Metal but still the only OpenGL path.)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        [[NSOpenGLContext currentContext] update];
-#pragma clang diagnostic pop
+        updateOpenGLSurface();  // the content view grew by the title bar's height
+    }
+}
+
+TitleBar titleBar(const sf::WindowBase& window) {
+    @autoreleasepool {
+        NSWindow* native = nativeWindow(window);
+        // In full screen the window buttons are not over the app: they slide
+        // in with the menu bar, in a bar of their own.
+        if (native == nil || (native.styleMask & NSWindowStyleMaskFullSizeContentView) == 0 ||
+            (native.styleMask & NSWindowStyleMaskFullScreen) != 0) {
+            return {};
+        }
         const CGFloat scale = native.backingScaleFactor;
         const CGFloat windowHeight = NSHeight(native.frame);
         TitleBar bar;
@@ -57,10 +99,12 @@ TitleBar extendIntoTitleBar(sf::WindowBase& window) {
         // The three buttons' union, from the top left, in pixels.
         NSRect buttons = NSZeroRect;
         for (const NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
-            if (NSButton* button = [native standardWindowButton:kind]) {
+            NSButton* button = [native standardWindowButton:kind];
+            if (button != nil && !button.hidden) {
                 buttons = NSUnionRect(buttons, [button convertRect:button.bounds toView:nil]);
             }
         }
+        if (NSIsEmptyRect(buttons)) return {};
         bar.windowButtons = {{static_cast<float>(NSMinX(buttons) * scale),
                               static_cast<float>((windowHeight - NSMaxY(buttons)) * scale)},
                              {static_cast<float>(NSWidth(buttons) * scale), static_cast<float>(NSHeight(buttons) * scale)}};

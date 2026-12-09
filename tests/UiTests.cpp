@@ -1,4 +1,5 @@
 #include "ui/AngleFormat.hpp"
+#include "ui/Sidebar.hpp"
 #include "ui/Theme.hpp"
 #include "ui/ThemeSwitch.hpp"
 #include "ui/widgets/Context.hpp"
@@ -230,6 +231,116 @@ TEST_F(ImGuiFixture, WrappingBreaksOnlyAtSpaces) {
     });
 }
 
+/// A docked sidebar in a 1000 × 600 window, with a mouse.
+class SidebarFixture : public ImGuiFixture {
+protected:
+    using Sidebar = gc::ui::Sidebar;
+    static constexpr sf::Vector2f kWindow{1000.0f, 600.0f};
+
+    void SetUp() override {
+        ImGuiFixture::SetUp();
+        ImGui::GetIO().DisplaySize = {kWindow.x, kWindow.y};
+        draw();
+    }
+
+    void draw(int frames = 2) {
+        for (; frames > 0; --frames) {
+            ImGui::NewFrame();
+            sidebar.draw(graphs, parameters, viewport, basis, showVectors, std::nullopt);
+            cursor = ImGui::GetMouseCursor();
+            ImGui::Render();
+        }
+    }
+    void moveTo(float x) {
+        ImGui::GetIO().AddMousePosEvent(x, 300.0f);
+        draw();
+    }
+    void button(bool down) {
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+        draw();
+    }
+
+    Sidebar sidebar{Sidebar::Placement::Docked, "Ctrl+B"};
+    gc::plot::GraphList graphs;
+    gc::plot::Parameters parameters;
+    gc::plot::Viewport viewport;
+    gc::plot::AnimatedBasis basis;
+    bool showVectors = false;
+    ImGuiMouseCursor cursor = ImGuiMouseCursor_Arrow;
+};
+
+TEST_F(SidebarFixture, WidthDoesNotFollowTheWindow) {
+    EXPECT_FLOAT_EQ(sidebar.width(1000.0f), Sidebar::kDefaultWidth);
+    EXPECT_FLOAT_EQ(sidebar.width(3000.0f), Sidebar::kDefaultWidth);
+}
+
+TEST_F(SidebarFixture, DraggingTheEdgeResizes) {
+    moveTo(Sidebar::kDefaultWidth + 2.0f);
+    EXPECT_EQ(cursor, ImGuiMouseCursor_ResizeEW);
+    EXPECT_TRUE(sidebar.covers({Sidebar::kDefaultWidth + 2.0f, 300.0f}, kWindow));
+    button(true);
+    moveTo(452.0f);
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), 450.0f);
+    EXPECT_FLOAT_EQ(sidebar.reservedWidth(kWindow.x), 450.0f);
+    EXPECT_TRUE(sidebar.covers({900.0f, 300.0f}, kWindow));  // the plot must not react
+
+    moveTo(990.0f);  // leaves room for the plot
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), kWindow.x - Sidebar::kMinPlotWidth);
+    moveTo(602.0f);
+    button(false);
+    moveTo(800.0f);  // released: no longer follows
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), 600.0f);
+    EXPECT_FALSE(sidebar.covers({900.0f, 300.0f}, kWindow));
+
+    // A narrow window squeezes the panel; a wide one gives its width back.
+    EXPECT_FLOAT_EQ(sidebar.width(760.0f), 460.0f);
+    EXPECT_FLOAT_EQ(sidebar.width(1400.0f), 600.0f);
+}
+
+TEST_F(SidebarFixture, DraggingFarLeftHidesAndBackShows) {
+    moveTo(Sidebar::kDefaultWidth);
+    button(true);
+    moveTo(200.0f);  // below the minimum, but not by half
+    EXPECT_TRUE(sidebar.isShown());
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), Sidebar::kMinWidth);
+    moveTo(100.0f);
+    EXPECT_FALSE(sidebar.isShown());
+    draw(60);  // slides out entirely, with the button still held
+    moveTo(400.0f);
+    EXPECT_TRUE(sidebar.isShown());
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), 400.0f);
+    moveTo(50.0f);
+    button(false);
+    draw(60);
+    EXPECT_FALSE(sidebar.isShown());
+    EXPECT_FLOAT_EQ(sidebar.reservedWidth(kWindow.x), 0.0f);
+}
+
+TEST_F(SidebarFixture, FloatingPanelIsDraggedBackFromOutsideTheWindow) {
+    sidebar = Sidebar(Sidebar::Placement::Floating, "Cmd+B");
+    draw();
+    const float margin = Sidebar::kIslandMargin;
+    moveTo(margin + Sidebar::kDefaultWidth);
+    button(true);
+    moveTo(50.0f);
+    draw(60);
+    EXPECT_FALSE(sidebar.isShown());
+    moveTo(margin + 400.0f);
+    EXPECT_TRUE(sidebar.isShown());
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), 400.0f);
+    button(false);
+}
+
+TEST_F(SidebarFixture, DoubleClickOnTheEdgeRestoresTheWidth) {
+    moveTo(Sidebar::kDefaultWidth);
+    button(true);
+    moveTo(500.0f);
+    button(false);
+    draw(60);
+    for (const bool down : {true, false, true, false}) button(down);
+    EXPECT_FLOAT_EQ(sidebar.width(kWindow.x), Sidebar::kDefaultWidth);
+}
+
 TEST(ThemeSwitch, FollowsTheSystemUntilToggled) {
     gc::ui::ThemeSwitch theme(10.0f);
     theme.followSystem(true);
@@ -252,16 +363,19 @@ TEST_F(ImGuiFixture, ThemeButtonShowsAtStartThenHidesUntilTheMouseComesNear) {
     ImGui::GetIO().AddMousePosEvent(100.0f, 400.0f);  // far from the corner
 
     EXPECT_EQ(theme.opacity(), 1.0f);  // visible from the start
+    EXPECT_TRUE(theme.isAnimating());  // it needs frames to fade later
     run(gc::ui::ThemeSwitch::kIntroSeconds - 0.2);
     EXPECT_EQ(theme.opacity(), 1.0f);
     run(0.2 + gc::ui::ThemeSwitch::kFadeSeconds + 0.1);
     EXPECT_EQ(theme.opacity(), 0.0f);
     EXPECT_FALSE(theme.covers({780.0f, 20.0f}, window));  // hidden: the plot gets the clicks
+    EXPECT_FALSE(theme.isAnimating());
 
     ImGui::GetIO().AddMousePosEvent(760.0f, 60.0f);  // into the top right corner
     run(gc::ui::ThemeSwitch::kFadeSeconds + 0.1);
     EXPECT_EQ(theme.opacity(), 1.0f);
     EXPECT_TRUE(theme.covers({780.0f, 20.0f}, window));
+    EXPECT_FALSE(theme.isAnimating());  // stays while the mouse is near
 
     ImGui::GetIO().AddMousePosEvent(100.0f, 400.0f);  // away again: it lingers, then fades
     run(gc::ui::ThemeSwitch::kLingerSeconds - 0.2);
@@ -280,6 +394,22 @@ TEST_F(ImGuiFixture, ThemeButtonSwitchesTheTheme) {
         return false;
     });
     EXPECT_TRUE(theme.isDark());
+}
+
+TEST_F(ImGuiFixture, ChangingTheScaleKeepsTheColorsAndDoesNotAddUp) {
+    gc::ui::applyTheme(1.0f);
+    gc::ui::setDarkTheme(true);
+    const ImVec2 padding = ImGui::GetStyle().WindowPadding;
+    const ImVec4 background = ImGui::GetStyle().Colors[ImGuiCol_WindowBg];
+
+    gc::ui::applyTheme(2.0f);
+    EXPECT_FLOAT_EQ(ImGui::GetStyle().WindowPadding.x, 2.0f * padding.x);
+    EXPECT_FLOAT_EQ(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, background.x);
+    EXPECT_TRUE(gc::ui::colors().dark);
+
+    gc::ui::applyTheme(1.0f);
+    EXPECT_FLOAT_EQ(ImGui::GetStyle().WindowPadding.x, padding.x);
+    gc::ui::setDarkTheme(false);
 }
 
 TEST_F(ImGuiFixture, DarkThemeSwitchesTheColors) {

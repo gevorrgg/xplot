@@ -150,6 +150,9 @@ is passed to the fonts (rasterised at full size), the ImGui theme
 viewport (default scale), so the window looks the same size on any screen but
 uses every pixel. On macOS SFML 3 supports this but switches it off at window
 creation; `cmake/patches/SfmlMacHighDpi.cmake` turns it on when SFML is fetched.
+At startup the window is scaled the same way but kept within the screen. When
+it later moves to a display with another scale,
+`Application::followDisplayScale()` rebuilds all of the above.
 
 **Trackpad pinch.** SFML does not report pinch gestures, so on macOS
 `platform/PinchGesture_macos.mm` installs an `NSEvent` local monitor for magnify
@@ -356,6 +359,8 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | Feature | macOS | Windows | Linux |
 |---------|-------|---------|-------|
 | `DisplayScale` — pixels per logical point (`GC_UI_SCALE` overrides) | `NSScreen.backingScaleFactor` | `GetDpiForWindow` / 96 | 1 |
+| `DisplayScale` — the window scaled for another display | the system does it | `SetWindowPos`, around the middle | no |
+| `WindowVisibility` — whether drawing can be seen | `NSWindow.occlusionState`: also false when covered | not minimised or hidden | always true |
 | `ErrorDialog` — fatal startup errors, always also on stderr | `NSAlert` | `MessageBoxW` | stderr only |
 | `ExecutablePath` — directory of the running program | `_NSGetExecutablePath` | `GetModuleFileNameW` | `/proc/self/exe` |
 | `PinchGesture` — trackpad pinch with direction | `NSEvent` magnify + `NSTouch` | none (arrives as Ctrl+wheel) | none |
@@ -373,6 +378,15 @@ Objective-C++ files, which are compiled with ARC.
 `Application` owns the window, the ImGui session, fonts, the sidebar, the renderer,
 the graph list, the basis and the camera. Member order matters: ImGui is
 created after the window and destroyed before it.
+
+**Frames on demand.** A still window draws nothing, which leaves the GPU to
+other apps. `FrameScheduler` decides: events and changes of the window's
+surroundings (size, system theme, display scale) ask for frames for one more
+second, so that clicks settle and fades and tooltips finish; whatever reports
+`isAnimating()` keeps them coming; a text cursor blinks at 10 frames a second.
+The rate is at most 60 a second — in the app itself, as macOS may ignore vsync.
+While the window cannot be seen nothing is drawn. Anything new that moves
+without input for longer than a second must be added to `Application::pace()`.
 
 One frame:
 
@@ -402,7 +416,8 @@ One frame:
    `FrameTimer` steadies the frame time: with vsync on macOS the measured time
    alternates around the display's rate (4 ms, 12 ms, … at 120 Hz), and
    animations advanced by it would move in uneven steps. The average of the
-   last six frames is used instead (capped at 0.1 s after a stall).
+   last six frames is used instead (capped at 0.1 s after a stall; started
+   anew after a pause, so that animations do not jump).
    `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
    and `Parameters::animate(dt)`; `Parameters::sync()` hands the values to the
    graphs (again after the sidebar, which may change a formula or a slider).

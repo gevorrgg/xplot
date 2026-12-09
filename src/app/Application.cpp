@@ -4,6 +4,7 @@
 #include "platform/Appearance.hpp"
 #include "platform/DisplayScale.hpp"
 #include "platform/WindowIcon.hpp"
+#include "platform/WindowVisibility.hpp"
 #include "plot/GridSpacing.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
@@ -13,12 +14,14 @@
 #include "ui/Theme.hpp"
 
 #include <SFML/Graphics/View.hpp>
+#include <SFML/System/Sleep.hpp>
 #include <SFML/Window/Mouse.hpp>
 
 #include <imgui-SFML.h>
 #include <imgui.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <string_view>
 
@@ -47,7 +50,19 @@ constexpr float kTransitionShadow = 28.0f;
 /// Window size in logical points.
 constexpr sf::Vector2u kInitialSize{1360, 860};
 constexpr sf::Vector2u kMinimumSize{760, 480};
-constexpr unsigned kAntialiasing = 8;
+constexpr unsigned kAntialiasing = 4;
+
+/// Longest sleeps between looking for events, in seconds: short enough for
+/// input to feel immediate, and longer while the window cannot be seen.
+constexpr double kEventPollSeconds = 0.008;
+constexpr double kHiddenPollSeconds = 0.05;
+
+/// How often a still window checks the system's theme, the title bar and the
+/// display's scale, in seconds.
+constexpr double kLookSeconds = 0.25;
+
+/// Seconds on a clock that never jumps.
+double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 sf::RenderWindow createWindow() {
     constexpr std::string_view kTitle = "XPlot";
@@ -58,8 +73,6 @@ sf::RenderWindow createWindow() {
     sf::RenderWindow window(sf::VideoMode(kInitialSize),
                             sf::String::fromUtf8(kTitle.begin(), kTitle.end()), sf::Style::Default,
                             sf::State::Windowed, settings);
-    window.setVerticalSyncEnabled(true);
-    window.setMinimumSize(kMinimumSize);
     return window;
 }
 
@@ -77,43 +90,121 @@ Application::Application()
                 std::string(platform::shortcutModifierName()) + "+B"),
       m_themeSwitch(platform::prefersFloatingSidebar() ? ui::Sidebar::kIslandMargin : 8.0f),
       m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
-      m_viewport(m_pixelScale) {
+      m_viewport(m_pixelScale),
+      m_liveResize(m_window, [this] { renderWhileResizing(); }) {
     // What every widget draws with; needed before anything is laid out.
     ui::setContext({.fonts = m_fonts, .pixelScale = m_pixelScale});
 
     // Everything is drawn in physical pixels. macOS already sizes the window
     // in points (and reports pixels); elsewhere enlarge it to the same
-    // physical size so it does not look tiny on a 4K screen.
-    const sf::Vector2u physicalSize(sf::Vector2f(kInitialSize) * m_pixelScale);
-    if (m_window.getSize() != physicalSize) m_window.setSize(physicalSize);
+    // physical size so it does not look tiny on a 4K screen — but not larger
+    // than the screen, which a scaled-up window on a small one would be.
+    const sf::Vector2u physicalSize = platform::fitToScreen(sf::Vector2u(sf::Vector2f(kInitialSize) * m_pixelScale),
+                                                            platform::usableScreenSize(m_window));
+    if (m_window.getSize() != physicalSize) {
+        m_window.setSize(physicalSize);
+        platform::centerWindow(m_window);
+    }
+    setMinimumSize(physicalSize);
 
     platform::setWindowIcon(m_window, m_assets / "icons" / "icon-256.png");
 
     // Draw under the title bar, so it changes with the theme like the rest.
-    m_titleBar = platform::extendIntoTitleBar(m_window);
-    if (m_titleBar.height > 0.0f) {
-        m_sidebar.setWindowButtons(m_titleBar.windowButtons);
-        m_themeSwitch.setRow(m_titleBar.windowButtons.getCenter().y);
-    }
+    platform::extendIntoTitleBar(m_window);
+    updateTitleBar();
     onResize(m_window.getSize());  // the content now reaches the top of the window
 
     m_graphs.add();  // an empty field to type the first function in
 }
 
 int Application::run() {
-    while (m_window.isOpen()) {
+    m_scheduler.wake(now());
+    renderFrame();  // whatever the system says yet, so the window does not open empty
+    bool wasVisible = true;
+    while (true) {
         processEvents();
-        renderFrame();
+        if (!m_window.isOpen()) return 0;
+        setVerticalSync(true);  // off while the window was being resized
+
+        const bool visible = platform::isWindowVisible(m_window);
+        if (visible && (!wasVisible || surroundingsChanged())) m_scheduler.wake(now());
+        wasVisible = visible;
+        if (!visible) {
+            m_scheduler.pause();
+            sf::sleep(sf::seconds(static_cast<float>(kHiddenPollSeconds)));
+            continue;
+        }
+
+        const double time = now();
+        const double wait = m_scheduler.untilNextFrame(time, pace(time));
+        if (wait <= 0.0) {
+            renderFrame();
+        } else {
+            sf::sleep(sf::seconds(static_cast<float>(std::min(wait, kEventPollSeconds))));
+        }
     }
-    return 0;
+}
+
+FrameScheduler::Pace Application::pace(double time) const {
+    // A button held down repeats (zoom), though the mouse does not move.
+    const bool focused = m_window.hasFocus();
+    const bool holding = focused && ImGui::IsAnyItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    const bool animating = m_viewport.isAnimating() || m_basis.isAnimating() || m_parameters.isAnimating() ||
+                           m_sidebar.isAnimating() || m_themeSwitch.isAnimating() || m_themeTransition.isRunning();
+    const bool blinking = focused && ImGui::GetIO().WantTextInput;
+    return m_scheduler.pace(time, animating || holding, blinking);
+}
+
+bool Application::surroundingsChanged() {
+    if (m_window.getSize() != m_drawnSize) return true;
+    const double time = now();
+    if (time < m_nextLook) return false;
+    m_nextLook = time + kLookSeconds;
+    const bool scaled = followDisplayScale();
+    return scaled || platform::systemPrefersDark() != m_systemDark || platform::titleBar(m_window) != m_titleBar;
+}
+
+bool Application::followDisplayScale() {
+    const float scale = platform::displayScale(m_window);
+    if (scale == m_pixelScale) return false;
+    const float factor = scale / m_pixelScale;
+    m_pixelScale = scale;
+
+    ui::applyTheme(scale);
+    m_fonts = ui::loadFonts(m_assets / "fonts", scale);
+    ui::setContext({.fonts = m_fonts, .pixelScale = scale});
+    m_renderer.setPixelScale(scale);
+    m_viewport.setPixelScale(scale);
+    m_dragAnchor.reset();  // in the old pixels
+    m_draggedVector.reset();
+
+    setMinimumSize(platform::fitToScreen(sf::Vector2u(sf::Vector2f(kInitialSize) * scale),
+                                         platform::usableScreenSize(m_window)));
+    platform::rescaleWindow(m_window, factor);
+    updateTitleBar();
+    onResize(m_window.getSize());
+    return true;
+}
+
+void Application::setMinimumSize(sf::Vector2u most) {
+    const sf::Vector2f pixels(std::min(static_cast<float>(kMinimumSize.x) * m_pixelScale, static_cast<float>(most.x)),
+                              std::min(static_cast<float>(kMinimumSize.y) * m_pixelScale, static_cast<float>(most.y)));
+    m_window.setMinimumSize(sf::Vector2u(platform::minimumSizeIsInPoints() ? pixels / m_pixelScale : pixels));
 }
 
 void Application::processEvents() {
     while (const std::optional event = m_window.pollEvent()) {
         ImGui::SFML::ProcessEvent(m_window, *event);
+        m_scheduler.wake(now());
 
         if (event->is<sf::Event::Closed>()) {
             m_window.close();
+            return;
+        } else if (event->is<sf::Event::FocusLost>()) {
+            // The button may be released where the window does not hear of
+            // it: the plot would stick to the mouse.
+            m_dragAnchor.reset();
+            m_draggedVector.reset();
         } else if (const auto* resized = event->getIf<sf::Event::Resized>()) {
             onResize(resized->size);
         } else {
@@ -122,7 +213,10 @@ void Application::processEvents() {
     }
 
     // Pinch gestures are gathered natively while the events above are polled.
-    for (const platform::Pinch& pinch : m_pinch.takePending()) handlePinch(pinch);
+    for (const platform::Pinch& pinch : m_pinch.takePending()) {
+        m_scheduler.wake(now());
+        handlePinch(pinch);
+    }
 }
 
 void Application::handlePinch(const platform::Pinch& pinch) {
@@ -240,22 +334,25 @@ plot::Vec2d Application::snapToRoundValues(plot::Vec2d tip) const {
 }
 
 void Application::onResize(sf::Vector2u size) {
+    m_drawnSize = size;
     m_window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size))));
     m_themeTransition.cancel();  // its picture has the old size
-    updateCanvas();
+    // A window resized, or gone to or back from full screen, keeps the plot
+    // centred where it was centred; only the sidebar sliding keeps it still.
+    updateCanvas(plot::Viewport::Keep::Centre);
 }
 
-void Application::updateCanvas() {
+void Application::updateCanvas(plot::Viewport::Keep keep) {
     const sf::Vector2f window(m_window.getSize());
     // The focus — what the panel leaves uncovered — is right of it. A
     // docked panel takes its strip from the plot; under a floating one the
     // plot goes on, so the canvas is the whole window.
-    const float reserved = std::min(m_sidebar.reservedWidth(), window.x - 1.0f);
+    const float reserved = std::min(m_sidebar.reservedWidth(window.x), window.x - 1.0f);
     const sf::FloatRect focus{{reserved, 0.0f}, {std::max(1.0f, window.x - reserved), window.y}};
     if (m_sidebar.placement() == ui::Sidebar::Placement::Floating) {
-        m_viewport.setCanvas({{0.0f, 0.0f}, window}, focus);
+        m_viewport.setCanvas({{0.0f, 0.0f}, window}, focus, keep);
     } else {
-        m_viewport.setCanvas(focus);
+        m_viewport.setCanvas(focus, keep);
     }
 }
 
@@ -269,8 +366,18 @@ bool Application::isOnPlot(sf::Vector2f position) const {
            !m_themeSwitch.covers(position, window) && !isImGuiPopupOpen();
 }
 
+void Application::updateTitleBar() {
+    // Asked every frame: the window buttons leave in full screen and come
+    // back after it, and the sidebar and the corner buttons follow them.
+    m_titleBar = platform::titleBar(m_window);
+    const bool buttons = m_titleBar.height > 0.0f;
+    m_sidebar.setWindowButtons(buttons ? std::optional(m_titleBar.windowButtons) : std::nullopt);
+    m_themeSwitch.setRow(buttons ? std::optional(m_titleBar.windowButtons.getCenter().y) : std::nullopt);
+}
+
 void Application::updateTheme() {
-    m_themeSwitch.followSystem(platform::systemPrefersDark());
+    m_systemDark = platform::systemPrefersDark();
+    m_themeSwitch.followSystem(m_systemDark);
     const bool dark = m_themeSwitch.isDark();
     if (m_dark == dark) {
         m_capturePending = false;  // switched back before it changed
@@ -292,9 +399,31 @@ void Application::updateTheme() {
                             kTransitionShadow * m_pixelScale);
 }
 
+void Application::renderWhileResizing() noexcept {
+    if (m_busy || !m_window.isOpen()) return;
+    // The window's edge waits for this frame: waiting for the screen's refresh
+    // too would make it lag behind a fast mouse.
+    setVerticalSync(false);
+    m_scheduler.wake(now());
+    renderFrame();
+}
+
+void Application::setVerticalSync(bool enabled) {
+    if (m_verticalSync == enabled) return;
+    m_verticalSync = enabled;
+    m_window.setVerticalSyncEnabled(enabled);
+}
+
 void Application::renderFrame() {
+    m_busy = true;
+    const double time = now();
+    if (m_scheduler.beginFrame(time, pace(time))) m_frameTimer.resume();
     const sf::Time dt = sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
     updateTheme();  // before any widget, so the whole frame has one theme
+    updateTitleBar();
+    // Entering or leaving full screen, or the title bar changing, may resize
+    // the drawing area without a resize event.
+    if (m_window.getSize() != m_drawnSize) onResize(m_window.getSize());
     ImGui::SFML::Update(m_window, dt);
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
@@ -348,6 +477,7 @@ void Application::renderFrame() {
         m_captureFailed = !m_themeTransition.capture(m_window);
     }
     m_window.display();
+    m_busy = false;
 }
 
 }  // namespace gc

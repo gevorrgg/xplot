@@ -15,7 +15,8 @@ namespace {
 constexpr ImGuiWindowFlags kIslandFlags =
     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
-    ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGuiWindowFlags_NoBringToFrontOnFocus |
+    ImGuiWindowFlags_NoFocusOnAppearing;  // it would end a drag in progress elsewhere
 
 constexpr ImGuiChildFlags kCardFlags =
     ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding;
@@ -140,10 +141,16 @@ ScrollArea::ScrollArea(std::string_view id, ScrollState& state, float heightPixe
     // the gap on both sides, starting that much further left, so the
     // content stays aligned with what is above it.
     const float gap = px(kScrollbarGap);
+    // The content keeps the width of what is above it whether or not the
+    // scrollbar shows (it lives in the outset): opening a section that makes
+    // the list scroll, or a taller window that makes it stop, leaves every
+    // field and button exactly as wide as before.
+    const float contentWidth = ImGui::GetContentRegionAvail().x;
+    ImGui::SetNextWindowContentSize({contentWidth, 0.0f});
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() - gap);
     style.var(ImGuiStyleVar_WindowPadding, ImVec2{gap, 0.0f});
     const std::string name(id);
-    ImGui::BeginChild(name.c_str(), {ImGui::GetContentRegionAvail().x + gap + px(kScrollbarOutset), heightPixels},
+    ImGui::BeginChild(name.c_str(), {contentWidth + 2.0f * gap + px(kScrollbarOutset), heightPixels},
                       ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse);
     style.restore();

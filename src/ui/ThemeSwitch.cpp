@@ -47,7 +47,8 @@ bool ThemeSwitch::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
 
 void ThemeSwitch::draw(double dtSeconds, sf::Vector2f windowSize) {
     const double dt = std::clamp(dtSeconds, 0.0, 0.1);
-    if (mouseInCorner(windowSize)) {
+    m_mouseNear = mouseInCorner(windowSize);
+    if (m_mouseNear) {
         m_stay = std::max(m_stay, kLingerSeconds);
     } else {
         m_stay = std::max(0.0, m_stay - dt);

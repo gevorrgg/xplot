@@ -57,18 +57,32 @@ public:
     /// The scale reset() returns to on both axes, in physical pixels per unit.
     [[nodiscard]] double defaultScale() const { return m_defaultScale; }
 
+    /// The window moved to a screen with another pixel scale: everything
+    /// keeps its size in logical points. Set the new canvas afterwards.
+    void setPixelScale(double pixelScale);
+
+    /// What a new canvas keeps in place.
+    enum class Keep {
+        ScreenPositions,  ///< every world point stays where it is on screen
+        Centre,           ///< the world point in the middle stays in the middle
+    };
+
     /// Sets the screen rectangle the plot occupies; the whole of it is in
     /// focus (nothing covers it).
-    void setCanvas(const sf::FloatRect& canvas) { setCanvas(canvas, canvas); }
+    void setCanvas(const sf::FloatRect& canvas, Keep keep = Keep::ScreenPositions) {
+        setCanvas(canvas, canvas, keep);
+    }
 
     /// Sets the screen rectangle the plot occupies and the part of it that
     /// is not covered (@p focus, inside @p canvas).
     ///
-    /// Everything already on screen stays where it is: the world point at
-    /// the new focus centre is adjusted to match. So a sidebar sliding away,
-    /// or a window being resized, reveals more of the plane instead of
-    /// shifting it. (The first call simply centres the origin.)
-    void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus);
+    /// With Keep::ScreenPositions everything already on screen stays where it
+    /// is: the world point at the new focus centre is adjusted to match, so a
+    /// sidebar sliding away reveals more of the plane instead of shifting it.
+    /// With Keep::Centre what was in the middle of the focus stays in the
+    /// middle, as a resized window (or one going full screen) wants. (The
+    /// first call simply centres the origin.)
+    void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus, Keep keep = Keep::ScreenPositions);
 
     [[nodiscard]] const sf::FloatRect& canvas() const { return m_canvas; }
     [[nodiscard]] const sf::FloatRect& focus() const { return m_focus; }
@@ -120,6 +134,9 @@ public:
 
     /// Advances the zoom animation by @p dtSeconds.
     void update(double dtSeconds);
+
+    /// True while a zoom is still moving.
+    [[nodiscard]] bool isAnimating() const { return m_scale != m_targetScale; }
 
     /// Returns to the origin at the default scale on both axes.
     void reset();

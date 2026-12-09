@@ -71,8 +71,9 @@ bool ThemeTransition::capture(const sf::RenderWindow& window) {
     if (!ensureShader()) return false;
     const sf::Vector2u size = window.getSize();
     if (size.x == 0 || size.y == 0) return false;
-    if (m_snapshot.getSize() != size && !m_snapshot.resize(size)) return false;
-    m_snapshot.update(window);
+    if (!m_snapshot) m_snapshot.emplace();
+    if (m_snapshot->getSize() != size && !m_snapshot->resize(size)) return false;
+    m_snapshot->update(window);
     m_ready = true;
     return true;
 }
@@ -100,7 +101,7 @@ float ThemeTransition::radiusAt(double progress, float finalRadius) {
 }
 
 void ThemeTransition::draw(sf::RenderTarget& target, double dtSeconds) {
-    if (!m_progress || !m_shader) return;
+    if (!m_progress || !m_shader || !m_snapshot) return;
     *m_progress += std::clamp(dtSeconds, 0.0, 0.1) / kSeconds;
     if (*m_progress >= 1.0) {
         m_progress.reset();
@@ -122,9 +123,9 @@ void ThemeTransition::draw(sf::RenderTarget& target, double dtSeconds) {
 
     // The picture fills the window pixel for pixel, whatever the view.
     const sf::View previous = target.getView();
-    const sf::Vector2f size(m_snapshot.getSize());
+    const sf::Vector2f size(m_snapshot->getSize());
     target.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, size)));
-    sf::Sprite picture(m_snapshot);
+    sf::Sprite picture(*m_snapshot);
     target.draw(picture, &*m_shader);
     target.setView(previous);
 }
