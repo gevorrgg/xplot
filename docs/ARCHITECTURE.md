@@ -70,6 +70,7 @@ the parameter values are sized once before muparser sees them, and
 | `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is a jump and breaks the curve. |
 | `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the centre, sign changes across poles (where |F| grows) skipped, segments chained into polylines and closed loops. |
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
+| `CurveIntersections`| Where curves of any kind meet — parametric and implicit curves, functions, the axes: crossings of their polylines, refined to full precision from the formulas. |
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
 | `Polyline`     | Builds triangles for a thick line with clean joins. |
 | `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
@@ -202,6 +203,19 @@ difference d = f − g is known at every sample. `findIntersections` looks for
 Runs where d is exactly zero (coinciding curves) have no isolated points and
 are skipped. Points are in basis coordinates, so they follow the basis.
 
+A pair with a parametric or implicit curve has no common grid. There
+`findCurveIntersections` starts from the crossings of the two polylines on
+screen, found through a 16 px spatial grid, and refines each from the formulas:
+a curve traced along a parameter (a function along u, a parametric curve along
+t, an axis) against one given by an equation (a function as v − f(u), an
+implicit curve as F, an axis as v or u) is one equation E(p(s)) = 0, bracketed
+by the segment and solved by false position — a sign change that does not
+shrink is a pole and is dropped; two implicit curves are solved by Newton's
+method in (u, v), two parametric ones in (s, t). A point that moves more than
+3 px from its crossing is dropped. The axis crossings of these curves are found
+the same way, against each axis as a curve. Points where curves only touch are
+not found.
+
 **Parallelism and caching.** `Scene::update()` runs once per frame and does
 only the work that is needed: a still frame costs nothing; editing one formula
 resamples that graph only; a new view (pan, zoom, basis) resamples all. The work
@@ -212,9 +226,9 @@ thread helps):
 2. polylines are built, one task per function;
 3. parametric curves are traced, one task per curve; implicit curves one at a
    time, each with its grid evaluated on all threads;
-4. intersections are found, one task per pair of functions, and the axis
-   crossings — zeros (a meeting with v = 0, found like an intersection) and the
-   value at u = 0 — one task per function. Parametric curves have none.
+4. intersections are found, one task per pair of graphs, and the axis
+   crossings — for a function its zeros (a meeting with v = 0, found like an
+   intersection) and the value at u = 0 — one task per graph.
 
 A graph's revision changes with its formula, its parameter values and its
 range of t, so moving a slider resamples only the graphs that use it.

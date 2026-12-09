@@ -1,5 +1,6 @@
 #include "plot/Scene.hpp"
 
+#include "plot/CurveIntersections.hpp"
 #include "plot/ImplicitCurve.hpp"
 #include "plot/Intersections.hpp"
 #include "plot/Palette.hpp"
@@ -19,6 +20,37 @@ constexpr std::size_t kMinChunk = 256;
 /// Intersection markers this far outside the canvas (in pixels) are still
 /// kept, so a marker on the edge is drawn whole.
 constexpr float kMarkerMargin = 8.0f;
+
+/// A graph as the intersection search sees it, evaluated through leases
+/// held by the task: neither copyable nor movable, because the shape's
+/// functions point into it.
+class LeasedShape {
+public:
+    LeasedShape(const Graph& graph, const SampledCurve& curve) : m_first(graph.evaluators(0)->acquire()) {
+        switch (graph.kind()) {
+            case Graph::Kind::Function:
+                m_shape = functionShape(curve.pieces, [this](double u) { return m_first(u); });
+                break;
+            case Graph::Kind::Parametric:
+                m_second.emplace(graph.evaluators(1)->acquire());
+                m_shape = parametricShape(curve.pieces, curve.parameters,
+                                          [this](double t) { return Vec2d{m_first(t), (*m_second)(t)}; });
+                break;
+            case Graph::Kind::Implicit:
+                m_shape = implicitShape(curve.pieces, [this](Vec2d p) { return m_first(p.x, p.y); });
+                break;
+        }
+    }
+    LeasedShape(const LeasedShape&) = delete;
+    LeasedShape& operator=(const LeasedShape&) = delete;
+
+    [[nodiscard]] const CurveShape& shape() const { return m_shape; }
+
+private:
+    math::ExpressionPool::Lease m_first;
+    std::optional<math::ExpressionPool::Lease> m_second;
+    CurveShape m_shape;
+};
 
 /// A range of samples of one curve, evaluated by one task.
 struct Chunk {
@@ -66,7 +98,6 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         return std::ranges::none_of(plotted, [&](const Graph* g) { return g->id() == entry.first; });
     });
 
-    const auto isFunction = [](const Graph* graph) { return graph->isFunction(); };
     if (!stale.empty()) {
         std::vector<const Graph*> functions;
         std::vector<const Graph*> parametric;
@@ -84,22 +115,18 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         traceImplicit(implicit, transform);
     }
 
-    std::vector<const Graph*> functions;
     std::vector<std::pair<GraphId, std::uint64_t>> inputs;
-    for (const Graph* graph : plotted | std::views::filter(isFunction)) {
-        functions.push_back(graph);
-        inputs.emplace_back(graph->id(), graph->revision());
-    }
+    for (const Graph* graph : plotted) inputs.emplace_back(graph->id(), graph->revision());
     if (inputs != m_intersectionInputs) {
-        findAllIntersections(functions, transform);
+        findAllIntersections(plotted, transform);
         m_intersectionInputs = std::move(inputs);
     }
 
     // A color change does not change the revision: refresh the axis markers.
     for (Intersection& point : m_intersections) {
         if (point.second) continue;
-        const auto graph = std::ranges::find(functions, point.first, &Graph::id);
-        if (graph != functions.end()) point.ring = (*graph)->color();
+        const auto graph = std::ranges::find(plotted, point.first, &Graph::id);
+        if (graph != plotted.end()) point.ring = (*graph)->color();
     }
 }
 
@@ -138,13 +165,17 @@ void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTrans
         curve.revision = graph->revision();
         curve.values.clear();
         curve.pieces.clear();
+        curve.parameters.clear();
     }
     m_pool->parallelFor(stale.size(), [&](std::size_t i) {
         const Graph& graph = *stale[i];
         const auto x = graph.evaluators(0)->acquire();
         const auto y = graph.evaluators(1)->acquire();
-        m_curves.at(graph.id()).pieces =
-            sampleParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
+        ParametricTrace trace =
+            plot::traceParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
+        SampledCurve& curve = m_curves.at(graph.id());
+        curve.pieces = std::move(trace.pieces);
+        curve.parameters = std::move(trace.parameters);
     });
 }
 
@@ -155,6 +186,7 @@ void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransfo
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
         curve.values.clear();
+        curve.parameters.clear();
         curve.pieces = plot::traceImplicit(*graph->evaluators(), transform, m_pool);
     }
 }
@@ -186,6 +218,39 @@ std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, std::span
     return crossings;
 }
 
+std::vector<Intersection> Scene::findCurveAxisCrossings(const Graph& graph, const PlotTransform& transform,
+                                                        const sf::FloatRect& area) const {
+    const LeasedShape curve(graph, m_curves.at(graph.id()));
+    std::vector<Intersection> crossings;
+    for (const int axis : {0, 1}) {
+        const std::vector<ScreenPolyline> pieces = axisPieces(axis, transform);
+        for (const Vec2d point : plot::findCurveIntersections(curve.shape(), axisShape(axis, pieces), transform)) {
+            const sf::Vector2f screen = transform.toScreen(point);
+            if (!area.contains(screen)) continue;
+            // A crossing at the origin is on both axes: mark it once.
+            const bool seen = std::ranges::any_of(
+                crossings, [&](const Intersection& other) { return (other.screen - screen).length() < 1.0f; });
+            if (!seen) crossings.push_back({point, screen, graph.id(), std::nullopt, graph.color()});
+        }
+    }
+    return crossings;
+}
+
+std::vector<Vec2d> Scene::findCurveIntersections(const Graph& first, const Graph& second,
+                                                 const PlotTransform& transform) const {
+    if (first.isFunction() && second.isFunction()) {
+        // Two functions share the sample grid: compare them sample by sample.
+        // Leases from two different pools: each thread has its own copies.
+        const auto f = first.evaluators()->acquire();
+        const auto g = second.evaluators()->acquire();
+        return findIntersections(m_grid, m_curves.at(first.id()).values, m_curves.at(second.id()).values,
+                                 [&f](double u) { return f(u); }, [&g](double u) { return g(u); });
+    }
+    const LeasedShape a(first, m_curves.at(first.id()));
+    const LeasedShape b(second, m_curves.at(second.id()));
+    return plot::findCurveIntersections(a.shape(), b.shape(), transform);
+}
+
 void Scene::findAllIntersections(std::span<const Graph* const> plotted,
                                  const PlotTransform& transform) {
     std::vector<std::pair<const Graph*, const Graph*>> pairs;
@@ -193,7 +258,7 @@ void Scene::findAllIntersections(std::span<const Graph* const> plotted,
         for (std::size_t b = a + 1; b < plotted.size(); ++b) pairs.emplace_back(plotted[a], plotted[b]);
     }
 
-    // One task per pair, then one per function for its axis crossings.
+    // One task per pair, then one per graph for its axis crossings.
     std::vector<std::vector<Intersection>> found(pairs.size() + plotted.size());
     const sf::FloatRect& canvas = transform.viewport().canvas();
     const sf::FloatRect area{canvas.position - sf::Vector2f(kMarkerMargin, kMarkerMargin),
@@ -202,18 +267,13 @@ void Scene::findAllIntersections(std::span<const Graph* const> plotted,
     const std::vector<double> zeros(m_grid.count, 0.0);
     m_pool->parallelFor(found.size(), [&](std::size_t i) {
         if (i >= pairs.size()) {
-            found[i] = findAxisCrossings(*plotted[i - pairs.size()], zeros, transform, area);
+            const Graph& graph = *plotted[i - pairs.size()];
+            found[i] = graph.isFunction() ? findAxisCrossings(graph, zeros, transform, area)
+                                          : findCurveAxisCrossings(graph, transform, area);
             return;
         }
         const auto [first, second] = pairs[i];
-        // Leases from two different pools: each thread has its own copies.
-        const auto f = first->evaluators()->acquire();
-        const auto g = second->evaluators()->acquire();
-        const auto points = findIntersections(
-            m_grid, m_curves.at(first->id()).values, m_curves.at(second->id()).values,
-            [&f](double u) { return f(u); }, [&g](double u) { return g(u); });
-
-        for (const Vec2d point : points) {
+        for (const Vec2d point : findCurveIntersections(*first, *second, transform)) {
             const sf::Vector2f screen = transform.toScreen(point);
             if (area.contains(screen)) {
                 found[i].push_back({point, screen, first->id(), second->id(), canvas::kIntersection});

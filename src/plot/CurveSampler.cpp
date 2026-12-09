@@ -63,14 +63,14 @@ public:
         m_jump = std::max(size.x, size.y) / 8.0;
     }
 
-    std::vector<ScreenPolyline> run(TRange range) {
+    ParametricTrace run(TRange range) {
         const double t0 = std::min(range.min, range.max);
         const double t1 = std::max(range.min, range.max);
         if (!std::isfinite(t0) || !std::isfinite(t1) || t0 == t1) return {};
 
         double previousT = t0;
         std::optional<Vec2d> previous = screenAt(t0);
-        add(previous);
+        add(t0, previous);
         for (int n = 1; n <= kParametricBaseSamples; ++n) {
             const double t = t0 + (t1 - t0) * n / kParametricBaseSamples;
             const std::optional<Vec2d> current = screenAt(t);
@@ -79,7 +79,7 @@ public:
             previous = current;
         }
         finishPiece();
-        return std::move(m_pieces);
+        return std::move(m_trace);
     }
 
 private:
@@ -100,14 +100,14 @@ private:
             const double length = (*b - *a).length();
             if (length <= kMaxSegmentPixels || !canSplit) {
                 if (length > m_jump) finishPiece();  // did not converge: a jump
-                add(b);
+                add(tb, b);
                 return;
             }
         } else if (!a && !b) {
-            add(b);  // undefined on the whole segment, as far as samples show
+            add(tb, b);  // undefined on the whole segment, as far as samples show
             return;
         } else if (!canSplit) {
-            add(b);  // the edge of where the curve is defined, found closely enough
+            add(tb, b);  // the edge of where the curve is defined, found closely enough
             return;
         }
 
@@ -117,17 +117,22 @@ private:
         refine(tm, m, tb, b, depth + 1);
     }
 
-    void add(std::optional<Vec2d> point) {
+    void add(double t, std::optional<Vec2d> point) {
         if (!point) {
             finishPiece();
             return;
         }
         m_current.emplace_back(static_cast<float>(point->x), static_cast<float>(point->y));
+        m_currentT.push_back(t);
     }
 
     void finishPiece() {
-        if (m_current.size() >= 2) m_pieces.push_back(std::move(m_current));
+        if (m_current.size() >= 2) {
+            m_trace.pieces.push_back(std::move(m_current));
+            m_trace.parameters.push_back(std::move(m_currentT));
+        }
         m_current.clear();
+        m_currentT.clear();
     }
 
     const std::function<Vec2d(double)>& m_point;
@@ -137,14 +142,20 @@ private:
     double m_jump = 0.0;
     std::size_t m_evaluations = 0;
     ScreenPolyline m_current;
-    std::vector<ScreenPolyline> m_pieces;
+    std::vector<double> m_currentT;
+    ParametricTrace m_trace;
 };
 
 }  // namespace
 
+ParametricTrace traceParametric(const std::function<Vec2d(double)>& point, TRange range,
+                                const PlotTransform& transform) {
+    return ParametricTracer(point, transform).run(range);
+}
+
 std::vector<ScreenPolyline> sampleParametric(const std::function<Vec2d(double)>& point, TRange range,
                                              const PlotTransform& transform) {
-    return ParametricTracer(point, transform).run(range);
+    return traceParametric(point, range, transform).pieces;
 }
 
 SampleGrid sampleGrid(const PlotTransform& transform) {

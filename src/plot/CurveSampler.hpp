@@ -57,6 +57,17 @@ struct SampleGrid {
                                                            TRange range,
                                                            const PlotTransform& transform);
 
+/// A parametric curve traced by traceParametric(): its pieces, and the t of
+/// every point of them (parameters[i][k] belongs to pieces[i][k]).
+struct ParametricTrace {
+    std::vector<ScreenPolyline> pieces;
+    std::vector<std::vector<double>> parameters;
+};
+
+/// sampleParametric(), keeping the t of every point.
+[[nodiscard]] ParametricTrace traceParametric(const std::function<Vec2d(double)>& point, TRange range,
+                                              const PlotTransform& transform);
+
 /// Samples @p graph on the view's grid (or along t, for a parametric curve)
 /// and builds its polylines, on the calling thread. (The Scene does the
 /// same in parallel and caches it.)

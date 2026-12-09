@@ -25,15 +25,16 @@ struct SampledCurve {
     std::uint64_t revision = 0;          ///< Graph::revision() it was sampled from
     std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined; empty for other curves
     std::vector<ScreenPolyline> pieces;  ///< ready to draw
+    std::vector<std::vector<double>> parameters;  ///< t of every point of pieces; parametric curves only
 };
 
-/// A point where two visible functions meet, or where one crosses an axis.
+/// A point where two visible graphs meet, or where one crosses an axis.
 struct Intersection {
     Vec2d coordinates;              ///< (u, v) in the current basis
     sf::Vector2f screen;            ///< position in the window
-    GraphId first;                  ///< the function (the first of the two)
-    std::optional<GraphId> second;  ///< the other function; none for an axis crossing
-    sf::Color ring;                 ///< marker color: neutral between functions, the function's on an axis
+    GraphId first;                  ///< the graph (the first of the two)
+    std::optional<GraphId> second;  ///< the other graph; none for an axis crossing
+    sf::Color ring;                 ///< marker color: neutral between graphs, the graph's on an axis
 };
 
 /// The geometry of all visible graphs in the current view.
@@ -46,11 +47,12 @@ struct Intersection {
 ///     each chunk with its own copy of the function (math::ExpressionPool),
 ///     because one muparser instance cannot be used by two threads;
 ///  2. the curves are turned into polylines, one task per curve;
-///  3. intersections are searched for, one task per pair of functions,
-///     and the axis crossings — zeros and the value at 0 — one per function.
+///  3. intersections are searched for, one task per pair of graphs, and the
+///     axis crossings — zeros and the value at 0 — one per graph.
 /// Parametric curves are traced one task per curve, and implicit curves one
-/// after another, each on all threads, in place of steps 1–2; neither kind
-/// gets intersections.
+/// after another, each on all threads, in place of steps 1–2. Two functions
+/// meet where f − g vanishes on the sample grid (Intersections.hpp); a pair
+/// with any other curve, where their polylines cross (CurveIntersections.hpp).
 /// update() returns when all of it is done, so reading the scene needs no
 /// synchronisation.
 class Scene {
@@ -63,7 +65,7 @@ public:
     /// The samples of graph @p id, or null if it is not plotted.
     [[nodiscard]] const SampledCurve* curve(GraphId id) const;
 
-    /// Intersections of every pair of visible functions and their crossings
+    /// Intersections of every pair of visible graphs and their crossings
     /// with the axes, inside the canvas.
     [[nodiscard]] std::span<const Intersection> intersections() const { return m_intersections; }
 
@@ -89,6 +91,10 @@ private:
     [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, std::span<const double> zeros,
                                                               const PlotTransform& transform,
                                                               const sf::FloatRect& area) const;
+    [[nodiscard]] std::vector<Intersection> findCurveAxisCrossings(const Graph& graph, const PlotTransform& transform,
+                                                                   const sf::FloatRect& area) const;
+    [[nodiscard]] std::vector<Vec2d> findCurveIntersections(const Graph& first, const Graph& second,
+                                                            const PlotTransform& transform) const;
 
     concurrency::ThreadPool* m_pool;
     std::optional<ViewKey> m_view;

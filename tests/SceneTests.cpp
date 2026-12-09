@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 using gc::plot::Basis;
 using gc::plot::GraphList;
@@ -129,7 +130,7 @@ TEST_F(SceneTest, IntersectionsCanBePicked) {
 
 TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     const auto circle = graphs.add("(2cos(t), 2sin(t))").id();
-    graphs.add("x");  // a function through the circle: no intersections with curves
+    graphs.add("x");  // a function through the circle
     scene.update(graphs, transform);
 
     const auto* curve = scene.curve(circle);
@@ -144,7 +145,7 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     }
     // Closed: it ends where it starts.
     EXPECT_LT((piece.front() - piece.back()).length(), 0.01f);
-    EXPECT_TRUE(between(scene, true).empty());
+    EXPECT_EQ(between(scene, true).size(), 2u);
 }
 
 TEST_F(SceneTest, BreaksParametricCurvesAtJumps) {
@@ -252,7 +253,119 @@ TEST_F(SceneTest, ImplicitCurvesFollowTheBasis) {
     const auto* curve = scene.curve(id);
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
-    for (const sf::Vector2f point : curve->pieces[0]) {
-        EXPECT_NEAR(transform.toCoordinates(point).length(), 1.0, 3e-3);
+    const auto& loop = curve->pieces[0];
+    for (const sf::Vector2f point : loop) EXPECT_NEAR(transform.toCoordinates(point).length(), 1.0, 3e-3);
+
+}
+
+TEST_F(SceneTest, ImplicitCurvesHaveNoSpikes) {
+    // Circles of many radii in a skewed basis: some pass close to cell
+    // corners, where two crossings nearly coincide. A step back between them
+    // would draw a spike at the join.
+    basis = Basis::make({1.0, 0.35}, {-0.45, 1.0}).value();
+    for (int k = 0; k < 200; ++k) {
+        GraphList circles;
+        circles.add("x^2 + y^2 = " + std::to_string(0.5 + 0.0137 * k));
+        Scene local{threads};
+        local.update(circles, transform);
+        for (const auto& loop : local.curve(circles[0].id())->pieces) {
+            for (std::size_t i = 2; i < loop.size(); ++i) {
+                ASSERT_GT((loop[i] - loop[i - 1]).dot(loop[i - 1] - loop[i - 2]), 0.0f) << "circle " << k;
+            }
+        }
     }
+}
+
+namespace {
+
+/// By u, then by v where u is the same up to rounding.
+bool inOrder(Vec2d a, Vec2d b) { return std::abs(a.x - b.x) > 1e-6 ? a.x < b.x : a.y < b.y; }
+
+/// The scene's intersections between two graphs, sorted by u, then v.
+std::vector<Vec2d> meetingPoints(const Scene& scene) {
+    std::vector<Vec2d> points;
+    for (const auto& point : between(scene, true)) points.push_back(point.coordinates);
+    std::ranges::sort(points, inOrder);
+    return points;
+}
+
+/// Expects @p points to be @p expected (both sorted by u, then v) to @p tolerance.
+void expectPoints(const std::vector<Vec2d>& points, const std::vector<Vec2d>& expected, double tolerance = 1e-9) {
+    ASSERT_EQ(points.size(), expected.size());
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        EXPECT_NEAR(points[i].x, expected[i].x, tolerance) << "point " << i;
+        EXPECT_NEAR(points[i].y, expected[i].y, tolerance) << "point " << i;
+    }
+}
+
+}  // namespace
+
+TEST_F(SceneTest, FindsWhereAnImplicitCurveMeetsAFunction) {
+    graphs.add("x^2 + y^2 = 2");
+    graphs.add("y = x^2");  // y² + y − 2 = 0: y = 1, x = ±1
+    scene.update(graphs, transform);
+    expectPoints(meetingPoints(scene), {{-1.0, 1.0}, {1.0, 1.0}});
+}
+
+TEST_F(SceneTest, FindsWhereTwoImplicitCurvesMeet) {
+    graphs.add("x^2 + y^2 = 4");
+    graphs.add("(x - 2)^2 + y^2 = 4");
+    scene.update(graphs, transform);
+    const double h = std::sqrt(3.0);
+    expectPoints(meetingPoints(scene), {{1.0, -h}, {1.0, h}});
+}
+
+TEST_F(SceneTest, FindsWhereAParametricCurveMeetsOthers) {
+    // The ellipse (3 cos t, sin t) and the circle of radius 2:
+    // 9c² + (1 − c²) = 4, so cos t = ±√(3/8).
+    graphs.add("(3cos(t), sin(t))");
+    graphs.add("x^2 + y^2 = 4");
+    scene.update(graphs, transform);
+    const double x = 3.0 * std::sqrt(3.0 / 8.0);
+    const double y = std::sqrt(5.0 / 8.0);
+    expectPoints(meetingPoints(scene), {{-x, -y}, {-x, y}, {x, -y}, {x, y}});
+}
+
+TEST_F(SceneTest, FindsWhereTwoParametricCurvesMeet) {
+    graphs.add("(2cos(t), 2sin(t))");
+    auto& line = graphs.add("(t, t)");
+    line.setRange({-3.0, 3.0});
+    scene.update(graphs, transform);
+    const double r = std::sqrt(2.0);
+    expectPoints(meetingPoints(scene), {{-r, -r}, {r, r}});
+}
+
+TEST_F(SceneTest, MarksWhereCurvesCrossTheAxes) {
+    const auto circle = graphs.add("x^2 + y^2 = 4").id();
+    graphs.add("(2cos(t) + 1, 2sin(t))");  // a closed loop: t = 0 and 2π are one point
+    scene.update(graphs, transform);
+
+    std::vector<Vec2d> ofCircle;
+    std::vector<Vec2d> ofLoop;
+    for (const auto& point : between(scene, false)) {
+        (point.first == circle ? ofCircle : ofLoop).push_back(point.coordinates);
+    }
+    std::ranges::sort(ofCircle, inOrder);
+    std::ranges::sort(ofLoop, inOrder);
+    expectPoints(ofCircle, {{-2.0, 0.0}, {0.0, -2.0}, {0.0, 2.0}, {2.0, 0.0}});
+    const double v = std::sqrt(3.0);
+    expectPoints(ofLoop, {{-1.0, 0.0}, {0.0, -v}, {0.0, v}, {3.0, 0.0}});
+}
+
+TEST_F(SceneTest, CurveIntersectionsSkipPoles) {
+    // 1/x − y changes sign across x = 0 without reaching zero there: the
+    // hyperbola crosses neither axis, and y = −x does not meet it (x² = −1).
+    graphs.add("1/x - y = 0");
+    graphs.add("y = -x");
+    scene.update(graphs, transform);
+    EXPECT_TRUE(meetingPoints(scene).empty());
+    for (const auto& point : between(scene, false)) EXPECT_EQ(point.first, graphs[1].id());
+}
+
+TEST_F(SceneTest, CurveIntersectionsFollowTheBasis) {
+    basis = Basis::make({1.0, 0.35}, {-0.45, 1.0}).value();
+    graphs.add("x^2 + y^2 = 2");
+    graphs.add("(t, t)").setRange({-3.0, 3.0});
+    scene.update(graphs, transform);
+    expectPoints(meetingPoints(scene), {{-1.0, -1.0}, {1.0, 1.0}});
 }

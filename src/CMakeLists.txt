@@ -40,6 +40,7 @@ add_library(gc_plot STATIC
     plot/CurveSampler.cpp
     plot/ImplicitCurve.cpp
     plot/Intersections.cpp
+    plot/CurveIntersections.cpp
     plot/Scene.cpp
     plot/Picking.cpp
     plot/Polyline.cpp
