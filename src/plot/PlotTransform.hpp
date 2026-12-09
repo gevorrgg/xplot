@@ -78,6 +78,10 @@ public:
     /// Pixels between the lines v = k and v = k + 1: |det M| / |M·e₁|.
     [[nodiscard]] double pixelsBetweenVLines() const;
 
+    /// How much u and v change from one pixel to the next: what the screen
+    /// can tell apart.
+    [[nodiscard]] Vec2d unitsPerPixel() const { return {1.0 / pixelsBetweenULines(), 1.0 / pixelsBetweenVLines()}; }
+
 private:
     const Viewport& m_viewport;
     const Basis& m_basis;

@@ -1,6 +1,5 @@
 #include "ui/HoverLabel.hpp"
 
-#include "ui/NumberFormat.hpp"
 #include "ui/Theme.hpp"
 #include "ui/widgets/Context.hpp"
 #include "ui/widgets/Style.hpp"
@@ -12,7 +11,7 @@
 
 namespace gc::ui {
 
-void drawHoverLabel(const plot::CurvePoint& point) {
+void drawHoverLabel(const plot::CurvePoint& point, const PointText& coordinates) {
     constexpr ImGuiWindowFlags kFlags =
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
@@ -29,7 +28,7 @@ void drawHoverLabel(const plot::CurvePoint& point) {
                              .borderPixels(px(1.0f))
                              .color(ImGuiCol_Border, point.color ? toImVec4(displayColor(*point.color)) : colors().text);
     if (ImGui::Begin("##hover", nullptr, kFlags)) {
-        Text(std::format("({};  {})", formatNumber(point.coordinates.x), formatNumber(point.coordinates.y))).bold();
+        Text(std::format("({};  {})", coordinates.x, coordinates.y)).bold();
     }
     ImGui::End();
 }

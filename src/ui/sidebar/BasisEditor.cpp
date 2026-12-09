@@ -1,9 +1,9 @@
 #include "ui/sidebar/BasisEditor.hpp"
 
 #include "math/Expression.hpp"
+#include "math/NumberFormat.hpp"
 #include "plot/Palette.hpp"
 #include "ui/AngleFormat.hpp"
-#include "ui/NumberFormat.hpp"
 #include "ui/Theme.hpp"
 #include "ui/widgets/Context.hpp"
 #include "ui/widgets/Widgets.hpp"
@@ -59,7 +59,7 @@ void BasisEditor::draw(plot::AnimatedBasis& basis, bool& showBasisVectors) {
     // det B is the factor by which the basis scales areas; its sign tells
     // whether the plane keeps its orientation or appears mirrored.
     const double det = basis.target().determinant();
-    Text(std::format("det = {}:  areas ×{}, {}", formatNumber(det), formatNumber(std::abs(det)),
+    Text(std::format("det = {}:  areas ×{}, {}", math::formatNumber(det), math::formatNumber(std::abs(det)),
                      det > 0.0 ? "orientation kept" : "mirrored"))
         .muted()
         .wrapped();

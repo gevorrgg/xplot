@@ -1,36 +1,12 @@
 #include "plot/GridSpacing.hpp"
 
-#include "math/Formatter.hpp"
+#include "math/NumberFormat.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <format>
 
 namespace gc::plot {
-namespace {
-
-constexpr std::string_view kMinus = "−";
-
-/// Replaces a leading ASCII hyphen with a typographic minus.
-std::string withTypographicMinus(std::string text) {
-    if (!text.empty() && text.front() == '-') text.replace(0, 1, kMinus);
-    return text;
-}
-
-/// `2·10⁶`, `10⁻⁵`, `−5·10⁸`
-std::string scientific(double value) {
-    const int exponent = static_cast<int>(std::floor(std::log10(std::abs(value))));
-    const double mantissa = value / std::pow(10.0, exponent);
-    const std::string power = "10" + math::toSuperscript(std::to_string(exponent)).value_or("");
-
-    std::string mantissaText = std::format("{:.3g}", mantissa);
-    if (mantissaText == "1") return power;
-    if (mantissaText == "-1") return withTypographicMinus("-" + power);
-    return withTypographicMinus(mantissaText + "·" + power);
-}
-
-}  // namespace
 
 GridSpacing chooseGridSpacing(double pixelsPerUnit, double minMajorPixels) {
     const double minStep = minMajorPixels / pixelsPerUnit;
@@ -51,10 +27,13 @@ GridSpacing chooseGridSpacing(double pixelsPerUnit, double minMajorPixels) {
 std::string formatTickLabel(double value, double step) {
     if (std::abs(value) < step * 1e-6) return "0";
 
-    if (step >= 1e5 || step < 1e-4) return scientific(value);
-
-    const int decimals = std::max(0, -static_cast<int>(std::floor(std::log10(step) + 1e-9)));
-    return withTypographicMinus(std::format("{:.{}f}", value, decimals));
+    // A fine grid far from zero numbers ordinary values: 1.00002, not 1.00002·10⁰.
+    const bool tiny = step < 1e-4 && std::abs(value) < 1e-3 * (1.0 - 1e-9);
+    const int stepExponent = math::decimalExponent(step);
+    if (step >= 1e5 || tiny) {
+        return math::formatScientific(value, std::max(0, math::decimalExponent(value) - stepExponent));
+    }
+    return math::formatFixed(value, std::max(0, -stepExponent));
 }
 
 }  // namespace gc::plot

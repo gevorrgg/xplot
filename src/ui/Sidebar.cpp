@@ -167,7 +167,7 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
 }
 
 void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
-                   plot::AnimatedBasis& basis, bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
+                   plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor) {
     advanceReveal(ImGui::GetIO().DeltaTime);
     const ImGuiViewport* screen = ImGui::GetMainViewport();
     // Before the panel: ImGui puts such fixed windows below those already

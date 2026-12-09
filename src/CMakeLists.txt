@@ -18,6 +18,7 @@ add_library(gc_math STATIC
     math/Expression.cpp
     math/ExpressionPool.cpp
     math/Formatter.cpp
+    math/NumberFormat.cpp
 )
 target_include_directories(gc_math PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gc_math PRIVATE muparser::muparser)

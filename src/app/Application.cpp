@@ -12,6 +12,7 @@
 #include "ui/Cursor.hpp"
 #include "ui/Fonts.hpp"
 #include "ui/HoverLabel.hpp"
+#include "ui/PointText.hpp"
 #include "ui/Theme.hpp"
 #include "ui/widgets/Context.hpp"
 
@@ -370,11 +371,11 @@ void Application::renderFrame() {
     // costs nothing.
     m_scene.update(m_graphs, view);
 
-    std::optional<plot::Vec2d> cursor;
+    std::optional<ui::PointText> cursor;
     std::optional<plot::BasisVector> activeHandle = m_drag.vector();
     std::optional<plot::CurvePoint> highlight;
     if (mouseOnPlot) {
-        cursor = view.toCoordinates(mouse);
+        cursor = ui::describePoint(view.toCoordinates(mouse), view.unitsPerPixel());
         if (!m_drag.isPanning() && !activeHandle) activeHandle = basisHandleAt(mouse);
         if (!m_drag.isPanning() && !activeHandle) {
             highlight = plot::findPointNear(m_graphs, m_scene, view, mouse, kPickRadius * m_pixelScale);
@@ -390,7 +391,9 @@ void Application::renderFrame() {
     m_parameters.sync(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
-    if (highlight) ui::drawHoverLabel(*highlight);
+    if (highlight) {
+        ui::drawHoverLabel(*highlight, ui::describePoint(highlight->coordinates, view.unitsPerPixel()));
+    }
 
     m_window.clear(plot::canvasTheme(m_dark.value_or(false)).background);
     // The sidebar may have changed the basis, a formula or a parameter: draw

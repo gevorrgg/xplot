@@ -7,6 +7,7 @@
 #include "plot/GraphList.hpp"
 #include "plot/Parameters.hpp"
 #include "plot/Viewport.hpp"
+#include "ui/PointText.hpp"
 #include "ui/sidebar/BasisEditor.hpp"
 #include "ui/sidebar/FunctionList.hpp"
 #include "ui/widgets/Containers.hpp"
@@ -111,7 +112,7 @@ public:
     /// @param showBasisVectors whether î and ĵ are drawn on the plot.
     /// @param cursor           the point under the mouse in basis coordinates, if any.
     void draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
-              plot::AnimatedBasis& basis, bool& showBasisVectors, std::optional<plot::Vec2d> cursor);
+              plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor);
 
 private:
     void drawHeader();

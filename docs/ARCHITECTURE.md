@@ -25,6 +25,7 @@ code that differs between operating systems.
 | `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses, and runs of unknown letters into one-letter names (`ax` → `a x`). Evaluates nothing. |
 | `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `splitPair()` recognises a parametric curve `(f(t), g(t))`. |
 | `Formatter`  | `toPrettyMath(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
+| `NumberFormat` | Numbers for axis labels and readouts: a real minus sign, `2·10⁻⁵` for `2e-05`, as many digits as asked for. |
 | `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused, with the latest parameter values. |
 
 **Why muparser plus a lexer of our own.** muparser does all the parsing and
@@ -67,7 +68,7 @@ the parameter values are sized once before muparser sees them, and
 | `PlotDrag`     | One mouse drag on the plot, from press to release: pans the camera or moves a basis vector, which snaps to round coordinates. |
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
-| `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
+| `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels, with enough digits to tell neighbours apart. |
 | `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is a jump and breaks the curve. |
 | `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the centre, sign changes across poles (where |F| grows) skipped, segments chained into polylines and closed loops. |
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
@@ -263,6 +264,7 @@ widgets (`ui/sidebar/`).
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
 | `Cursor`       | The pointing hand over every clickable item (text fields keep the I-beam, scrollbars the arrow). |
 | `AngleFormat`  | Angles as editable text: `30`, `pi/6`. |
+| `PointText`    | A point's coordinates as text, with enough digits to tell neighbouring pixels apart at the current zoom. |
 
 **Widgets (`ui/widgets/`).** ImGui is immediate-mode: every frame the code
 calls `ImGui::Button(...)` and learns whether it was clicked. Its styling is a

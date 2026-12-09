@@ -2,6 +2,7 @@ add_executable(gc_tests
     TokenizerTests.cpp
     ExpressionTests.cpp
     FormatterTests.cpp
+    NumberFormatTests.cpp
     ViewportTests.cpp
     GridSpacingTests.cpp
     GraphTests.cpp
