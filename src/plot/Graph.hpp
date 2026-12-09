@@ -28,8 +28,9 @@ struct TRange {
     bool operator==(const TRange&) const = default;
 };
 
-/// What a user typed, compiled and ready to plot: either a function
-/// `y = f(x)` or a parametric curve `(f(t), g(t))`, t ∈ range().
+/// What a user typed, compiled and ready to plot: a function `y = f(x)`, a
+/// parametric curve `(f(t), g(t))`, t ∈ range(), or an implicit curve — an
+/// equation in x and y such as `x^2 + y^2 = 1`.
 ///
 /// Changing the source text recompiles it immediately; the result is
 /// available through isPlottable(), error() and prettyText(). Letters other
@@ -40,6 +41,7 @@ public:
     enum class Kind {
         Function,    ///< y = f(x)
         Parametric,  ///< (x, y) = (f(t), g(t))
+        Implicit,    ///< F(x, y) = G(x, y), compiled as F − G = 0
     };
 
     Graph(GraphId id, std::string source, sf::Color color);
@@ -55,6 +57,7 @@ public:
     /// A function or a parametric curve, as the source reads.
     [[nodiscard]] Kind kind() const { return m_kind; }
     [[nodiscard]] bool isParametric() const { return m_kind == Kind::Parametric; }
+    [[nodiscard]] bool isFunction() const { return m_kind == Kind::Function; }
 
     /// The formula typeset with math glyphs, e.g. `𝑥² − 1`.
     [[nodiscard]] const std::string& prettyText() const { return m_prettyText; }
@@ -77,8 +80,8 @@ public:
     [[nodiscard]] Vec2d evaluatePoint(double t) const;
 
     /// Copies of the function — or of a parametric curve's x(t) (@p part 0)
-    /// and y(t) (part 1) — for evaluating on several threads at once; null
-    /// if it does not compile.
+    /// and y(t) (part 1), or of an implicit curve's F(x, y) − G(x, y) — for
+    /// evaluating on several threads at once; null if it does not compile.
     [[nodiscard]] const math::ExpressionPool* evaluators(std::size_t part = 0) const;
 
     /// Where t runs for a parametric curve.

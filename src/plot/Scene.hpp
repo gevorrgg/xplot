@@ -20,10 +20,10 @@
 
 namespace gc::plot {
 
-/// One function sampled on the scene's grid, or a parametric curve traced.
+/// One function sampled on the scene's grid, or a parametric or implicit curve traced.
 struct SampledCurve {
     std::uint64_t revision = 0;          ///< Graph::revision() it was sampled from
-    std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined; empty for a parametric curve
+    std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined; empty for other curves
     std::vector<ScreenPolyline> pieces;  ///< ready to draw
 };
 
@@ -48,8 +48,9 @@ struct Intersection {
 ///  2. the curves are turned into polylines, one task per curve;
 ///  3. intersections are searched for, one task per pair of functions,
 ///     and the axis crossings — zeros and the value at 0 — one per function.
-/// Parametric curves are traced one task per curve, in place of steps 1–2;
-/// their intersections are not searched for.
+/// Parametric curves are traced one task per curve, and implicit curves one
+/// after another, each on all threads, in place of steps 1–2; neither kind
+/// gets intersections.
 /// update() returns when all of it is done, so reading the scene needs no
 /// synchronisation.
 class Scene {
@@ -83,6 +84,7 @@ private:
     void sampleCurves(std::span<const Graph* const> stale);
     void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
     void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);
+    void traceImplicit(std::span<const Graph* const> stale, const PlotTransform& transform);
     void findAllIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
     [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, std::span<const double> zeros,
                                                               const PlotTransform& transform,

@@ -181,3 +181,21 @@ TEST(SplitPair, IgnoresOtherCommas) {
     EXPECT_FALSE(gc::math::splitPair("(1, 2, 3)"));
     EXPECT_FALSE(gc::math::splitPair("(x + 1)"));
 }
+
+TEST(ExpressionOfXY, EvaluatesAtAPoint) {
+    auto expression = Expression::compileOfXY("x^2 + y^2 - r");
+    ASSERT_TRUE(expression) << expression.error();
+    ASSERT_EQ(expression->parameters().size(), 1u);  // r
+    EXPECT_NEAR((*expression)(3.0, 4.0), 24.0, kTolerance);
+    EXPECT_NEAR(expression->clone()(1.0, 1.0), 1.0, kTolerance);
+}
+
+TEST(SplitEquation, FindsTheSidesButNotComparisons) {
+    const auto sides = gc::math::splitEquation("x^2 + y^2 = 1");
+    ASSERT_TRUE(sides);
+    EXPECT_EQ(sides->first, "x^2 + y^2 ");
+    EXPECT_EQ(sides->second, " 1");
+    EXPECT_FALSE(gc::math::splitEquation("x <= 1"));
+    EXPECT_FALSE(gc::math::splitEquation("x == 1 ? 1 : 0"));
+    EXPECT_FALSE(gc::math::splitEquation("x = y = 1"));
+}

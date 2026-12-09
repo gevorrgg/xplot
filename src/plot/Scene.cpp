@@ -1,5 +1,6 @@
 #include "plot/Scene.hpp"
 
+#include "plot/ImplicitCurve.hpp"
 #include "plot/Intersections.hpp"
 #include "plot/Palette.hpp"
 
@@ -65,14 +66,22 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         return std::ranges::none_of(plotted, [&](const Graph* g) { return g->id() == entry.first; });
     });
 
-    const auto isFunction = [](const Graph* graph) { return !graph->isParametric(); };
+    const auto isFunction = [](const Graph* graph) { return graph->isFunction(); };
     if (!stale.empty()) {
         std::vector<const Graph*> functions;
         std::vector<const Graph*> parametric;
-        for (const Graph* graph : stale) (isFunction(graph) ? functions : parametric).push_back(graph);
+        std::vector<const Graph*> implicit;
+        for (const Graph* graph : stale) {
+            switch (graph->kind()) {
+                case Graph::Kind::Function: functions.push_back(graph); break;
+                case Graph::Kind::Parametric: parametric.push_back(graph); break;
+                case Graph::Kind::Implicit: implicit.push_back(graph); break;
+            }
+        }
         sampleCurves(functions);
         buildPolylines(functions, transform);
         traceParametric(parametric, transform);
+        traceImplicit(implicit, transform);
     }
 
     std::vector<const Graph*> functions;
@@ -137,6 +146,17 @@ void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTrans
         m_curves.at(graph.id()).pieces =
             sampleParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
     });
+}
+
+void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransform& transform) {
+    // One curve at a time, each evaluated in parallel: a curve's grid is
+    // large, and loops nested in a pool task would run on one thread.
+    for (const Graph* graph : stale) {
+        SampledCurve& curve = m_curves[graph->id()];
+        curve.revision = graph->revision();
+        curve.values.clear();
+        curve.pieces = plot::traceImplicit(*graph->evaluators(), transform, m_pool);
+    }
 }
 
 std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, std::span<const double> zeros,

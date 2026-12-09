@@ -56,7 +56,7 @@ the parameter values are sized once before muparser sees them, and
 
 | File | Responsibility |
 |------|----------------|
-| `Graph`        | One function `y = f(x)` or parametric curve `(f(t), g(t))` with its range of t: source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
+| `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compileOfXY`): source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
 | `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap()` keeps the slider and the sweep on min + k·step) and a play state. `sync()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
 | `Palette`      | Curve and canvas colors. |
@@ -68,10 +68,11 @@ the parameter values are sized once before muparser sees them, and
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels. |
 | `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is a jump and breaks the curve. |
+| `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the centre, sign changes across poles (where |F| grows) skipped, segments chained into polylines and closed loops. |
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
 | `Polyline`     | Builds triangles for a thick line with clean joins. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
 | `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → intersection markers → basis vectors → highlighted point. |
 
 **Coordinate systems.** There are three:
@@ -209,7 +210,8 @@ thread helps):
 
 1. every function is cut into chunks of ≥ 256 samples, evaluated in parallel;
 2. polylines are built, one task per function;
-3. parametric curves are traced, one task per curve;
+3. parametric curves are traced, one task per curve; implicit curves one at a
+   time, each with its grid evaluated on all threads;
 4. intersections are found, one task per pair of functions, and the axis
    crossings — zeros (a meeting with v = 0, found like an intersection) and the
    value at u = 0 — one task per function. Parametric curves have none.

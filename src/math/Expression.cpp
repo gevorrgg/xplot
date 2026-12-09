@@ -5,6 +5,7 @@
 #include <muParser.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <format>
@@ -101,8 +102,8 @@ bool wouldMerge(const Token& left, const Token& right) {
 /// an Expression is moved.
 struct Expression::Impl {
     mu::Parser parser;
-    mutable double variable = 0.0;
-    std::string variableName;
+    mutable std::array<double, 2> variables{};  ///< x (or t), and y for a function of x and y
+    std::vector<std::string> variableNames;
     std::vector<std::string> parameterNames;
     std::vector<double> parameterValues;  ///< sized once, before muparser sees it
     std::string syntax;                   ///< the text given to muparser, for clone()
@@ -115,18 +116,24 @@ Expression::~Expression() = default;
 
 std::expected<Expression, std::string> Expression::compile(std::string_view source,
                                                           std::string_view variable) {
-    return compileSyntax(toParserSyntax(source), std::string(variable));
+    return compileSyntax(toParserSyntax(source), {std::string(variable)});
 }
 
-std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax, std::string variable) {
+std::expected<Expression, std::string> Expression::compileOfXY(std::string_view source) {
+    return compileSyntax(toParserSyntax(source), {"x", "y"});
+}
+
+std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax,
+                                                                  std::vector<std::string> variables) {
     auto impl = std::make_unique<Impl>();
 
-    // Parameters: letters that are not the variable, x or y. Collected
+    // Parameters: letters that are not a variable, x or y. Collected
     // before any is defined, so the values never move.
     for (const Token& token : tokenize(syntax)) {
         const std::string& name = token.text;
         const bool parameter = token.kind == TokenKind::Identifier && isParameterName(name) &&
-                               name != variable && name != "x" && name != "y";
+                               std::ranges::find(variables, name) == variables.end() && name != "x" &&
+                               name != "y";
         if (parameter && std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
             impl->parameterNames.push_back(name);
         }
@@ -135,8 +142,10 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
 
     try {
         registerExtensions(impl->parser);
-        impl->variableName = std::move(variable);
-        impl->parser.DefineVar(impl->variableName, &impl->variable);
+        impl->variableNames = std::move(variables);
+        for (std::size_t i = 0; i < impl->variableNames.size(); ++i) {
+            impl->parser.DefineVar(impl->variableNames[i], &impl->variables.at(i));
+        }
         for (std::size_t i = 0; i < impl->parameterNames.size(); ++i) {
             impl->parser.DefineVar(impl->parameterNames[i], &impl->parameterValues[i]);
         }
@@ -153,7 +162,7 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
 Expression Expression::clone() const {
     // The syntax compiled once, so it compiles again: muparser is
     // deterministic. A failure here would be a bug, not a user error.
-    auto copy = compileSyntax(m_impl->syntax, m_impl->variableName);
+    auto copy = compileSyntax(m_impl->syntax, m_impl->variableNames);
     if (!copy) throw std::logic_error("Expression::clone: recompiling failed: " + copy.error());
     copy->m_impl->parameterValues = m_impl->parameterValues;  // same size: the pointers stay valid
     return std::move(*copy);
@@ -166,12 +175,17 @@ double Expression::parameter(std::size_t index) const { return m_impl->parameter
 void Expression::setParameter(std::size_t index, double value) { m_impl->parameterValues.at(index) = value; }
 
 double Expression::operator()(double x) const {
-    m_impl->variable = x;
+    m_impl->variables[0] = x;
     try {
         return m_impl->parser.Eval();
     } catch (const mu::Parser::exception_type&) {
         return std::numeric_limits<double>::quiet_NaN();
     }
+}
+
+double Expression::operator()(double x, double y) const {
+    m_impl->variables[1] = y;
+    return (*this)(x);
 }
 
 std::expected<double, std::string> evaluateConstant(std::string_view source) {
@@ -191,6 +205,21 @@ std::expected<double, std::string> evaluateConstant(std::string_view source) {
 }
 
 // --- Source preprocessing ---------------------------------------------------
+
+std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
+    std::optional<std::size_t> equals;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        if (source[i] != '=') continue;
+        const bool partOfOperator =
+            (i > 0 && std::string_view("<>=!").find(source[i - 1]) != std::string_view::npos) ||
+            (i + 1 < source.size() && source[i + 1] == '=');
+        if (partOfOperator) continue;
+        if (equals) return std::nullopt;  // a = b = c
+        equals = i;
+    }
+    if (!equals) return std::nullopt;
+    return std::pair{source.substr(0, *equals), source.substr(*equals + 1)};
+}
 
 std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source) {
     const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };

@@ -1,6 +1,7 @@
 #include "plot/Graph.hpp"
 
 #include "math/Formatter.hpp"
+#include "math/Tokenizer.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -65,6 +66,23 @@ void Graph::setParameters(const std::function<double(const std::string&)>& value
     if (changed) ++m_revision;
 }
 
+namespace {
+
+/// True if @p source is `y = …` or `f(x) = …` with no y on the right: an
+/// explicit function, not an equation in x and y.
+bool isFunctionDefinition(std::string_view source, std::string_view rhs) {
+    if (math::stripDefinitionPrefix(source).size() == source.size()) return false;
+    return std::ranges::none_of(math::tokenize(rhs), [](const math::Token& token) {
+        return token.kind == math::TokenKind::Identifier && token.text == "y";
+    });
+}
+
+bool isBlankText(std::string_view text) {
+    return std::ranges::all_of(text, [](unsigned char c) { return std::isspace(c) != 0; });
+}
+
+}  // namespace
+
 void Graph::compile() {
     ++m_revision;
     m_parts.clear();
@@ -75,18 +93,29 @@ void Graph::compile() {
 
     if (isBlank()) return;
 
-    // (f(t), g(t)) is a parametric curve; anything else a function of x.
-    std::vector<std::string_view> sources{m_source};
+    // (f(t), g(t)) is a parametric curve; an equation in x and y an implicit
+    // curve; anything else — `y = …` included — a function of x.
+    std::vector<std::string> sources{m_source};
     std::string_view variable = "x";
+    const auto equation = math::splitEquation(m_source);
     if (const auto pair = math::splitPair(m_source)) {
         m_kind = Kind::Parametric;
-        sources = {pair->first, pair->second};
+        sources = {std::string(pair->first), std::string(pair->second)};
         variable = "t";
+    } else if (equation && !isFunctionDefinition(m_source, equation->second)) {
+        m_kind = Kind::Implicit;
+        if (isBlankText(equation->first) || isBlankText(equation->second)) {
+            m_error = "Both sides of the equation are needed";
+            return;
+        }
+        m_prettyText = math::toPrettyMath(equation->first) + " = " + math::toPrettyMath(equation->second);
+        sources = {"(" + std::string(equation->first) + ")-(" + std::string(equation->second) + ")"};
     }
 
     std::vector<Part> parts;
-    for (const std::string_view source : sources) {
-        auto compiled = math::Expression::compile(source, variable);
+    for (const std::string& source : sources) {
+        auto compiled = m_kind == Kind::Implicit ? math::Expression::compileOfXY(source)
+                                                 : math::Expression::compile(source, variable);
         if (!compiled) {
             m_error = std::move(compiled.error());
             return;

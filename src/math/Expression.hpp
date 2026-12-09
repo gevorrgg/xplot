@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file Expression.hpp
-/// @brief A compiled function of one variable `x`, backed by muparser.
+/// @brief A compiled function of `x` (or `t`, or `x` and `y`), backed by muparser.
 
 #include <expected>
 #include <memory>
@@ -38,12 +38,20 @@ public:
     [[nodiscard]] static std::expected<Expression, std::string> compile(std::string_view source,
                                                                         std::string_view variable = "x");
 
+    /// Compiles @p source as a function of two variables, `x` and `y`: the
+    /// left side F of an implicit curve F(x, y) = 0. Evaluate it with the
+    /// two-argument call operator.
+    [[nodiscard]] static std::expected<Expression, std::string> compileOfXY(std::string_view source);
+
     Expression(Expression&&) noexcept;
     Expression& operator=(Expression&&) noexcept;
     ~Expression();
 
     /// Evaluates the function at @p x. Returns NaN where it is undefined.
     [[nodiscard]] double operator()(double x) const;
+
+    /// Evaluates a function of x and y (see compileOfXY()) at (@p x, @p y).
+    [[nodiscard]] double operator()(double x, double y) const;
 
     /// An independent copy with its own parser state and parameter values.
     [[nodiscard]] Expression clone() const;
@@ -60,7 +68,8 @@ private:
     explicit Expression(std::unique_ptr<Impl> impl);
 
     /// Compiles text already in muparser syntax (see toParserSyntax()).
-    static std::expected<Expression, std::string> compileSyntax(std::string syntax, std::string variable);
+    static std::expected<Expression, std::string> compileSyntax(std::string syntax,
+                                                                std::vector<std::string> variables);
 
     std::unique_ptr<Impl> m_impl;
 };
@@ -69,6 +78,10 @@ private:
 /// functions: `30`, `-pi/6`, `2pi/3`, `sqrt(2)/2`. Fails with a readable
 /// message if it does not compile, depends on x, or is not finite.
 [[nodiscard]] std::expected<double, std::string> evaluateConstant(std::string_view source);
+
+/// If @p source is an equation `a = b` — one `=` that is not part of `<=`,
+/// `>=`, `==` or `!=` — returns its two sides; otherwise std::nullopt.
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source);
 
 /// If @p source is a pair `(a, b)` — a parametric curve `(f(t), g(t))` —
 /// returns its two parts; otherwise std::nullopt.

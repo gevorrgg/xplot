@@ -47,14 +47,14 @@ std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const Plot
     return best;
 }
 
-std::optional<CurvePoint> findParametricPointNear(const GraphList& graphs, const Scene& scene,
+std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Scene& scene,
                                                   const PlotTransform& transform, sf::Vector2f cursor,
                                                   float maxDistance) {
     std::optional<CurvePoint> best;
     float bestDistance = maxDistance;
 
     for (const Graph& graph : graphs) {
-        if (!graph.isPlottable() || !graph.isParametric()) continue;
+        if (!graph.isPlottable() || graph.isFunction()) continue;
         const SampledCurve* curve = scene.curve(graph.id());
         if (curve == nullptr) continue;
 
@@ -102,7 +102,7 @@ std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& sc
     // The closer of the nearest function point and the nearest curve point.
     std::optional<CurvePoint> best = findCurvePointNear(graphs, transform, cursor, maxDistance);
     const float reach = best ? (best->screen - cursor).length() : maxDistance;
-    if (auto point = findParametricPointNear(graphs, scene, transform, cursor, reach)) best = point;
+    if (auto point = findTracedPointNear(graphs, scene, transform, cursor, reach)) best = point;
     return best;
 }
 

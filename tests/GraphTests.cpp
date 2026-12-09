@@ -112,3 +112,28 @@ TEST(Graph, ChangingTheRangeOfTChangesTheRevision) {
     EXPECT_NE(graph.revision(), revision);
     EXPECT_EQ(graph.range().min, -1.0);
 }
+
+TEST(Graph, EquationInXAndYIsAnImplicitCurve) {
+    const Graph circle(1, "x^2 + y^2 = 1", sf::Color::Red);
+    ASSERT_TRUE(circle.isPlottable()) << circle.error();
+    EXPECT_EQ(circle.kind(), Graph::Kind::Implicit);
+    EXPECT_EQ(circle.prettyText(), "\U0001D465² + \U0001D466² = 1");
+
+    const auto f = circle.evaluators()->acquire();
+    EXPECT_NEAR(f(0.6, 0.8), 0.0, 1e-12);  // left side minus right side
+
+    EXPECT_EQ(Graph(2, "x = 3", sf::Color::Red).kind(), Graph::Kind::Implicit);
+    EXPECT_EQ(Graph(3, "y^2 = x", sf::Color::Red).kind(), Graph::Kind::Implicit);
+}
+
+TEST(Graph, YEqualsAFunctionOfXStaysAFunction) {
+    EXPECT_EQ(Graph(1, "y = x^2", sf::Color::Red).kind(), Graph::Kind::Function);
+    EXPECT_EQ(Graph(2, "f(x) = x^2", sf::Color::Red).kind(), Graph::Kind::Function);
+    EXPECT_EQ(Graph(3, "y = x + y/2", sf::Color::Red).kind(), Graph::Kind::Implicit);
+}
+
+TEST(Graph, EquationNeedsBothSides) {
+    const Graph graph(1, "x^2 + y^2 =", sf::Color::Red);
+    EXPECT_FALSE(graph.isPlottable());
+    EXPECT_FALSE(graph.error().empty());
+}

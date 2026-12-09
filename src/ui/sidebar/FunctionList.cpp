@@ -78,7 +78,10 @@ void drawFormulaPreview(plot::Graph& graph) {
         return;
     }
 
-    const std::string_view lhs = graph.isParametric() ? kMathXY : kMathY;
+    // An implicit curve is an equation already; the others get their left side.
+    std::string_view lhs = kMathY;
+    if (graph.isParametric()) lhs = kMathXY;
+    if (graph.kind() == plot::Graph::Kind::Implicit) lhs = {};
     Text(std::string(lhs) + graph.prettyText())
         .math()
         .color(graph.isVisible() ? palette::kText : palette::kTextMuted)

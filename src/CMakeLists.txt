@@ -38,6 +38,7 @@ add_library(gc_plot STATIC
     plot/LineClipping.cpp
     plot/GridSpacing.cpp
     plot/CurveSampler.cpp
+    plot/ImplicitCurve.cpp
     plot/Intersections.cpp
     plot/Scene.cpp
     plot/Picking.cpp

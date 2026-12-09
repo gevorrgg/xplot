@@ -160,7 +160,7 @@ TEST_F(SceneTest, PicksPointsOnParametricCurves) {
     scene.update(graphs, transform);
 
     const sf::Vector2f top = transform.toScreen({0.0, 2.0});
-    const auto picked = gc::plot::findParametricPointNear(graphs, scene, transform, top + sf::Vector2f(1.0f, -4.0f));
+    const auto picked = gc::plot::findTracedPointNear(graphs, scene, transform, top + sf::Vector2f(1.0f, -4.0f));
     ASSERT_TRUE(picked);
     EXPECT_NEAR(picked->coordinates.length(), 2.0, 0.02);
     EXPECT_NEAR(picked->coordinates.y, 2.0, 0.02);
@@ -214,4 +214,45 @@ TEST_F(SceneTest, PointingPrefersMarkersThenTheClosestCurve) {
     ASSERT_TRUE(point);
     EXPECT_EQ(point->graph, graphs[1].id());
     EXPECT_NEAR(point->coordinates.y, 1.0, 1e-3);
+}
+
+TEST_F(SceneTest, TracesImplicitCurvesAsClosedLoops) {
+    const auto id = graphs.add("x^2 + y^2 = 4").id();
+    scene.update(graphs, transform);
+
+    const auto* curve = scene.curve(id);
+    ASSERT_NE(curve, nullptr);
+    ASSERT_EQ(curve->pieces.size(), 1u);
+    const auto& loop = curve->pieces[0];
+    EXPECT_GT(loop.size(), 50u);
+    EXPECT_EQ(loop.front(), loop.back());  // closed
+    for (const sf::Vector2f point : loop) EXPECT_NEAR(viewport.toWorld(point).length(), 2.0, 2e-3);
+}
+
+TEST_F(SceneTest, ImplicitCurvesSkipPoles) {
+    // x·y = 1 is a hyperbola; written as y = 1/x … as an equation in x and y
+    // its left side minus right side, 1/x − y, changes sign across x = 0.
+    const auto id = graphs.add("1/x - y = 0").id();
+    scene.update(graphs, transform);
+    const auto* curve = scene.curve(id);
+    ASSERT_NE(curve, nullptr);
+    EXPECT_EQ(curve->pieces.size(), 2u);  // the two branches, nothing along x = 0
+    for (const auto& piece : curve->pieces) {
+        for (const sf::Vector2f point : piece) {
+            const Vec2d world = viewport.toWorld(point);
+            EXPECT_GT(std::abs(world.x), 0.1);
+        }
+    }
+}
+
+TEST_F(SceneTest, ImplicitCurvesFollowTheBasis) {
+    basis = Basis::make({1.0, 0.5}, {-0.5, 1.0}).value();
+    const auto id = graphs.add("x^2 + y^2 = 1").id();
+    scene.update(graphs, transform);
+    const auto* curve = scene.curve(id);
+    ASSERT_NE(curve, nullptr);
+    ASSERT_FALSE(curve->pieces.empty());
+    for (const sf::Vector2f point : curve->pieces[0]) {
+        EXPECT_NEAR(transform.toCoordinates(point).length(), 1.0, 3e-3);
+    }
 }

@@ -31,9 +31,9 @@ struct CurvePoint {
                                                            sf::Vector2f cursor,
                                                            float maxDistance = 10.0f);
 
-/// The same for the visible parametric curves, found on their traced
-/// polylines in @p scene.
-[[nodiscard]] std::optional<CurvePoint> findParametricPointNear(const GraphList& graphs, const Scene& scene,
+/// The same for the visible parametric and implicit curves, found on their
+/// traced polylines in @p scene.
+[[nodiscard]] std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Scene& scene,
                                                                 const PlotTransform& transform,
                                                                 sf::Vector2f cursor,
                                                                 float maxDistance = 10.0f);

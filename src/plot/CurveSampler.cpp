@@ -1,5 +1,7 @@
 #include "plot/CurveSampler.hpp"
 
+#include "plot/ImplicitCurve.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -191,6 +193,7 @@ std::vector<ScreenPolyline> buildPolylines(const SampleGrid& grid, std::span<con
 }
 
 std::vector<ScreenPolyline> sampleCurve(const Graph& graph, const PlotTransform& transform) {
+    if (graph.kind() == Graph::Kind::Implicit) return traceImplicit(*graph.evaluators(), transform);
     if (graph.isParametric()) {
         return sampleParametric([&graph](double t) { return graph.evaluatePoint(t); }, graph.range(), transform);
     }

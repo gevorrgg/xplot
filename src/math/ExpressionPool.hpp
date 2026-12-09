@@ -31,6 +31,8 @@ public:
 
         /// Evaluates the function at @p x (NaN where undefined).
         [[nodiscard]] double operator()(double x) const { return (*m_expression)(x); }
+        /// Evaluates a function of x and y at (@p x, @p y).
+        [[nodiscard]] double operator()(double x, double y) const { return (*m_expression)(x, y); }
 
     private:
         friend class ExpressionPool;
