@@ -46,7 +46,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>⚡ Native and fast</h3>
-      C++23 on all CPU cores, pixel-sharp on Retina and 4K, in any basis î, ĵ.
+      C++23 on all CPU cores, pixel-sharp on Retina and 4K, light or dark, in any basis î, ĵ.
     </td>
   </tr>
 </table>
@@ -93,14 +93,26 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
+      <img src="docs/screenshots/dark.png" alt="XPlot in the dark theme">
+      <br><sub>The same graphs in the dark theme</sub>
+      <h3>Dark theme</h3>
+      Follows the system's appearance and switches with it. The moon / sun button in the
+      top right corner overrides it: the dark theme spreads from the button in a circle
+      with a soft shadow, and the light one pulls it back in. The button fades a few
+      seconds after the start — move the mouse into the corner to bring it back.
+    </td>
+    <td width="50%" valign="top">
       <img src="docs/screenshots/focus.png" alt="The plot with the sidebar hidden">
       <br><sub>The sidebar hidden with <code>Cmd+B</code></sub>
       <h3>Focus on the plot</h3>
-      On macOS the sidebar floats as a rounded island with the plot showing through; on
-      Windows and Linux it is docked to the window edge. It slides away with
-      <code>Cmd+B</code> / <code>Ctrl+B</code>.
+      On macOS the sidebar floats as a rounded island with the plot showing through and
+      holds the window buttons in its corner, as in System Settings; on Windows and Linux
+      it is docked to the window edge. It slides away with <code>Cmd+B</code> /
+      <code>Ctrl+B</code>.
     </td>
-    <td width="50%" valign="top">
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
       <h3>And also</h3>
       <ul>
         <li><b>Intersections</b> of any two curves — functions, parametric or implicit — are marked, and so are their crossings with the axes, in the graph's color; hover one to read its coordinates.</li>
@@ -297,7 +309,9 @@ cmake --build build --target docs
 | Zoom                     | mouse wheel or trackpad pinch (around the cursor), `+` / `−` keys, or the `+` / `−` buttons (hold to repeat) |
 | Zoom only X / only Y     | on a macOS trackpad, spread or pinch the fingers sideways / up and down; diagonally zooms both |
 | Back to the origin       | `Home` or the "Reset" button                     |
-| Hide / show the sidebar  | `Cmd+B` on macOS, `Ctrl+B` elsewhere, or the sidebar icon in its header (and in the corner while hidden) |
+| Dark / light theme       | follows the system; or the moon / sun button in the top right corner — it fades a few seconds after the start and comes back when the mouse is near the corner |
+| Hide / show the sidebar  | `Cmd+B` on macOS, `Ctrl+B` elsewhere, or the sidebar icon at the top of the panel (next to the window buttons on macOS, in the corner elsewhere, while hidden) |
+| Move the window (macOS)  | drag an empty part of the strip along the top; double-click it to zoom (or minimise, as set in System Settings) |
 | Change the basis         | drag the tip of î or ĵ (it clicks onto round values when close to one; hold `Shift` to move freely), or edit them under "Coordinate basis" |
 | Standard basis again     | "Standard" under "Coordinate basis"              |
 | Rotate the plane         | type an angle next to "Rotate" (`30`, `-45`, `pi/6`), pick ° or rad, press "Rotate" or Enter; positive is counter-clockwise |
@@ -335,10 +349,10 @@ xplot/
 │   └── CompilerWarnings.cmake  strict warnings for the project's own targets
 ├── src/
 │   ├── main.cpp                entry point
-│   ├── app/                    window, main loop, asset lookup
+│   ├── app/                    window, main loop, asset lookup, theme transition
 │   ├── concurrency/            thread pool (gc_concurrency)
 │   ├── math/                   parsing, evaluation, pretty-printing (gc_math)
-│   ├── platform/               OS-specific code, one file per OS: display scale, pinch, dialogs (gc_platform)
+│   ├── platform/               OS-specific code, one file per OS: display scale, pinch, dialogs, appearance (gc_platform)
 │   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
 │   └── ui/                     Dear ImGui interface (gc_ui): widgets/ (Button, Text, Style, Card…),
 │                               sidebar/ (its sections), theme, fonts
