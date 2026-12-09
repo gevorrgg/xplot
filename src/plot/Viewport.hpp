@@ -57,6 +57,9 @@ public:
     /// The scale reset() returns to on both axes, in physical pixels per unit.
     [[nodiscard]] double defaultScale() const { return m_defaultScale; }
 
+    /// Physical pixels per logical point.
+    [[nodiscard]] double pixelScale() const { return m_defaultScale / kDefaultScale; }
+
     /// The window moved to a screen with another pixel scale: everything
     /// keeps its size in logical points. Set the new canvas afterwards.
     void setPixelScale(double pixelScale);

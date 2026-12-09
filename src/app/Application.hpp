@@ -13,11 +13,11 @@
 #include "plot/AnimatedBasis.hpp"
 #include "plot/GraphList.hpp"
 #include "plot/Parameters.hpp"
+#include "plot/PlotDrag.hpp"
 #include "plot/PlotRenderer.hpp"
 #include "plot/PlotTransform.hpp"
 #include "plot/Scene.hpp"
 #include "plot/Viewport.hpp"
-#include "ui/Fonts.hpp"
 #include "ui/ImGuiSession.hpp"
 #include "ui/Sidebar.hpp"
 #include "ui/ThemeSwitch.hpp"
@@ -56,11 +56,6 @@ private:
     void processEvents();
     void handlePlotInput(const sf::Event& event);
     void handlePinch(const platform::Pinch& pinch);
-    void dragBasisVector(plot::BasisVector which, sf::Vector2f mouse);
-
-    /// Pulls @p tip (world coordinates) onto a round coordinate when it is
-    /// within a few pixels of one, per axis; elsewhere it moves freely.
-    [[nodiscard]] plot::Vec2d snapToRoundValues(plot::Vec2d tip) const;
     void onResize(sf::Vector2u size);
     void renderFrame();
 
@@ -72,14 +67,13 @@ private:
     /// How often to draw now.
     [[nodiscard]] FrameScheduler::Pace pace(double now) const;
 
-    /// Rebuilds everything sized in pixels if the window is now on a display
-    /// with another scale. Not from inside the system's own loops: it resizes
-    /// the window. True if the scale changed.
-    bool followDisplayScale();
+    /// Hands m_pixelScale to everything sized in pixels, rebuilding the fonts:
+    /// the only list of what depends on it. Call between frames.
+    void applyPixelScale();
 
-    /// Sets the smallest size the window can get, in logical points but never
-    /// more than @p most physical pixels.
-    void setMinimumSize(sf::Vector2u most);
+    /// Adapts the window and the interface if the window is now on a display
+    /// with another scale. True if it is.
+    bool followDisplayScale();
 
     /// Draws a frame from inside the system's own loop while the window is
     /// being resized (platform::LiveResize).
@@ -119,7 +113,6 @@ private:
     sf::Vector2u m_drawnSize;       ///< the size the view and the canvas were last set for
     ui::ImGuiSession m_imgui;  // must be created after the window, destroyed before it
     platform::PinchGestureSource m_pinch;
-    ui::Fonts m_fonts;
     ui::Sidebar m_sidebar;
     ui::ThemeSwitch m_themeSwitch;
     bool m_systemDark = false;   ///< the system's appearance in the last frame
@@ -137,9 +130,7 @@ private:
     plot::Scene m_scene{m_threads};
     bool m_showBasisVectors = false;  ///< î and ĵ on the plot; off until asked for
 
-    std::optional<sf::Vector2f> m_dragAnchor;           ///< last mouse position while panning
-    std::optional<plot::BasisVector> m_draggedVector;   ///< basis vector being dragged
-    sf::Vector2f m_grabOffset;  ///< from the mouse to the dragged tip, so the tip does not jump
+    plot::PlotDrag m_drag{m_viewport, m_basis};
     FrameScheduler m_scheduler;
     double m_nextLook = 0.0;  ///< when surroundingsChanged() asks the system again
     sf::Clock m_frameClock;

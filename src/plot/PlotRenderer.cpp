@@ -77,8 +77,7 @@ ScreenLine gridLine(const PlotTransform& transform, bool constantU, double value
 
 }  // namespace
 
-PlotRenderer::PlotRenderer(const std::filesystem::path& labelFont, float pixelScale)
-    : m_font(labelFont), m_pixelScale(pixelScale) {}
+PlotRenderer::PlotRenderer(const std::filesystem::path& labelFont) : m_font(labelFont) {}
 
 sf::Text PlotRenderer::makeLabel(const std::string& utf8, sf::Color color, float size) const {
     // Glyphs are rasterised at the physical size, so labels stay sharp on

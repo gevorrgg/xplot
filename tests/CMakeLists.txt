@@ -9,13 +9,14 @@ add_executable(gc_tests
     LinearAlgebraTests.cpp
     BasisTests.cpp
     PlotTransformTests.cpp
+    PlotDragTests.cpp
     ConcurrencyTests.cpp
     IntersectionTests.cpp
     SceneTests.cpp
     ParametersTests.cpp
     FrameTimerTests.cpp
     FrameSchedulerTests.cpp
-    DisplayScaleTests.cpp
+    WindowSizingTests.cpp
     ThemeTransitionTests.cpp
     UiTests.cpp
     ${PROJECT_SOURCE_DIR}/src/app/ThemeTransition.cpp  # part of the app, not of a library
