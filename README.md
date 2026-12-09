@@ -1,58 +1,133 @@
-# XPlot
+<p align="center">
+  <img src="packaging/icons/icon-256.png" width="128" alt="XPlot icon">
+</p>
 
-An interactive function plotter written in C++23. Type functions on the keyboard,
-see them typeset in a proper math font, and plot as many as you like — each in its
-own color.
+<h1 align="center">XPlot</h1>
 
-![XPlot on macOS: several graphs with their intersections marked](docs/screenshots/overview.png)
+<p align="center">
+  <b>A fast, native graphing calculator for the desktop.</b><br>
+  Type a formula, see it typeset and plotted instantly — functions, parametric and implicit curves, in any basis.
+</p>
 
-| ![The plane drawn in a custom basis î, ĵ](docs/screenshots/basis.png) | ![The sidebar hidden with Cmd+B](docs/screenshots/focus.png) |
-|:---:|:---:|
-| Any basis: the grid and the graphs follow î and ĵ | The sidebar hidden with `Cmd+B` |
+<p align="center">
+  <img alt="C++23" src="https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat-square&logo=cplusplus&logoColor=white">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-555?style=flat-square">
+  <a href="https://github.com/gevorrgg/xplot/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/gevorrgg/xplot/build.yml?branch=main&style=flat-square&label=build"></a>
+  <a href="https://github.com/gevorrgg/xplot/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/gevorrgg/xplot?style=flat-square&color=2ea44f"></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#download">Download</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#formula-syntax">Formula syntax</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/overview.png" width="100%" alt="XPlot on macOS: a function with parameters, a parametric curve and a circle, with their intersections marked">
+  <br>
+  <sub>A function with parameters, a parametric curve and an implicit circle — every intersection and axis crossing marked.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <h3>✍️ Typeset formulas</h3>
+      Type <code>sqrt(abs(x))</code>, read √|𝑥| — set in STIX Two Math as you type, with clear error messages.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🎚️ Live parameters</h3>
+      Any extra letter becomes a slider. Drag it, set a step, or press ▶ to animate.
+    </td>
+    <td width="25%" valign="top">
+      <h3>➰ Every kind of curve</h3>
+      <code>y = f(x)</code>, <code>(x(t), y(t))</code> and equations like <code>x² + y² = 1</code>.
+    </td>
+    <td width="25%" valign="top">
+      <h3>⚡ Native and fast</h3>
+      C++23 on all CPU cores, pixel-sharp on Retina and 4K, in any basis î, ĵ.
+    </td>
+  </tr>
+</table>
 
 ## Features
 
-- **Keyboard input** with instant plotting.
-- **Typeset formulas** in STIX Two Math: `x^2 - 2*x` → 𝑥² − 2𝑥,
-  `sqrt(abs(x))` → √|𝑥|, `x <= 1` → 𝑥 ≤ 1.
-- **Multiple graphs** at once, each with its own palette color.
-  Click the eye to hide or show a graph, click the color dot to change its color.
-- **Parameters with sliders**: any other letter is a parameter — type
-  `a sin(bx) + c` and sliders for 𝑎, 𝑏 and 𝑐 appear. Drag them, type a value,
-  the bounds or a step (the slider then moves by whole steps), or press ▶ to
-  sweep a parameter back and forth.
-- **Parametric curves**: `(cos(3t), sin(2t))` draws the curve traced by
-  (𝑥(𝑡), 𝑦(𝑡)) for 𝑡 from 0 to 2π, or any range you type under it.
-- **Implicit curves**: an equation in x and y — `x^2 + y^2 = 4`,
-  `y^2 = x^3 - x`, `sin(x) = cos(y)` — draws every point where both sides are
-  equal, closed loops and separate branches included. `y = …` without y on the
-  right stays an ordinary function.
-- **Clear error messages**: "Missing closing parenthesis", "Unknown name 'foo'".
-- **Exponential zoom** around the cursor — mouse wheel, trackpad pinch, keys or
-  buttons — and drag to pan. On a macOS trackpad, spreading the fingers
-  sideways zooms only X, up and down only Y, diagonally both; the grid adapts
-  to each axis.
-- **Intersections** of the graphs are marked with rings, and so are the points
-  where a function crosses the axes — its zeros and its value at 0 — in the
-  function's color; hover one to read its coordinates.
-- **Coordinate readout** when hovering over a curve.
-- **Multithreaded**: curves and intersections are computed on all CPU cores and
-  cached, so a still frame costs nothing.
-- **Smart grid**: 1–2–5 × 10ⁿ steps, labels with just enough precision,
-  scientific notation (`2·10⁶`) at extreme zoom levels.
-- **Native look on macOS**: the sidebar floats as a rounded island with the
-  plot showing through; on Windows and Linux it is docked to the window edge.
-  It slides away with `Cmd+B` / `Ctrl+B` and scrolls smoothly.
-- **Native-resolution rendering** on Retina and 4K screens: the plot, text and
-  formulas are drawn pixel-for-pixel, not upscaled. Set `GC_UI_SCALE=2` to
-  scale the interface on Linux 4K displays, where the scale cannot be detected.
-- **Correct discontinuities**: `tan(x)`, `1/x`, `sqrt(x)` draw no false vertical lines.
-- **Any basis (î, ĵ)**: type the components of î and ĵ, or tick "Show î and ĵ
-  on the plot" and drag the green î and red ĵ arrows, and the grid, the axes and every graph are rebuilt in the new
-  coordinates — y = f(x) is drawn at x·î + f(x)·ĵ. Presets (rotation, shear,
-  60° lattice, stretch, swapped axes) animate smoothly; "Swap x ↔ y" exchanges
-  the current î and ĵ, so a second click turns the plane back. The determinant
-  shows how areas and orientation change.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/parameters.png" alt="Parameter sliders for a quadratic and a sine">
+      <br><sub><code>a x^2 + b x + c</code> and <code>k sin(x)</code> with four sliders</sub>
+      <h3>Parameters with sliders</h3>
+      Any letter other than x is a parameter: type <code>a sin(bx) + c</code> and sliders for
+      𝑎, 𝑏 and 𝑐 appear. Drag them, type a value, the bounds or a step (the slider then
+      moves by whole steps), or press ▶ to sweep a parameter back and forth.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/parametric.png" alt="A three-petal rose and a Lissajous curve">
+      <br><sub>A three-petal rose and a Lissajous figure</sub>
+      <h3>Parametric curves</h3>
+      <code>(cos(3t), sin(2t))</code> draws the curve traced by (𝑥(𝑡), 𝑦(𝑡)) for 𝑡 from 0
+      to 2π, or any range you type under it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/implicit.png" alt="A lemniscate, an elliptic curve and a circle">
+      <br><sub>A lemniscate, <code>y^2 = x^3 - 4x</code> and a circle of radius √𝑟</sub>
+      <h3>Implicit curves</h3>
+      An equation in x and y — <code>x^2 + y^2 = 4</code>, <code>y^2 = x^3 - x</code>,
+      <code>sin(x) = cos(y)</code> — draws every point where both sides are equal, closed
+      loops and separate branches included. <code>y = …</code> without y on the right stays
+      an ordinary function.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/basis.png" alt="The plane drawn in a skewed basis">
+      <br><sub>The grid and every graph follow î and ĵ</sub>
+      <h3>Any basis</h3>
+      Type the components of î and ĵ or drag their arrows, and the grid, the axes and every
+      graph are rebuilt — y = f(x) is drawn at x·î + f(x)·ĵ. Presets (rotation, shear,
+      60° lattice, stretch, swapped axes) animate smoothly; the determinant shows how areas
+      and orientation change.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/focus.png" alt="The plot with the sidebar hidden">
+      <br><sub>The sidebar hidden with <code>Cmd+B</code></sub>
+      <h3>Focus on the plot</h3>
+      On macOS the sidebar floats as a rounded island with the plot showing through; on
+      Windows and Linux it is docked to the window edge. It slides away with
+      <code>Cmd+B</code> / <code>Ctrl+B</code>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>And also</h3>
+      <ul>
+        <li><b>Intersections</b> of any two curves — functions, parametric or implicit — are marked, and so are their crossings with the axes, in the graph's color; hover one to read its coordinates.</li>
+        <li><b>Exponential zoom</b> around the cursor with the wheel, pinch, keys or buttons; on a macOS trackpad a sideways pinch zooms only X, a vertical one only Y.</li>
+        <li><b>Smart grid</b>: 1–2–5 × 10ⁿ steps, labels with just enough precision, <code>2·10⁶</code> at extreme zoom.</li>
+        <li><b>Correct discontinuities</b>: <code>tan(x)</code>, <code>1/x</code>, <code>sqrt(x)</code> draw no false vertical lines.</li>
+        <li><b>Multithreaded and cached</b>: curves and intersections use all CPU cores, and a still frame costs nothing.</li>
+        <li><b>Native resolution</b> on Retina and 4K; set <code>GC_UI_SCALE=2</code> on Linux 4K displays.</li>
+        <li><b>Many graphs</b>, each with its own color — click the dot to change it, the eye to hide it.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+## Download
+
+Ready-made installers for every platform are on the
+[**Releases**](https://github.com/gevorrgg/xplot/releases/latest) page:
+
+| Platform | File |
+|----------|------|
+| macOS 13.3+ (Apple Silicon and Intel) | `XPlot-2.2.0-macOS.dmg` |
+| Windows 10+ | `XPlot-2.2.0-Windows.exe` (installer) or `…-Windows.zip` (portable) |
+| Linux | `xplot-2.2.0-linux-x86_64.run` (any distribution), `.deb`, `.rpm` |
+
+The macOS app is not notarized: the first time, right-click it and choose **Open**.
+See [Desktop app and installers](#desktop-app-and-installers) for details.
 
 ## Quick start
 
