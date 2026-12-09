@@ -30,7 +30,7 @@ constexpr float kEdgeOutside = 6.0f;
 /// The line that highlights the edge: its width in logical points, how long
 /// the mouse must rest on the edge first, so that passing over it does not
 /// flash, and the time to fade.
-constexpr float kEdgeLineWidth = 3.0f;
+constexpr float kEdgeLineWidth = 1.5f;
 constexpr double kEdgeHoverSeconds = 0.3;
 constexpr float kEdgeFadeSeconds = 0.1f;
 
@@ -155,7 +155,7 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
     const float step = io.DeltaTime / kEdgeFadeSeconds;
     m_edgeGlow = std::clamp(m_edgeGlow + (glows ? step : -step), 0.0f, 1.0f);
     if (m_edgeGlow > 0.0f) {
-        ImVec4 color = colors().accent;
+        ImVec4 color = colors().textFaint;  // quiet: a hint, not an accent
         color.w *= m_edgeGlow * revealed();
         const float middle = origin.x + strip.position.x + px(kEdgeInside);
         const float half = px(kEdgeLineWidth) / 2.0f;
