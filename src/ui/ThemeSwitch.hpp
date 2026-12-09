@@ -62,6 +62,11 @@ public:
     /// a change of theme spreads from.
     [[nodiscard]] sf::Vector2f center(sf::Vector2f windowSize) const { return bounds(windowSize).getCenter(); }
 
+    /// True while the button is fading or about to fade.
+    [[nodiscard]] bool isAnimating() const {
+        return m_stay > 0.0 ? !m_mouseNear || m_fade < 1.0 : m_fade > 0.0;
+    }
+
     /// How visible the button is, eased: 0 hidden … 1 fully shown.
     [[nodiscard]] float opacity() const;
 
@@ -76,6 +81,7 @@ private:
     std::optional<bool> m_system;  ///< the system's appearance when last asked
     bool m_dark = false;
     double m_stay = kIntroSeconds;  ///< seconds left before the button fades
+    bool m_mouseNear = false;       ///< the mouse was in the corner in the last frame
     double m_fade = 1.0;            ///< 0 hidden … 1 shown, linear in time
 };
 

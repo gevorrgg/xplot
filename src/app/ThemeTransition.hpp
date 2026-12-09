@@ -67,7 +67,7 @@ private:
 
     std::optional<sf::Shader> m_shader;
     bool m_shaderFailed = false;
-    sf::Texture m_snapshot;
+    std::optional<sf::Texture> m_snapshot;  ///< made on the first capture: a texture needs a GL context
     bool m_ready = false;
     std::optional<double> m_progress;  ///< 0 … 1 while revealing
     Direction m_direction = Direction::Outward;

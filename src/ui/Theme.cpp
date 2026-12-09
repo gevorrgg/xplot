@@ -49,6 +49,7 @@ sf::Color displayColor(sf::Color graphColor) { return plot::adaptToBackground(gr
 
 void applyTheme(float pixelScale) {
     ImGuiStyle& style = ImGui::GetStyle();
+    style = ImGuiStyle();  // ScaleAllSizes() multiplies: start from unscaled sizes
 
     // Geometry: generous padding, soft corners, thin borders.
     style.WindowPadding = {20.0f, 20.0f};
@@ -71,7 +72,7 @@ void applyTheme(float pixelScale) {
     style.SeparatorTextBorderSize = 1.0f;
     style.SeparatorTextPadding = {0.0f, 4.0f};
 
-    setDarkTheme(false);
+    setDarkTheme(g_colors->dark);
 
     style.ScaleAllSizes(pixelScale);
 }

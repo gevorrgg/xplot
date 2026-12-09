@@ -119,7 +119,7 @@
         <li><b>Exponential zoom</b> around the cursor with the wheel, pinch, keys or buttons; on a macOS trackpad a sideways pinch zooms only X, a vertical one only Y.</li>
         <li><b>Smart grid</b>: 1–2–5 × 10ⁿ steps, labels with just enough precision, <code>2·10⁶</code> at extreme zoom.</li>
         <li><b>Correct discontinuities</b>: <code>tan(x)</code>, <code>1/x</code>, <code>sqrt(x)</code> draw no false vertical lines.</li>
-        <li><b>Multithreaded and cached</b>: curves and intersections use all CPU cores, and a still frame costs nothing.</li>
+        <li><b>Multithreaded and cached</b>: curves and intersections use all CPU cores, and a still window draws nothing.</li>
         <li><b>Native resolution</b> on Retina and 4K; set <code>GC_UI_SCALE=2</code> on Linux 4K displays.</li>
         <li><b>Many graphs</b>, each with its own color — click the dot to change it, the eye to hide it.</li>
       </ul>
@@ -311,6 +311,7 @@ cmake --build build --target docs
 | Back to the origin       | `Home` or the "Reset" button                     |
 | Dark / light theme       | follows the system; or the moon / sun button in the top right corner — it fades a few seconds after the start and comes back when the mouse is near the corner |
 | Hide / show the sidebar  | `Cmd+B` on macOS, `Ctrl+B` elsewhere, or the sidebar icon at the top of the panel (next to the window buttons on macOS, in the corner elsewhere, while hidden) |
+| Resize the sidebar       | drag its right edge; far to the left hides it, a double click restores the default width |
 | Move the window (macOS)  | drag an empty part of the strip along the top; double-click it to zoom (or minimise, as set in System Settings) |
 | Change the basis         | drag the tip of î or ĵ (it clicks onto round values when close to one; hold `Shift` to move freely), or edit them under "Coordinate basis" |
 | Standard basis again     | "Standard" under "Coordinate basis"              |
