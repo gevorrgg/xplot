@@ -210,8 +210,9 @@ thread helps):
 1. every function is cut into chunks of ≥ 256 samples, evaluated in parallel;
 2. polylines are built, one task per function;
 3. parametric curves are traced, one task per curve;
-4. intersections are found, one task per pair of functions (parametric
-   curves have none).
+4. intersections are found, one task per pair of functions, and the axis
+   crossings — zeros (a meeting with v = 0, found like an intersection) and the
+   value at u = 0 — one task per function. Parametric curves have none.
 
 A graph's revision changes with its formula, its parameter values and its
 range of t, so moving a slider resamples only the graphs that use it.
@@ -293,9 +294,11 @@ input over the island goes to the panel, not to the plot. Elsewhere the panel
 is docked to the left edge and canvas and focus coincide.
 
 **Hiding the sidebar.** `Sidebar::toggle()` (header button, the corner
-button while hidden, Cmd+B / Ctrl+B) animates a reveal value over 0.25 s with
-smoothstep easing: the panel slides left past the window edge and fades, the
-plot's focus grows by the same amount every frame. `Viewport::setCanvas`
+button while hidden, Cmd+B / Ctrl+B) animates a reveal value over 0.45 s with
+cubic ease-in-out (the same curve both ways, so a toggle mid-way turns the
+panel around where it is): the panel slides left past the window edge while it
+fades out completely, the corner button fades in, and the plot's focus grows
+by the same amount every frame. `Viewport::setCanvas`
 keeps the world → screen mapping when the focus changes — it moves the world
 point at the anchor along with the anchor — so the plot stays still and more
 of it is revealed, instead of sliding by half the panel's width. (A window
@@ -362,7 +365,11 @@ One frame:
    independent) — this smooths the steps between mouse events. Positions that
    would make the vectors parallel are skipped;
    wheel/pinch zoom, `Home`, `+`/`−`.
-2. `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
+2. `FrameTimer` steadies the frame time: with vsync on macOS the measured time
+   alternates around the display's rate (4 ms, 12 ms, … at 120 Hz), and
+   animations advanced by it would move in uneven steps. The average of the
+   last six frames is used instead (capped at 0.1 s after a stall).
+   `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
    and `Parameters::animate(dt)`; `Parameters::sync()` hands the values to the
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the

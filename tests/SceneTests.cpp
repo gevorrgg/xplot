@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 
 using gc::plot::Basis;
@@ -26,6 +27,15 @@ protected:
     GraphList graphs;
     Scene scene{threads};
 };
+
+/// The scene's intersections between two functions, or with the axes.
+std::vector<gc::plot::Intersection> between(const Scene& scene, bool functions) {
+    std::vector<gc::plot::Intersection> result;
+    for (const auto& point : scene.intersections()) {
+        if (point.second.has_value() == functions) result.push_back(point);
+    }
+    return result;
+}
 
 }  // namespace
 
@@ -53,13 +63,14 @@ TEST_F(SceneTest, FindsIntersectionsOfVisibleGraphsOnly) {
     graphs.add("x^2");
     auto& line = graphs.add("x + 2");  // the last one added: the reference stays valid
     scene.update(graphs, transform);
-    ASSERT_EQ(scene.intersections().size(), 1u);
-    EXPECT_NEAR(scene.intersections()[0].coordinates.x, -1.0, 1e-12);
-    EXPECT_NEAR(scene.intersections()[0].coordinates.y, 1.0, 1e-12);
+    const auto meetings = between(scene, true);
+    ASSERT_EQ(meetings.size(), 1u);
+    EXPECT_NEAR(meetings[0].coordinates.x, -1.0, 1e-12);
+    EXPECT_NEAR(meetings[0].coordinates.y, 1.0, 1e-12);
 
     line.setVisible(false);
     scene.update(graphs, transform);
-    EXPECT_TRUE(scene.intersections().empty());
+    EXPECT_TRUE(between(scene, true).empty());
     EXPECT_EQ(scene.curve(line.id()), nullptr);
 }
 
@@ -68,9 +79,10 @@ TEST_F(SceneTest, IntersectionsFollowTheBasis) {
     graphs.add("x + 0.75");  // meet at (−0.5, 0.25) and (1.5, 2.25)
     basis = Basis::make({1.0, -0.5}, {0.0, 1.0}).value();
     scene.update(graphs, transform);
-    ASSERT_EQ(scene.intersections().size(), 2u);
+    const auto meetings = between(scene, true);
+    ASSERT_EQ(meetings.size(), 2u);
     // Still the same coordinates in the basis; on screen they moved.
-    const auto& point = scene.intersections()[1];
+    const auto& point = meetings[1];
     EXPECT_NEAR(point.coordinates.x, 1.5, 1e-12);
     EXPECT_NEAR(point.coordinates.y, 2.25, 1e-12);
     const sf::Vector2f expected = transform.toScreen(point.coordinates);
@@ -130,7 +142,7 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     }
     // Closed: it ends where it starts.
     EXPECT_LT((piece.front() - piece.back()).length(), 0.01f);
-    EXPECT_TRUE(scene.intersections().empty());
+    EXPECT_TRUE(between(scene, true).empty());
 }
 
 TEST_F(SceneTest, BreaksParametricCurvesAtJumps) {
@@ -150,4 +162,36 @@ TEST_F(SceneTest, PicksPointsOnParametricCurves) {
     ASSERT_TRUE(picked);
     EXPECT_NEAR(picked->coordinates.length(), 2.0, 0.02);
     EXPECT_NEAR(picked->coordinates.y, 2.0, 0.02);
+}
+
+TEST_F(SceneTest, MarksWhereFunctionsCrossTheAxes) {
+    const auto id = graphs.add("x^2 - 1").id();
+    scene.update(graphs, transform);
+
+    // Zeros at ±1 and the value −1 at x = 0, in the function's color.
+    auto crossings = between(scene, false);
+    ASSERT_EQ(crossings.size(), 3u);
+    std::ranges::sort(crossings, {}, [](const auto& p) { return p.coordinates.x; });
+    EXPECT_NEAR(crossings[0].coordinates.x, -1.0, 1e-12);
+    EXPECT_EQ(crossings[0].coordinates.y, 0.0);
+    EXPECT_EQ(crossings[1].coordinates, (Vec2d{0.0, -1.0}));
+    EXPECT_NEAR(crossings[2].coordinates.x, 1.0, 1e-12);
+    EXPECT_EQ(crossings[0].first, id);
+    EXPECT_EQ(crossings[0].ring, graphs[0].color());
+}
+
+TEST_F(SceneTest, MarksACrossingAtTheOriginOnce) {
+    graphs.add("sin(x)");
+    scene.update(graphs, transform);
+    // Zeros at −π, 0 and π (the view shows x ∈ [−4, 4]); 0 is also the value at 0.
+    EXPECT_EQ(between(scene, false).size(), 3u);
+}
+
+TEST_F(SceneTest, AxisMarkersFollowTheGraphsColor) {
+    graphs.add("x");
+    scene.update(graphs, transform);
+    graphs[0].setColor(sf::Color::Magenta);
+    scene.update(graphs, transform);
+    ASSERT_FALSE(between(scene, false).empty());
+    EXPECT_EQ(between(scene, false)[0].ring, sf::Color::Magenta);
 }

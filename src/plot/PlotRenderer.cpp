@@ -261,6 +261,7 @@ void PlotRenderer::drawIntersections(sf::RenderTarget& target, const Scene& scen
     marker.setOutlineColor(canvas::kIntersection);
     marker.setOutlineThickness(px(kIntersectionRing));
     for (const Intersection& point : scene.intersections()) {
+        marker.setOutlineColor(point.ring);
         marker.setPosition(point.screen);
         target.draw(marker);
     }

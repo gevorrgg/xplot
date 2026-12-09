@@ -87,7 +87,7 @@ std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f 
         const float distance = (point.screen - cursor).length();
         if (distance <= bestDistance) {
             bestDistance = distance;
-            best = CurvePoint{point.first, canvas::kIntersection, point.coordinates, point.screen,
+            best = CurvePoint{point.first, point.ring, point.coordinates, point.screen,
                               CurvePoint::Kind::Intersection};
         }
     }

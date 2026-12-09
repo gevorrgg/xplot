@@ -3,6 +3,7 @@
 /// @file Application.hpp
 /// @brief The main window and its event loop.
 
+#include "app/FrameTimer.hpp"
 #include "concurrency/ThreadPool.hpp"
 #include "platform/PinchGesture.hpp"
 #include "plot/AnimatedBasis.hpp"
@@ -84,12 +85,13 @@ private:
     plot::Viewport m_viewport;
     plot::AnimatedBasis m_basis;
     plot::Scene m_scene{m_threads};
-    bool m_showBasisVectors = true;
+    bool m_showBasisVectors = false;  ///< î and ĵ on the plot; off until asked for
 
     std::optional<sf::Vector2f> m_dragAnchor;           ///< last mouse position while panning
     std::optional<plot::BasisVector> m_draggedVector;   ///< basis vector being dragged
     sf::Vector2f m_grabOffset;  ///< from the mouse to the dragged tip, so the tip does not jump
     sf::Clock m_frameClock;
+    FrameTimer m_frameTimer;  ///< steadies the time animations advance by
 };
 
 }  // namespace gc

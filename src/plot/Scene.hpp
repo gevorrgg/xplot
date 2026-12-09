@@ -27,12 +27,13 @@ struct SampledCurve {
     std::vector<ScreenPolyline> pieces;  ///< ready to draw
 };
 
-/// A point where two visible functions meet.
+/// A point where two visible functions meet, or where one crosses an axis.
 struct Intersection {
-    Vec2d coordinates;    ///< (u, v) in the current basis
-    sf::Vector2f screen;  ///< position in the window
-    GraphId first;
-    GraphId second;
+    Vec2d coordinates;              ///< (u, v) in the current basis
+    sf::Vector2f screen;            ///< position in the window
+    GraphId first;                  ///< the function (the first of the two)
+    std::optional<GraphId> second;  ///< the other function; none for an axis crossing
+    sf::Color ring;                 ///< marker color: neutral between functions, the function's on an axis
 };
 
 /// The geometry of all visible graphs in the current view.
@@ -45,7 +46,8 @@ struct Intersection {
 ///     each chunk with its own copy of the function (math::ExpressionPool),
 ///     because one muparser instance cannot be used by two threads;
 ///  2. the curves are turned into polylines, one task per curve;
-///  3. intersections are searched for, one task per pair of functions.
+///  3. intersections are searched for, one task per pair of functions,
+///     and the axis crossings — zeros and the value at 0 — one per function.
 /// Parametric curves are traced one task per curve, in place of steps 1–2;
 /// their intersections are not searched for.
 /// update() returns when all of it is done, so reading the scene needs no
@@ -60,7 +62,8 @@ public:
     /// The samples of graph @p id, or null if it is not plotted.
     [[nodiscard]] const SampledCurve* curve(GraphId id) const;
 
-    /// Intersections of every pair of visible functions, inside the canvas.
+    /// Intersections of every pair of visible functions and their crossings
+    /// with the axes, inside the canvas.
     [[nodiscard]] std::span<const Intersection> intersections() const { return m_intersections; }
 
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }
@@ -78,6 +81,9 @@ private:
     void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
     void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);
     void findAllIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
+    [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, std::span<const double> zeros,
+                                                              const PlotTransform& transform,
+                                                              const sf::FloatRect& area) const;
 
     concurrency::ThreadPool* m_pool;
     std::optional<ViewKey> m_view;

@@ -13,6 +13,7 @@ add_executable(gc_tests
     IntersectionTests.cpp
     SceneTests.cpp
     ParametersTests.cpp
+    FrameTimerTests.cpp
     UiTests.cpp
 )
 target_link_libraries(gc_tests PRIVATE gc_ui GTest::gtest_main)  # gc_ui brings gc_plot and gc_math

@@ -37,8 +37,9 @@ public:
     /// Width of the panel in logical points; the plot uses the rest.
     static constexpr float kWidth = 320.0f;
 
-    /// Time to slide in or out, in seconds.
-    static constexpr double kRevealSeconds = 0.25;
+    /// Time to slide in or out, in seconds. The motion eases in and out
+    /// (cubic), so it starts and stops gently.
+    static constexpr double kRevealSeconds = 0.45;
 
     /// Gap between a floating panel and the window edges, in logical points.
     static constexpr float kIslandMargin = 10.0f;

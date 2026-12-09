@@ -1,6 +1,7 @@
 #include "plot/Scene.hpp"
 
 #include "plot/Intersections.hpp"
+#include "plot/Palette.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -78,6 +79,13 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         findAllIntersections(functions, transform);
         m_intersectionInputs = std::move(inputs);
     }
+
+    // A color change does not change the revision: refresh the axis markers.
+    for (Intersection& point : m_intersections) {
+        if (point.second) continue;
+        const auto graph = std::ranges::find(functions, point.first, &Graph::id);
+        if (graph != functions.end()) point.ring = (*graph)->color();
+    }
 }
 
 void Scene::sampleCurves(std::span<const Graph* const> stale) {
@@ -125,6 +133,33 @@ void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTrans
     });
 }
 
+std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, std::span<const double> zeros,
+                                                   const PlotTransform& transform,
+                                                   const sf::FloatRect& area) const {
+    const auto f = graph.evaluators()->acquire();
+    std::vector<Intersection> crossings;
+    const auto add = [&](Vec2d point) {
+        const sf::Vector2f screen = transform.toScreen(point);
+        if (!area.contains(screen)) return;
+        // A zero at u = 0 is also the value at 0: mark it once.
+        for (const Intersection& other : crossings) {
+            if ((other.screen - screen).length() < 1.0f) return;
+        }
+        crossings.push_back({point, screen, graph.id(), std::nullopt, graph.color()});
+    };
+
+    // Zeros: where the function meets the u axis, v = 0.
+    for (const Vec2d point : findIntersections(
+             m_grid, m_curves.at(graph.id()).values, zeros, [&f](double u) { return f(u); },
+             [](double) { return 0.0; })) {
+        add({point.x, 0.0});
+    }
+
+    // The value at 0: where it meets the v axis, u = 0.
+    if (const double v = f(0.0); std::isfinite(v)) add({0.0, v});
+    return crossings;
+}
+
 void Scene::findAllIntersections(std::span<const Graph* const> plotted,
                                  const PlotTransform& transform) {
     std::vector<std::pair<const Graph*, const Graph*>> pairs;
@@ -132,12 +167,18 @@ void Scene::findAllIntersections(std::span<const Graph* const> plotted,
         for (std::size_t b = a + 1; b < plotted.size(); ++b) pairs.emplace_back(plotted[a], plotted[b]);
     }
 
-    std::vector<std::vector<Intersection>> found(pairs.size());
+    // One task per pair, then one per function for its axis crossings.
+    std::vector<std::vector<Intersection>> found(pairs.size() + plotted.size());
     const sf::FloatRect& canvas = transform.viewport().canvas();
     const sf::FloatRect area{canvas.position - sf::Vector2f(kMarkerMargin, kMarkerMargin),
                              canvas.size + sf::Vector2f(2.0f * kMarkerMargin, 2.0f * kMarkerMargin)};
 
-    m_pool->parallelFor(pairs.size(), [&](std::size_t i) {
+    const std::vector<double> zeros(m_grid.count, 0.0);
+    m_pool->parallelFor(found.size(), [&](std::size_t i) {
+        if (i >= pairs.size()) {
+            found[i] = findAxisCrossings(*plotted[i - pairs.size()], zeros, transform, area);
+            return;
+        }
         const auto [first, second] = pairs[i];
         // Leases from two different pools: each thread has its own copies.
         const auto f = first->evaluators()->acquire();
@@ -148,7 +189,9 @@ void Scene::findAllIntersections(std::span<const Graph* const> plotted,
 
         for (const Vec2d point : points) {
             const sf::Vector2f screen = transform.toScreen(point);
-            if (area.contains(screen)) found[i].push_back({point, screen, first->id(), second->id()});
+            if (area.contains(screen)) {
+                found[i].push_back({point, screen, first->id(), second->id(), canvas::kIntersection});
+            }
         }
     });
 

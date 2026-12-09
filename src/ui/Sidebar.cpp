@@ -23,12 +23,16 @@ constexpr float kShowButtonRounding = 9.0f;
 }  // namespace
 
 float Sidebar::revealed() const {
+    // Cubic ease-in-out: slow start, slow finish. The same curve both ways,
+    // so a toggle mid-way turns the panel around where it is.
     const auto t = static_cast<float>(std::clamp(m_reveal, 0.0, 1.0));
-    return t * t * (3.0f - 2.0f * t);  // smoothstep: eases in and out
+    if (t < 0.5f) return 4.0f * t * t * t;
+    const float u = 2.0f - 2.0f * t;
+    return 1.0f - u * u * u / 2.0f;
 }
 
 void Sidebar::advanceReveal(double dtSeconds) {
-    const double step = std::max(0.0, dtSeconds) / kRevealSeconds;
+    const double step = std::clamp(dtSeconds, 0.0, 0.1) / kRevealSeconds;
     m_reveal = std::clamp(m_reveal + (m_shown ? step : -step), 0.0, 1.0);
 }
 
@@ -68,7 +72,8 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::
         .rounding = floating ? kIslandRounding : 0.0f,
         .translucent = floating,  // like a macOS sidebar: the plot shows through
         .shadow = floating,
-        .alpha = 0.25f + 0.75f * revealed(),  // fades a little while sliding
+        // Fades out gradually as it slides away: gone as it leaves the window.
+        .alpha = revealed(),
         .lockContentWidth = true,             // the scroll area reaches into the padding
     });
 
@@ -112,8 +117,10 @@ void Sidebar::drawHeader() {
 }
 
 void Sidebar::drawShowButton() {
-    // Fades in as the panel leaves; a small island of its own.
-    const float alpha = 1.0f - revealed();
+    // Fades in as the panel leaves, mostly near the end; a small island of
+    // its own.
+    const float hidden = 1.0f - revealed();
+    const float alpha = hidden * hidden;
     if (alpha <= 0.0f) return;
 
     const sf::FloatRect box = showButtonBounds();

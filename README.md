@@ -28,8 +28,9 @@ own color.
   buttons — and drag to pan. On a macOS trackpad, spreading the fingers
   sideways zooms only X, up and down only Y, diagonally both; the grid adapts
   to each axis.
-- **Intersections** of the graphs are marked with rings; hover one to read its
-  coordinates.
+- **Intersections** of the graphs are marked with rings, and so are the points
+  where a function crosses the axes — its zeros and its value at 0 — in the
+  function's color; hover one to read its coordinates.
 - **Coordinate readout** when hovering over a curve.
 - **Multithreaded**: curves and intersections are computed on all CPU cores and
   cached, so a still frame costs nothing.
@@ -42,8 +43,8 @@ own color.
   formulas are drawn pixel-for-pixel, not upscaled. Set `GC_UI_SCALE=2` to
   scale the interface on Linux 4K displays, where the scale cannot be detected.
 - **Correct discontinuities**: `tan(x)`, `1/x`, `sqrt(x)` draw no false vertical lines.
-- **Any basis (î, ĵ)**: drag the green î and red ĵ arrows or type their
-  components, and the grid, the axes and every graph are rebuilt in the new
+- **Any basis (î, ĵ)**: type the components of î and ĵ, or tick "Show î and ĵ
+  on the plot" and drag the green î and red ĵ arrows, and the grid, the axes and every graph are rebuilt in the new
   coordinates — y = f(x) is drawn at x·î + f(x)·ĵ. Presets (rotation, shear,
   60° lattice, stretch, swapped axes) animate smoothly; "Swap x ↔ y" exchanges
   the current î and ĵ, so a second click turns the plane back. The determinant

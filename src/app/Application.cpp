@@ -249,7 +249,7 @@ bool Application::isOnPlot(sf::Vector2f position) const {
 }
 
 void Application::renderFrame() {
-    const sf::Time dt = m_frameClock.restart();
+    const sf::Time dt = sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
     ImGui::SFML::Update(m_window, dt);
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
@@ -288,7 +288,10 @@ void Application::renderFrame() {
             }
         }
     }
-    if (activeHandle) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    // The pointing hand over what reacts to the mouse: the tips of î and ĵ,
+    // and intersection markers, whose coordinates appear on hover.
+    const bool overMarker = highlight && highlight->kind == plot::CurvePoint::Kind::Intersection;
+    if (activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
     m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor);
     m_parameters.sync(m_graphs);  // a formula or a slider may have changed
