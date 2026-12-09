@@ -21,6 +21,7 @@ FetchContent_Declare(SFML
     DOWNLOAD_EXTRACT_TIMESTAMP ON
     # Enable native-resolution (Retina / 4K) rendering on macOS.
     PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/SfmlMacHighDpi.cmake
+          COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/SfmlLiveWindowSize.cmake
     SYSTEM
     EXCLUDE_FROM_ALL  # keep their install rules out of our packages
 )

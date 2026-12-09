@@ -3,8 +3,18 @@
 
 #include "platform/DisplayScale.hpp"
 
-namespace gc::platform::detail {
+#include <SFML/Window/VideoMode.hpp>
 
-float nativeDisplayScale(const sf::WindowBase&) { return 1.0f; }
+namespace gc::platform {
 
-}  // namespace gc::platform::detail
+float detail::nativeDisplayScale(const sf::WindowBase&) { return 1.0f; }
+
+sf::Vector2u usableScreenSize(const sf::WindowBase&) { return sf::VideoMode::getDesktopMode().size; }
+
+void centerWindow(sf::WindowBase&) {}
+
+void rescaleWindow(sf::WindowBase&, float) {}
+
+bool minimumSizeIsInPoints() { return false; }
+
+}  // namespace gc::platform

@@ -26,23 +26,32 @@ namespace gc::platform {
 /// where the platform lets an app choose (macOS, Windows 10 and newer).
 void setDarkTitleBar(sf::WindowBase& window, bool dark);
 
-/// The title bar the app draws under (extendIntoTitleBar()), in pixels from
-/// the window's top left.
+/// The title bar the app draws under (extendIntoTitleBar()) as it is now, in
+/// pixels from the window's top left.
 struct TitleBar {
     /// Height of the strip that works as a title bar: pressing on an empty
     /// part of it moves the window (dragWindow()). 0 if there is none.
     float height = 0.0f;
     /// Where the close, minimise and zoom buttons are.
     sf::FloatRect windowButtons;
+
+    bool operator==(const TitleBar&) const = default;
 };
 
 /// Lets the app draw under the title bar, so the strip takes the app's
 /// colors — and changes with them, theme transitions included. On macOS the
 /// title bar becomes transparent over a full-size content view, with the
 /// window buttons inset as in a window with a unified toolbar (macOS Tahoe's
-/// System Settings), so they can sit inside a floating sidebar. Elsewhere
-/// nothing changes and an empty TitleBar is returned.
-[[nodiscard]] TitleBar extendIntoTitleBar(sf::WindowBase& window);
+/// System Settings), so they can sit inside a floating sidebar. In full
+/// screen the toolbar is hidden, as there are no window buttons to inset.
+/// Elsewhere nothing changes.
+void extendIntoTitleBar(sf::WindowBase& window);
+
+/// Where the title bar and the window buttons are now. Empty where the app
+/// does not draw under the title bar, and in full screen, where the buttons
+/// come with the menu bar instead: lay out for it every frame, as the window
+/// enters and leaves full screen.
+[[nodiscard]] TitleBar titleBar(const sf::WindowBase& window);
 
 /// What a press on the title bar does, for a press on the strip the app
 /// draws under: moves the window by dragging, or — on a double click — zooms

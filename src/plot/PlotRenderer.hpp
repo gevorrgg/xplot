@@ -54,6 +54,9 @@ public:
     /// outlive the renderer (kLightCanvas and kDarkCanvas do).
     void setTheme(const CanvasTheme& theme) { m_theme = &theme; }
 
+    /// Physical pixels per logical point from now on.
+    void setPixelScale(float pixelScale) { m_pixelScale = pixelScale; }
+
 private:
     /// A coordinate axis of the basis: u (along î) or v (along ĵ).
     enum class Axis { U, V };

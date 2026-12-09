@@ -3,10 +3,12 @@
 /// @file Application.hpp
 /// @brief The main window and its event loop.
 
+#include "app/FrameScheduler.hpp"
 #include "app/FrameTimer.hpp"
 #include "app/ThemeTransition.hpp"
 #include "concurrency/ThreadPool.hpp"
 #include "platform/Appearance.hpp"
+#include "platform/LiveResize.hpp"
 #include "platform/PinchGesture.hpp"
 #include "plot/AnimatedBasis.hpp"
 #include "plot/GraphList.hpp"
@@ -30,6 +32,9 @@
 namespace gc {
 
 /// Owns the window, the model and the views, and runs the main loop.
+///
+/// Frames are drawn on demand (FrameScheduler): after input and while
+/// something moves, and not at all while the window cannot be seen.
 ///
 /// Each frame: process input → follow the system's light or dark theme →
 /// advance the zoom, basis and parameter animations →
@@ -59,13 +64,41 @@ private:
     void onResize(sf::Vector2u size);
     void renderFrame();
 
+    /// Looks for what changes without an event: the system's theme, the
+    /// window's size, its title bar and the scale of its display. True if
+    /// there is something new to draw.
+    [[nodiscard]] bool surroundingsChanged();
+
+    /// How often to draw now.
+    [[nodiscard]] FrameScheduler::Pace pace(double now) const;
+
+    /// Rebuilds everything sized in pixels if the window is now on a display
+    /// with another scale. Not from inside the system's own loops: it resizes
+    /// the window. True if the scale changed.
+    bool followDisplayScale();
+
+    /// Sets the smallest size the window can get, in logical points but never
+    /// more than @p most physical pixels.
+    void setMinimumSize(sf::Vector2u most);
+
+    /// Draws a frame from inside the system's own loop while the window is
+    /// being resized (platform::LiveResize).
+    void renderWhileResizing() noexcept;
+
+    /// Turns waiting for the screen's refresh on or off, if it is not already.
+    void setVerticalSync(bool enabled);
+
     /// Sets the plot's canvas and focus from the window size and the
     /// sidebar's placement.
-    void updateCanvas();
+    void updateCanvas(plot::Viewport::Keep keep = plot::Viewport::Keep::ScreenPositions);
 
     /// True if a mouse event at @p position belongs to the plot: inside the
     /// canvas, not over the sidebar, and no popup open.
     [[nodiscard]] bool isOnPlot(sf::Vector2f position) const;
+
+    /// Lays the sidebar and the corner buttons out around the window
+    /// buttons, wherever they are now (none in full screen).
+    void updateTitleBar();
 
     /// Follows the system's appearance and the theme button: switches the
     /// interface, the plot and the title bar when the theme changes. A
@@ -83,11 +116,13 @@ private:
     sf::RenderWindow m_window;
     float m_pixelScale;        ///< physical pixels per logical point (2 on Retina / 4K)
     platform::TitleBar m_titleBar;  ///< the title bar drawn under (macOS); empty elsewhere
+    sf::Vector2u m_drawnSize;       ///< the size the view and the canvas were last set for
     ui::ImGuiSession m_imgui;  // must be created after the window, destroyed before it
     platform::PinchGestureSource m_pinch;
     ui::Fonts m_fonts;
     ui::Sidebar m_sidebar;
     ui::ThemeSwitch m_themeSwitch;
+    bool m_systemDark = false;   ///< the system's appearance in the last frame
     std::optional<bool> m_dark;  ///< the theme everything is drawn in; none before the first frame
     ThemeTransition m_themeTransition;
     bool m_capturePending = false;  ///< take a picture of this frame: the theme changes next
@@ -105,8 +140,13 @@ private:
     std::optional<sf::Vector2f> m_dragAnchor;           ///< last mouse position while panning
     std::optional<plot::BasisVector> m_draggedVector;   ///< basis vector being dragged
     sf::Vector2f m_grabOffset;  ///< from the mouse to the dragged tip, so the tip does not jump
+    FrameScheduler m_scheduler;
+    double m_nextLook = 0.0;  ///< when surroundingsChanged() asks the system again
     sf::Clock m_frameClock;
     FrameTimer m_frameTimer;  ///< steadies the time animations advance by
+    bool m_verticalSync = false;
+    bool m_busy = true;  ///< starting up or inside renderFrame(): not the time to draw another frame
+    platform::LiveResize m_liveResize;  // last: it draws with everything above
 };
 
 }  // namespace gc

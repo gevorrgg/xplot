@@ -34,7 +34,9 @@ void setDarkTitleBar(sf::WindowBase& window, bool dark) {
     DwmSetWindowAttribute(window.getNativeHandle(), kUseImmersiveDarkMode, &value, sizeof(value));
 }
 
-TitleBar extendIntoTitleBar(sf::WindowBase&) { return {}; }
+void extendIntoTitleBar(sf::WindowBase&) {}
+
+TitleBar titleBar(const sf::WindowBase&) { return {}; }
 
 void dragWindow(sf::WindowBase&) {}
 

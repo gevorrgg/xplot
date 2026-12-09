@@ -11,7 +11,8 @@ namespace gc::ui {
 
 /// Applies the application's style to the current ImGui context, with all
 /// sizes (padding, rounding, borders…) multiplied by @p pixelScale, in the
-/// light colors.
+/// current colors: light until setDarkTheme(). Call again, between frames,
+/// when the scale changes.
 void applyTheme(float pixelScale);
 
 /// Switches the interface to the dark or the light colors: ImGui's style

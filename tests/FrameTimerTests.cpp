@@ -22,3 +22,11 @@ TEST(FrameTimer, LongStallsAreCapped) {
     EXPECT_DOUBLE_EQ(timer.next(2.0), FrameTimer::kMaxGap);
     EXPECT_GT(FrameTimer().next(0.0), 0.0);
 }
+
+TEST(FrameTimer, AnimationsDoNotJumpAfterAPause) {
+    FrameTimer timer;
+    for (int i = 0; i < 6; ++i) timer.next(0.1);  // the slow frames of a blinking cursor
+    timer.resume();
+    EXPECT_DOUBLE_EQ(timer.next(20.0), FrameTimer::kFirstFrame);
+    EXPECT_NEAR(timer.next(0.016), 0.0163, 1e-3);
+}

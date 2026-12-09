@@ -32,10 +32,23 @@ namespace gc::ui {
 /// it (Placement). It can be hidden (toggle(), the button in its header, or
 /// Cmd+B / Ctrl+B): it slides out to the left and fades, and a small button in
 /// the corner brings it back.
+///
+/// Its width behaves as in VS Code: resizing the window leaves it alone, and
+/// dragging the panel's right edge changes it. Dragged well past the minimum
+/// the panel hides, and dragged back in the same motion it returns; a double
+/// click on the edge restores the default width.
 class Sidebar {
 public:
-    /// Width of the panel in logical points; the plot uses the rest.
-    static constexpr float kWidth = 320.0f;
+    /// Width of the panel until the user changes it, in logical points.
+    static constexpr float kDefaultWidth = 320.0f;
+
+    /// The narrowest the panel gets, in logical points: any narrower, a
+    /// parameter's value field would not fit. Dragging the edge to less than
+    /// half of it hides the panel.
+    static constexpr float kMinWidth = 300.0f;
+
+    /// What the panel always leaves to the plot, in logical points.
+    static constexpr float kMinPlotWidth = 300.0f;
 
     /// Time to slide in or out, in seconds. The motion eases in and out
     /// (cubic), so it starts and stops gently.
@@ -68,21 +81,27 @@ public:
     void toggle() { m_shown = !m_shown; }
     [[nodiscard]] bool isShown() const { return m_shown; }
 
+    /// True while the panel is sliding in or out.
+    [[nodiscard]] bool isAnimating() const { return m_shown ? m_reveal < 1.0 : m_reveal > 0.0; }
+
+    /// Width of the panel in a window @p windowWidth wide, both in physical
+    /// pixels: the width the user chose, or less while the window is too
+    /// narrow for it.
+    [[nodiscard]] float width(float windowWidth) const;
+
     /// Where the panel is in a window of @p windowSize, in physical pixels;
     /// while sliding out it moves left past the window edge.
     [[nodiscard]] sf::FloatRect bounds(sf::Vector2f windowSize) const;
 
-    /// True if @p point is on the panel or, while it is hidden, on the
+    /// True if @p point is on the panel, on the edge that resizes it (or it
+    /// is being resized) or, while it is hidden, on the
     /// button that shows it: input there is not for the plot.
     [[nodiscard]] bool covers(sf::Vector2f point, sf::Vector2f windowSize) const;
 
-    /// How much of the window's left side the panel takes away from the
-    /// plot's focus: its width plus, when floating, the margins around it —
-    /// scaled down as it slides out.
-    [[nodiscard]] float reservedWidth() const {
-        const float full = m_placement == Placement::Floating ? px(kWidth + 2.0f * kIslandMargin) : px(kWidth);
-        return full * revealed();
-    }
+    /// How much of the left side of a window @p windowWidth wide the panel
+    /// takes away from the plot's focus: its width plus, when floating, the
+    /// margins around it — scaled down as it slides out.
+    [[nodiscard]] float reservedWidth(float windowWidth) const;
 
     /// Draws the panel and applies the user's edits.
     /// @param graphs           the functions, edited in place.
@@ -97,6 +116,11 @@ public:
 private:
     void drawHeader();
     void drawShowButton();
+
+    /// The strip along the panel's right edge that resizes it.
+    void drawEdge(sf::Vector2f windowSize);
+    void dragEdge(sf::Vector2f windowSize);
+    [[nodiscard]] sf::FloatRect edgeBounds(sf::Vector2f windowSize) const;
     void advanceReveal(double dtSeconds);
 
     /// How far the panel is shown, eased: 0 hidden … 1 fully shown.
@@ -111,6 +135,11 @@ private:
     std::optional<sf::FloatRect> m_windowButtons;  ///< in pixels, when drawn over the app
     bool m_shown = true;    ///< where the panel is heading
     double m_reveal = 1.0;  ///< animation progress, 0 hidden … 1 shown (linear in time)
+
+    float m_width = kDefaultWidth;  ///< chosen by the user, in logical points
+    std::optional<float> m_edgeGrab;  ///< while resizing: from the panel's right edge to the mouse
+    double m_edgeHovered = 0.0;       ///< seconds the mouse has been on the edge
+    float m_edgeGlow = 0.0f;          ///< the edge's highlight, 0 hidden … 1 shown
 
     ScrollState m_scroll;
     FunctionList m_functions;

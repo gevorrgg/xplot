@@ -1,5 +1,6 @@
 #include "ui/Sidebar.hpp"
 
+#include "ui/Theme.hpp"
 #include "ui/sidebar/Examples.hpp"
 #include "ui/sidebar/Footer.hpp"
 #include "ui/sidebar/ParameterList.hpp"
@@ -9,6 +10,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace gc::ui {
 namespace {
@@ -19,6 +21,18 @@ constexpr float kIslandRounding = 16.0f;
 
 /// Corner radius of the small button that shows the hidden panel.
 constexpr float kShowButtonRounding = 9.0f;
+
+/// The strip that resizes the panel: how far it reaches into the panel (not
+/// as far as the scrollbar) and out of it, in logical points.
+constexpr float kEdgeInside = 2.0f;
+constexpr float kEdgeOutside = 6.0f;
+
+/// The line that highlights the edge: its width in logical points, how long
+/// the mouse must rest on the edge first, so that passing over it does not
+/// flash, and the time to fade.
+constexpr float kEdgeLineWidth = 3.0f;
+constexpr double kEdgeHoverSeconds = 0.3;
+constexpr float kEdgeFadeSeconds = 0.1f;
 
 }  // namespace
 
@@ -36,15 +50,28 @@ void Sidebar::advanceReveal(double dtSeconds) {
     m_reveal = std::clamp(m_reveal + (m_shown ? step : -step), 0.0, 1.0);
 }
 
+float Sidebar::width(float windowWidth) const {
+    const float margins = m_placement == Placement::Floating ? px(2.0f * kIslandMargin) : 0.0f;
+    const float widest = std::max(px(kMinWidth), windowWidth - margins - px(kMinPlotWidth));
+    // Whole pixels, so the right edge stays sharp.
+    return std::round(std::clamp(px(m_width), px(kMinWidth), widest));
+}
+
+float Sidebar::reservedWidth(float windowWidth) const {
+    const float margins = m_placement == Placement::Floating ? px(2.0f * kIslandMargin) : 0.0f;
+    return (width(windowWidth) + margins) * revealed();
+}
+
 sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
+    const float panelWidth = width(windowSize.x);
     // Slides left by its own width (plus margin and shadow when floating).
     const float hidden = 1.0f - revealed();
     if (m_placement == Placement::Docked) {
-        return {{-px(kWidth) * hidden, 0.0f}, {px(kWidth), windowSize.y}};
+        return {{-panelWidth * hidden, 0.0f}, {panelWidth, windowSize.y}};
     }
     const float margin = px(kIslandMargin);
-    const float travel = px(kWidth + 2.0f * kIslandMargin + 20.0f);
-    return {{margin - travel * hidden, margin}, {px(kWidth), std::max(0.0f, windowSize.y - 2.0f * margin)}};
+    const float travel = panelWidth + px(2.0f * kIslandMargin + 20.0f);
+    return {{margin - travel * hidden, margin}, {panelWidth, std::max(0.0f, windowSize.y - 2.0f * margin)}};
 }
 
 sf::FloatRect Sidebar::showButtonBounds() const {
@@ -59,17 +86,96 @@ sf::FloatRect Sidebar::showButtonBounds() const {
 }
 
 bool Sidebar::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
+    if (m_edgeGrab) return true;
     if (m_reveal > 0.0 && bounds(windowSize).contains(point)) return true;
+    if (m_shown && edgeBounds(windowSize).contains(point)) return true;
     return !m_shown && showButtonBounds().contains(point);
+}
+
+sf::FloatRect Sidebar::edgeBounds(sf::Vector2f windowSize) const {
+    // Between the rounded corners, where the edge is straight.
+    const sf::FloatRect panel = bounds(windowSize);
+    const float corner = m_placement == Placement::Floating ? px(kIslandRounding) : 0.0f;
+    return {{panel.position.x + panel.size.x - px(kEdgeInside), panel.position.y + corner},
+            {px(kEdgeInside + kEdgeOutside), std::max(1.0f, panel.size.y - 2.0f * corner)}};
+}
+
+void Sidebar::dragEdge(sf::Vector2f windowSize) {
+    // Only when the mouse moves: a mere click must not replace the chosen
+    // width by what currently fits in the window.
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!ImGui::IsMousePosValid() || io.MouseDelta.x == 0.0f) return;
+
+    const float left = m_placement == Placement::Floating ? px(kIslandMargin) : 0.0f;
+    const float wanted = io.MousePos.x - *m_edgeGrab - left;
+    m_shown = wanted >= px(kMinWidth) / 2.0f;
+    m_width = wanted / px(1.0f);
+    m_width = width(windowSize.x) / px(1.0f);  // within the limits
+}
+
+void Sidebar::drawEdge(sf::Vector2f windowSize) {
+    if (m_edgeGrab) dragEdge(windowSize);
+    if (!m_shown && !m_edgeGrab) {
+        m_edgeHovered = 0.0;
+        m_edgeGlow = 0.0f;
+        return;
+    }
+
+    // A window of its own, as it reaches out of the panel. It stays while
+    // the edge is dragged, even with the panel hidden, to keep the mouse.
+    sf::FloatRect strip = edgeBounds(windowSize);
+    strip.position.x = std::max(strip.position.x, 0.0f);  // ImGui skips windows off the screen
+    const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+    ImGui::SetNextWindowPos({origin.x + strip.position.x, origin.y + strip.position.y});
+    ImGui::SetNextWindowSize({strip.size.x, strip.size.y});
+    Style window;
+    window.padding(0.0f, 0.0f).var(ImGuiStyleVar_WindowMinSize, ImVec2{1.0f, 1.0f});
+    ImGui::Begin("##sidebarEdge", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav);
+    window.restore();
+
+    ImGui::InvisibleButton("edge", {strip.size.x, strip.size.y});
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsItemActivated()) {
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            m_width = kDefaultWidth;
+        } else {
+            m_edgeGrab = io.MousePos.x - (strip.position.x + px(kEdgeInside));
+        }
+    }
+    if (!ImGui::IsItemActive()) m_edgeGrab.reset();
+
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered || m_edgeGrab) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+
+    m_edgeHovered = hovered ? m_edgeHovered + io.DeltaTime : 0.0;
+    const bool glows = m_edgeGrab || m_edgeHovered >= kEdgeHoverSeconds;
+    const float step = io.DeltaTime / kEdgeFadeSeconds;
+    m_edgeGlow = std::clamp(m_edgeGlow + (glows ? step : -step), 0.0f, 1.0f);
+    if (m_edgeGlow > 0.0f) {
+        ImVec4 color = colors().accent;
+        color.w *= m_edgeGlow * revealed();
+        const float middle = origin.x + strip.position.x + px(kEdgeInside);
+        const float half = px(kEdgeLineWidth) / 2.0f;
+        const float top = origin.y + strip.position.y;
+        ImGui::GetWindowDrawList()->AddRectFilled({middle - half, top}, {middle + half, top + strip.size.y},
+                                                  ImGui::GetColorU32(color), half);
+    }
+    ImGui::End();
 }
 
 void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
                    plot::AnimatedBasis& basis, bool& showBasisVectors, std::optional<plot::Vec2d> cursor) {
     advanceReveal(ImGui::GetIO().DeltaTime);
+    const ImGuiViewport* screen = ImGui::GetMainViewport();
+    // Before the panel: ImGui puts such fixed windows below those already
+    // there, and the edge's highlight belongs on top.
+    drawEdge({screen->Size.x, screen->Size.y});
     drawShowButton();
     if (m_reveal <= 0.0) return;  // fully hidden
 
-    const ImGuiViewport* screen = ImGui::GetMainViewport();
     const sf::FloatRect panel = bounds({screen->Size.x, screen->Size.y});
     const bool floating = m_placement == Placement::Floating;
     const Island island("##sidebar", {

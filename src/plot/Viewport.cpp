@@ -29,8 +29,16 @@ Vec2d multiply(Vec2d a, Vec2d b) { return {a.x * b.x, a.y * b.y}; }
 
 }  // namespace
 
-void Viewport::setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus) {
-    if (m_focus.size.x > 0.0f && m_focus.size.y > 0.0f) {
+void Viewport::setPixelScale(double pixelScale) {
+    const double factor = kDefaultScale * pixelScale / m_defaultScale;
+    m_defaultScale *= factor;
+    m_scale = clampScale(m_scale * factor);
+    m_targetScale = clampScale(m_targetScale * factor);
+    m_zoomAnchor *= static_cast<float>(factor);
+}
+
+void Viewport::setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus, Keep keep) {
+    if (keep == Keep::ScreenPositions && m_focus.size.x > 0.0f && m_focus.size.y > 0.0f) {
         // Keep the screen position of every world point: the anchor moved
         // by `shift` pixels, so the world point at the anchor moves along.
         const Vec2d shift = centerOf(focus) - centerOf(m_focus);

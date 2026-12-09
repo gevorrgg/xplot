@@ -71,7 +71,9 @@ if(APPLE)
         platform/Appearance_macos.mm
         platform/DisplayScale_macos.mm
         platform/ErrorDialog_macos.mm
+        platform/LiveResize_macos.mm
         platform/PinchGesture_macos.mm
+        platform/WindowVisibility_macos.mm
     )
     target_sources(gc_platform PRIVATE
         ${objc_sources}
@@ -86,18 +88,22 @@ elseif(WIN32)
         platform/DisplayScale_windows.cpp
         platform/ErrorDialog_windows.cpp
         platform/ExecutablePath_windows.cpp
+        platform/LiveResize_windows.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
+        platform/WindowVisibility_windows.cpp
     )
-    target_link_libraries(gc_platform PRIVATE dwmapi)
+    target_link_libraries(gc_platform PRIVATE comctl32 dwmapi)
 else()
     target_sources(gc_platform PRIVATE
         platform/Appearance_linux.cpp
         platform/DisplayScale_linux.cpp
         platform/ErrorDialog_linux.cpp
         platform/ExecutablePath_linux.cpp
+        platform/LiveResize_none.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
+        platform/WindowVisibility_linux.cpp
     )
     target_link_libraries(gc_platform PRIVATE Threads::Threads)
 endif()
