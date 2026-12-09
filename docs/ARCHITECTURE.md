@@ -476,6 +476,11 @@ One frame:
   (Info.plist, icon, assets, ad-hoc signature) and a GUI-subsystem `.exe` with
   an icon and version resource on Windows. It writes the executable's path to
   `build/app-path.txt` for `scripts/run.sh`.
+- The macOS icon follows the system's icon style (default, dark, clear, tinted;
+  macOS 26 and newer). `packaging/make_icons.py` writes its layers and colors to
+  `AppIcon.icon` and compiles them into `Assets.car`, which also holds plain
+  images for older systems. Both are committed, so building the app does not need
+  Xcode's `actool`. `AppIcon.icns` is the fallback.
 - `cmake/Packaging.cmake` holds the install layout per platform and the CPack
   installers: DMG (macOS); NSIS installer + ZIP with the MSVC runtime
   app-local (Windows); DEB, RPM and a self-extracting `.run` (Linux).

@@ -167,9 +167,14 @@ gc_enable_warnings(xplot)
 
 if(APPLE)
     # The .app bundle.
-    set(icon ${PROJECT_SOURCE_DIR}/packaging/macos/AppIcon.icns)
-    target_sources(xplot PRIVATE ${icon})
-    set_source_files_properties(${icon} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    # Assets.car holds the icon with its dark and tinted appearances (macOS 26 and
+    # newer); AppIcon.icns is the plain fallback.
+    set(icons
+        ${PROJECT_SOURCE_DIR}/packaging/macos/AppIcon.icns
+        ${PROJECT_SOURCE_DIR}/packaging/macos/Assets.car
+    )
+    target_sources(xplot PRIVATE ${icons})
+    set_source_files_properties(${icons} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(xplot PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in

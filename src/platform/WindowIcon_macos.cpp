@@ -1,4 +1,4 @@
-// macOS: the Dock icon comes from the bundle's AppIcon.icns.
+// macOS: the Dock icon comes from the bundle (Assets.car, AppIcon.icns).
 
 #include "platform/WindowIcon.hpp"
 

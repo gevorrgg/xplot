@@ -263,7 +263,8 @@ universal (Apple Silicon and Intel); the Linux packages are built on Ubuntu
 
 All third-party libraries are linked statically, so a package contains only the
 app, its fonts and the icon. Packaging files live in `packaging/` (regenerate the
-icons with `python3 packaging/make_icons.py`) and `cmake/Packaging.cmake`.
+icons with `python3 packaging/make_icons.py`, on a Mac with Xcode 26 or newer) and
+`cmake/Packaging.cmake`.
 
 ### Tests
 

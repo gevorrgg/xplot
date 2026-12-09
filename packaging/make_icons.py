@@ -4,16 +4,21 @@
     python3 packaging/make_icons.py
 
 Pure Python (no third-party modules) for the drawing; on macOS it also uses
-the built-in `sips` and `iconutil` tools to produce the .icns file.
+the built-in `sips` and `iconutil` tools to produce the .icns file, and Xcode 26
+or newer (`actool`) to compile the icon with a dark appearance.
 
 Outputs (committed to the repository, so builds never need to run this):
     packaging/icons/icon-1024.png         master image
     packaging/icons/icon-{16..512}.png    Linux hicolor sizes / window icon
-    packaging/macos/AppIcon.icns          macOS bundle icon
+    packaging/macos/AppIcon.icns          macOS bundle icon without appearances (fallback)
+    packaging/macos/AppIcon.icon          the same as layers with light, dark and tinted
+                                          colors; opens in Apple's Icon Composer
+    packaging/macos/Assets.car            AppIcon.icon compiled; what the app bundle uses
     packaging/windows/app.ico             Windows executable icon
     assets/icons/icon-256.png             window icon loaded at run time
 """
 
+import json
 import math
 import os
 import shutil
@@ -40,6 +45,29 @@ GRID = (222, 225, 234)
 AXIS = (70, 72, 84)
 RED = (214, 69, 65)
 BLUE = (45, 112, 179)
+
+# The dark appearance (macOS 26 and newer), close to the app's dark theme.
+DARK_BACKGROUND_TOP = (44, 46, 54)
+DARK_BACKGROUND_BOTTOM = (22, 23, 27)
+DARK_GRID = (62, 65, 75)
+DARK_AXIS = (176, 179, 190)
+DARK_HALO = (33, 34, 40)
+DARK_RED = (232, 104, 99)
+DARK_BLUE = (104, 163, 224)
+
+# Half the width of each kind of line, and of the halo that sets a curve off.
+GRID_HALF_WIDTH = 2.5
+AXIS_HALF_WIDTH = 6.0
+CURVE_HALF_WIDTH = 19.0
+HALO_HALF_WIDTH = 26.0
+
+
+def parabola(x):
+    return 0.25 * x * x - 1.0
+
+
+def parabola_slope(x):
+    return 0.5 * x
 
 
 def clamp01(v):
@@ -76,7 +104,7 @@ def blend(base, color, alpha):
 
 def render():
     curves = [
-        (lambda x: 0.25 * x * x - 1.0, lambda x: 0.5 * x, BLUE),
+        (parabola, parabola_slope, BLUE),
         (math.sin, math.cos, RED),
     ]
     rows = []
@@ -95,16 +123,16 @@ def render():
             # Grid
             gx = abs(((px - ORIGIN[0]) / GRID_STEP + 0.5) % 1.0 - 0.5) * GRID_STEP
             gy = abs(((py - ORIGIN[1]) / GRID_STEP + 0.5) % 1.0 - 0.5) * GRID_STEP
-            color = blend(color, GRID, max(coverage(gx, 2.5), coverage(gy, 2.5)))
+            color = blend(color, GRID, max(coverage(gx, GRID_HALF_WIDTH), coverage(gy, GRID_HALF_WIDTH)))
             # Axes
-            color = blend(color, AXIS, max(coverage(abs(px - ORIGIN[0]), 6.0),
-                                           coverage(abs(py - ORIGIN[1]), 6.0)))
+            color = blend(color, AXIS, max(coverage(abs(px - ORIGIN[0]), AXIS_HALF_WIDTH),
+                                           coverage(abs(py - ORIGIN[1]), AXIS_HALF_WIDTH)))
             # Curves, each with a thin light halo so they read on the grid
             for f, df, curve_color in curves:
                 d = curve_distance(px, py, f, df)
                 if d < 40:
-                    color = blend(color, BACKGROUND_TOP, coverage(d, 26.0) * 0.9)
-                    color = blend(color, curve_color, coverage(d, 19.0))
+                    color = blend(color, BACKGROUND_TOP, coverage(d, HALO_HALF_WIDTH) * 0.9)
+                    color = blend(color, curve_color, coverage(d, CURVE_HALF_WIDTH))
 
             row += bytes((round(color[0]), round(color[1]), round(color[2]), round(card * 255)))
         rows.append(bytes(row))
@@ -149,6 +177,142 @@ def write_ico(path, png_paths):
         f.write(header + entries + data)
 
 
+# --- AppIcon.icon: the same drawing as layers for macOS 26 and newer ----------
+#
+# The system cuts out the card and adds its shadow, so the layers cover the
+# whole canvas: the card of the drawing above, enlarged to 1024 × 1024.
+
+CARD_SCALE = SIZE / (SIZE - 2 * CARD_INSET)
+
+
+def to_card(x, y):
+    return (x - CARD_INSET) * CARD_SCALE, (y - CARD_INSET) * CARD_SCALE
+
+
+def svg(path):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" '
+            f'viewBox="0 0 {SIZE} {SIZE}"><path d="{path}" fill="#000000"/></svg>\n')
+
+
+def bar(x0, y0, x1, y1):
+    return f"M{x0:.2f} {y0:.2f}H{x1:.2f}V{y1:.2f}H{x0:.2f}Z"
+
+
+def lines_path(xs, ys, half_width):
+    """Vertical lines at xs and horizontal ones at ys (drawing coordinates)."""
+    half = half_width * CARD_SCALE
+    path = [bar(to_card(x, 0)[0] - half, 0, to_card(x, 0)[0] + half, SIZE) for x in xs]
+    path += [bar(0, to_card(0, y)[1] - half, SIZE, to_card(0, y)[1] + half) for y in ys]
+    return "".join(path)
+
+
+def curve_path(f, df, half_width):
+    """The outline of the graph of f, as wide as the stroke, past both edges."""
+    above, below = [], []
+    steps = 160
+    first, last = CARD_INSET - 40.0, SIZE - CARD_INSET + 40.0
+    for i in range(steps + 1):
+        px = first + (last - first) * i / steps
+        wx = (px - ORIGIN[0]) / UNIT
+        py = ORIGIN[1] - f(wx) * UNIT
+        length = math.hypot(1.0, df(wx))
+        nx, ny = df(wx) / length * half_width, 1.0 / length * half_width
+        above.append(to_card(px - nx, py - ny))
+        below.append(to_card(px + nx, py + ny))
+    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in above + below[::-1]) + "Z"
+
+
+def grid_lines(origin):
+    """Positions of the grid lines on the card, without the axis."""
+    reach = range(-SIZE, SIZE)
+    return [origin + n * GRID_STEP for n in reach
+            if n != 0 and CARD_INSET < origin + n * GRID_STEP < SIZE - CARD_INSET]
+
+
+def icon_color(rgb, alpha=1.0):
+    return "srgb:" + ",".join(f"{c / 255:.5f}" for c in rgb) + f",{alpha:.5f}"
+
+
+def by_appearance(light, dark, tinted=None):
+    values = [{"value": light}, {"appearance": "dark", "value": dark}]
+    if tinted is not None:
+        values.append({"appearance": "tinted", "value": tinted})
+    return values
+
+
+def icon_layer(name, light, dark, tinted):
+    """A one-color layer; tinted is the gray the system tints."""
+    return {
+        "name": name,
+        "image-name": f"{name}.svg",
+        "glass": False,
+        "fill-specializations": by_appearance(*({"solid": icon_color(c)} for c in (light, dark, tinted))),
+    }
+
+
+def icon_group(name, layers):
+    return {
+        "name": name,
+        "layers": layers,
+        "shadow": {"kind": "none", "opacity": 0.5},
+        "specular": False,
+        "translucency": {"enabled": False, "value": 0.5},
+    }
+
+
+def write_layered_icon(path):
+    shutil.rmtree(path, ignore_errors=True)
+    assets = os.path.join(path, "Assets")
+    os.makedirs(assets)
+
+    images = {
+        "sine": curve_path(math.sin, math.cos, CURVE_HALF_WIDTH),
+        "sine-halo": curve_path(math.sin, math.cos, HALO_HALF_WIDTH),
+        "parabola": curve_path(parabola, parabola_slope, CURVE_HALF_WIDTH),
+        "parabola-halo": curve_path(parabola, parabola_slope, HALO_HALF_WIDTH),
+        "axes": lines_path([ORIGIN[0]], [ORIGIN[1]], AXIS_HALF_WIDTH),
+        "grid": lines_path(grid_lines(ORIGIN[0]), grid_lines(ORIGIN[1]), GRID_HALF_WIDTH),
+    }
+    for name, outline in images.items():
+        with open(os.path.join(assets, f"{name}.svg"), "w") as f:
+            f.write(svg(outline))
+
+    def gray(level):
+        return (level, level, level)
+
+    # Front to back.
+    document = {
+        "fill-specializations": by_appearance(
+            {"linear-gradient": [icon_color(BACKGROUND_TOP), icon_color(BACKGROUND_BOTTOM)]},
+            {"linear-gradient": [icon_color(DARK_BACKGROUND_TOP), icon_color(DARK_BACKGROUND_BOTTOM)]}),
+        "groups": [
+            icon_group("Sine", [icon_layer("sine", RED, DARK_RED, gray(255)),
+                                icon_layer("sine-halo", BACKGROUND_TOP, DARK_HALO, gray(30))]),
+            icon_group("Parabola", [icon_layer("parabola", BLUE, DARK_BLUE, gray(170)),
+                                    icon_layer("parabola-halo", BACKGROUND_TOP, DARK_HALO, gray(30))]),
+            icon_group("Plane", [icon_layer("axes", AXIS, DARK_AXIS, gray(120)),
+                                 icon_layer("grid", GRID, DARK_GRID, gray(60))]),
+        ],
+        "supported-platforms": {"squares": ["macOS"]},
+    }
+    with open(os.path.join(path, "icon.json"), "w") as f:
+        json.dump(document, f, indent=2)
+        f.write("\n")
+
+
+def compile_layered_icon(path, target):
+    """Compiles an .icon document into the asset catalog an app bundle holds."""
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run(
+            ["xcrun", "actool", path, "--compile", tmp, "--app-icon", "AppIcon", "--platform", "macosx",
+             "--minimum-deployment-target", "13.3", "--output-partial-info-plist", os.path.join(tmp, "Info.plist"),
+             "--errors", "--warnings"], capture_output=True, text=True)
+        catalog = os.path.join(tmp, "Assets.car")
+        if result.returncode != 0 or not os.path.exists(catalog):
+            sys.exit(f"actool could not compile {path} (Xcode 26 or newer is needed):\n{result.stdout}{result.stderr}")
+        shutil.copy(catalog, target)
+
+
 def main():
     if not (shutil.which("sips") and shutil.which("iconutil")):
         sys.exit("This script needs macOS (sips and iconutil) to produce all formats.")
@@ -174,6 +338,11 @@ def main():
         os.makedirs(os.path.join(ROOT, "packaging", "macos"), exist_ok=True)
         subprocess.run(["iconutil", "-c", "icns", iconset, "-o",
                         os.path.join(ROOT, "packaging", "macos", "AppIcon.icns")], check=True)
+
+    print("Building AppIcon.icon and Assets.car")
+    layered = os.path.join(ROOT, "packaging", "macos", "AppIcon.icon")
+    write_layered_icon(layered)
+    compile_layered_icon(layered, os.path.join(ROOT, "packaging", "macos", "Assets.car"))
 
     print("Building app.ico")
     os.makedirs(os.path.join(ROOT, "packaging", "windows"), exist_ok=True)
