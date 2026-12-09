@@ -216,3 +216,14 @@ TEST(AngleFormat, RadiansAreFractionsOfPiWhenPossible) {
     EXPECT_EQ(gc::ui::formatRadians(0.0), "0");
     EXPECT_EQ(gc::ui::formatRadians(1.0), "1");  // not a simple fraction of π
 }
+
+TEST_F(ImGuiFixture, WrappingBreaksOnlyAtSpaces) {
+    frame([] {
+        const float digit = ImGui::CalcTextSize("0").x;
+        // Room for about six characters: "3.25 + 4.5" breaks at a space,
+        // never inside a number.
+        EXPECT_EQ(gc::ui::wrapAtSpaces("3.25 + 4.5", 6.5f * digit), "3.25 +\n4.5");
+        EXPECT_EQ(gc::ui::wrapAtSpaces("123.456789", 3.0f * digit), "123.456789");  // one word stays whole
+        EXPECT_EQ(gc::ui::wrapAtSpaces("a b", 100.0f * digit), "a b");
+    });
+}

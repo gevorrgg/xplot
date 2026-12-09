@@ -40,6 +40,12 @@ void tooltip(std::string_view text);
 /// Empty vertical space of @p points.
 void verticalSpace(float points);
 
+/// @p text with line breaks at spaces so that no line is wider than
+/// @p width in the current font; a single word wider than that stays whole.
+/// Text(…).wrapped() uses it. (ImGui's own wrapping also breaks after `.`
+/// and `,`, which splits numbers in formulas: `3.5` into `3.` and `5`.)
+[[nodiscard]] std::string wrapAtSpaces(std::string text, float width);
+
 // --- Text --------------------------------------------------------------------
 
 /// A line or paragraph of text.

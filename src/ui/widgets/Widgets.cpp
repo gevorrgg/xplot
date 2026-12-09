@@ -37,6 +37,28 @@ bool enterPressed() {
 
 }  // namespace
 
+std::string wrapAtSpaces(std::string text, float width) {
+    std::size_t lineStart = 0;
+    std::optional<std::size_t> lastSpace;
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+        if (i < text.size() && text[i] == '\n') {
+            lineStart = i + 1;
+            lastSpace.reset();
+            continue;
+        }
+        if (i < text.size() && text[i] != ' ') continue;
+
+        // A word ends at i: does the line still fit with it?
+        const float lineWidth = ImGui::CalcTextSize(text.data() + lineStart, text.data() + i).x;
+        if (lineWidth > width && lastSpace) {
+            text[*lastSpace] = '\n';
+            lineStart = *lastSpace + 1;
+        }
+        lastSpace = i < text.size() ? std::optional(i) : std::nullopt;
+    }
+    return text;
+}
+
 void tooltip(std::string_view text) {
     if (text.empty() || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
 
@@ -82,15 +104,8 @@ Text::~Text() {
     if (m_color) style.text(*m_color);
     if (m_alignedToFrame) ImGui::AlignTextToFramePadding();
 
-    const char* begin = m_text.data();
-    const char* end = m_text.data() + m_text.size();
-    if (m_wrapped) {
-        ImGui::PushTextWrapPos(0.0f);  // the right edge of the window
-        ImGui::TextUnformatted(begin, end);
-        ImGui::PopTextWrapPos();
-    } else {
-        ImGui::TextUnformatted(begin, end);
-    }
+    const std::string text = m_wrapped ? wrapAtSpaces(m_text, ImGui::GetContentRegionAvail().x) : m_text;
+    ImGui::TextUnformatted(text.data(), text.data() + text.size());
 }
 
 Text&& Text::color(const ImVec4& color) && {

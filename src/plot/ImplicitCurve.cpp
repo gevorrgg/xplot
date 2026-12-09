@@ -12,6 +12,12 @@ namespace {
 /// False-position steps that place a crossing on its cell edge.
 constexpr int kRefineSteps = 8;
 
+/// Points of a polyline closer than this (in pixels) to the previous one are
+/// dropped. Where the curve passes near a cell corner the crossings on the two
+/// edges there nearly coincide, and a tiny or backward step would turn into a
+/// spike where the thick line is joined.
+constexpr float kMinStep = 0.75f;
+
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 /// The grid of cell corners over the canvas: corner (i, j) is at screen
@@ -186,14 +192,17 @@ private:
             while (current != kNone) {
                 const auto p = static_cast<std::size_t>(current);
                 visited[p] = true;
-                line.emplace_back(static_cast<float>(m_points[p].x), static_cast<float>(m_points[p].y));
+                const sf::Vector2f point(static_cast<float>(m_points[p].x), static_cast<float>(m_points[p].y));
+                if (line.empty() || (point - line.back()).length() >= kMinStep) line.push_back(point);
                 int next = kNone;
                 for (const int candidate : m_links[p]) {
                     if (candidate == kNone || candidate == previous) continue;
                     if (!visited[static_cast<std::size_t>(candidate)]) {
                         next = candidate;
                     } else if (candidate == static_cast<int>(start) && line.size() > 2) {
-                        line.push_back(line.front());  // the loop closes
+                        // The loop closes; a last point next to the first is replaced by it.
+                        if ((line.back() - line.front()).length() < kMinStep) line.pop_back();
+                        line.push_back(line.front());
                     }
                 }
                 previous = current;
