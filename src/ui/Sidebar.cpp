@@ -60,6 +60,9 @@ struct BasisPreset {
     const char* hint;
     plot::Vec2d i;
     plot::Vec2d j;
+    /// Instead of jumping to (i, j), exchange the current î and ĵ: a
+    /// second click undoes the first.
+    bool swapsCurrent = false;
 };
 
 constexpr double kHalfSqrt2 = 0.70710678118654752;  // cos 45° = sin 45°
@@ -74,8 +77,8 @@ constexpr std::array<BasisPreset, 6> kBasisPresets{{
     {"Swap x \u2194 y",
      "\u00EE and \u0135 exchanged: every graph is mirrored in the line y = x,\n"
      "so y = f(x) shows the inverse function. The plane turns over about\n"
-     "that line like a page.",
-     {0.0, 1.0}, {1.0, 0.0}},
+     "that line like a page. Click again to swap back.",
+     {}, {}, true},
 }};
 
 struct SyntaxRow {
@@ -428,7 +431,7 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
 void Sidebar::drawHeader() {
     ImGui::PushFont(m_fonts.title);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Function Plotter");
+    ImGui::TextUnformatted("XPlot");
     ImGui::PopFont();
 
     // Hide button, at the right end of the title row.
@@ -754,8 +757,13 @@ void Sidebar::drawBasisPresets(plot::AnimatedBasis& basis) {
 
         ImGui::PushID(static_cast<int>(i));
         if (ImGui::Button(preset.name)) {
-            // The presets are valid bases by construction.
-            if (const auto target = plot::Basis::make(preset.i, preset.j)) {
+            if (preset.swapsCurrent) {
+                // From where the plane is heading, so that two quick clicks
+                // also cancel out mid-animation.
+                basis.animateTo(basis.target().swapped());
+                m_basisError.reset();
+            } else if (const auto target = plot::Basis::make(preset.i, preset.j)) {
+                // The fixed presets are valid bases by construction.
                 basis.animateTo(*target);
                 m_basisError.reset();
             }

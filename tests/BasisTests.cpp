@@ -226,6 +226,29 @@ TEST(AnimatedBasis, SetStopsFollowing) {
     EXPECT_EQ(basis.current(), fixed);
 }
 
+TEST(Basis, SwappedExchangesTheVectors) {
+    const Basis swapped = Basis::standard().swapped();
+    EXPECT_EQ(swapped, makeBasis({0.0, 1.0}, {1.0, 0.0}));
+    EXPECT_DOUBLE_EQ(swapped.determinant(), -1.0);  // the plane is turned over
+}
+
+TEST(Basis, SwappingTwiceGivesBackTheOriginal) {
+    const Basis sheared = makeBasis({1.0, 0.3}, {-0.5, 2.0});
+    EXPECT_EQ(sheared.swapped().swapped(), sheared);
+}
+
+TEST(AnimatedBasis, SwappingTwiceMidAnimationEndsWhereItStarted) {
+    AnimatedBasis basis;
+    basis.animateTo(basis.target().swapped());
+    basis.update(0.1);  // halfway through the page turn
+    basis.animateTo(basis.target().swapped());
+    for (int frame = 0; frame < 200; ++frame) basis.update(1.0 / 60.0);
+    EXPECT_NEAR(basis.current().i().x, 1.0, 1e-9);
+    EXPECT_NEAR(basis.current().i().y, 0.0, 1e-9);
+    EXPECT_NEAR(basis.current().j().x, 0.0, 1e-9);
+    EXPECT_NEAR(basis.current().j().y, 1.0, 1e-9);
+}
+
 TEST(Basis, RotatedTurnsBothVectorsCounterClockwise) {
     const Basis sheared = makeBasis({1.0, 0.0}, {1.0, 1.0});
     const Basis turned = sheared.rotated(std::numbers::pi / 2.0);

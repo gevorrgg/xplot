@@ -66,6 +66,12 @@ public:
     /// keeps lengths and angles, so the result is always valid.
     [[nodiscard]] Basis rotated(double radians) const { return Basis(Mat2::rotation(radians) * m_matrix); }
 
+    /// The same basis with î and ĵ exchanged: every graph is mirrored, so
+    /// y = f(x) shows the inverse function. Doing it twice gives back the
+    /// original basis; the result is always valid (only the sign of the
+    /// determinant changes).
+    [[nodiscard]] Basis swapped() const { return Basis(Mat2::fromColumns(j(), i())); }
+
     [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }
     [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }
     [[nodiscard]] Vec2d vector(BasisVector which) const { return which == BasisVector::I ? i() : j(); }

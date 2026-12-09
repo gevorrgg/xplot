@@ -39,8 +39,9 @@ own color.
 - **Any basis (î, ĵ)**: drag the green î and red ĵ arrows or type their
   components, and the grid, the axes and every graph are rebuilt in the new
   coordinates — y = f(x) is drawn at x·î + f(x)·ĵ. Presets (rotation, shear,
-  60° lattice, stretch, swapped axes) animate smoothly; the determinant shows
-  how areas and orientation change.
+  60° lattice, stretch, swapped axes) animate smoothly; "Swap x ↔ y" exchanges
+  the current î and ĵ, so a second click turns the plane back. The determinant
+  shows how areas and orientation change.
 
 ## Quick start
 
