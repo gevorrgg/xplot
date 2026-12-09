@@ -352,6 +352,10 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Viewport& viewport, plot::Anim
 
     ImGui::SetNextWindowPos({screen->Pos.x + panel.position.x, screen->Pos.y + panel.position.y});
     ImGui::SetNextWindowSize({panel.size.x, panel.size.y});
+    // Exactly as wide as the panel's work area: the scroll area reaches into
+    // the right padding (see kScrollbarOutset), and the panel would otherwise
+    // count that as overflow and scroll sideways on a horizontal swipe.
+    ImGui::SetNextWindowContentSize({panel.size.x - 2.0f * ImGui::GetStyle().WindowPadding.x, 0.0f});
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
     if (floating) {
         drawIslandShadow(panel, alpha);
