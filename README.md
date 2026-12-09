@@ -14,6 +14,7 @@
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-555?style=flat-square">
   <a href="https://github.com/gevorrgg/xplot/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/gevorrgg/xplot/build.yml?branch=main&style=flat-square&label=build"></a>
   <a href="https://github.com/gevorrgg/xplot/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/gevorrgg/xplot?style=flat-square&color=2ea44f"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -262,9 +263,9 @@ universal (Apple Silicon and Intel); the Linux packages are built on Ubuntu
 22.04, so they run on that and newer distributions.
 
 All third-party libraries are linked statically, so a package contains only the
-app, its fonts and the icon. Packaging files live in `packaging/` (regenerate the
-icons with `python3 packaging/make_icons.py`, on a Mac with Xcode 26 or newer) and
-`cmake/Packaging.cmake`.
+app, its fonts, the icon and the licenses. Packaging files live in `packaging/`
+(regenerate the icons with `python3 packaging/make_icons.py`, on a Mac with Xcode 26
+or newer) and `cmake/Packaging.cmake`.
 
 ### Tests
 
@@ -345,6 +346,8 @@ Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos
 ```
 xplot/
 ├── CMakeLists.txt              top-level CMake: options, subdirectories
+├── LICENSE                     MIT
+├── THIRD-PARTY-LICENSES.txt    licenses of the libraries built into the app
 ├── cmake/
 │   ├── Dependencies.cmake      FetchContent: SFML, ImGui, ImGui-SFML, muparser, GoogleTest
 │   ├── patches/                small fixes applied to SFML when it is fetched
@@ -384,3 +387,10 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised.
 
 Fonts: [Inter](https://rsms.me/inter/) and [STIX Two Math](https://www.stixfonts.org),
 both under the SIL Open Font License 1.1 (license texts are in `assets/fonts`).
+
+## License
+
+XPlot is released under the [MIT License](LICENSE). The libraries built into it keep
+their own licenses, collected in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+Portions of this software are copyright © 2023 The FreeType Project
+([freetype.org](https://freetype.org)). All rights reserved.

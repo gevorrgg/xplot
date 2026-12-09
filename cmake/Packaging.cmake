@@ -22,13 +22,15 @@ set(GC_PACKAGING_DIR ${PROJECT_SOURCE_DIR}/packaging)
 # Install layout
 # ---------------------------------------------------------------------------
 if(APPLE)
-    # The bundle is self-contained: assets and icon are already inside it.
+    # The bundle is self-contained: assets, icon and licenses are already inside it.
     install(TARGETS xplot BUNDLE DESTINATION .)
 
 elseif(WIN32)
     # Portable layout: XPlot.exe with assets/ next to it.
     install(TARGETS xplot RUNTIME DESTINATION .)
     install(DIRECTORY ${PROJECT_SOURCE_DIR}/assets/ DESTINATION assets)
+    install(FILES ${PROJECT_SOURCE_DIR}/LICENSE DESTINATION . RENAME LICENSE.txt)
+    install(FILES ${PROJECT_SOURCE_DIR}/THIRD-PARTY-LICENSES.txt DESTINATION .)
 
     # Ship the Visual C++ runtime DLLs next to the executable ("app-local"
     # deployment), so the app runs on machines without the VC++ redistributable.
@@ -41,6 +43,8 @@ else()
     install(TARGETS xplot RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY ${PROJECT_SOURCE_DIR}/assets/
             DESTINATION ${CMAKE_INSTALL_DATADIR}/xplot/assets)
+    install(FILES ${PROJECT_SOURCE_DIR}/LICENSE ${PROJECT_SOURCE_DIR}/THIRD-PARTY-LICENSES.txt
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/xplot)
     install(FILES ${GC_PACKAGING_DIR}/linux/xplot.desktop
             DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     foreach(size 16 32 48 64 128 256 512)
@@ -57,6 +61,7 @@ set(CPACK_PACKAGE_NAME "${GC_APP_NAME}")
 set(CPACK_PACKAGE_VENDOR "XPlot contributors")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_RESOURCE_FILE_LICENSE ${PROJECT_SOURCE_DIR}/LICENSE)  # the Windows installer shows it
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "${GC_APP_NAME}")
 set(CPACK_PACKAGE_EXECUTABLES "${GC_APP_EXECUTABLE};${GC_APP_NAME}")  # Start-menu entry
 set(CPACK_PACKAGE_DIRECTORY ${PROJECT_BINARY_DIR}/packages)
@@ -148,6 +153,7 @@ else()
     if(GC_RPMBUILD)
         list(APPEND CPACK_GENERATOR RPM)
         set(CPACK_RPM_PACKAGE_NAME xplot)
+        set(CPACK_RPM_PACKAGE_LICENSE MIT)
         set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
         set(CPACK_RPM_PACKAGE_GROUP "Applications/Engineering")
         # Directories owned by the system's filesystem package.

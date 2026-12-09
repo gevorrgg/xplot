@@ -3,6 +3,9 @@
 # Everything is downloaded with FetchContent at configure time and built as
 # static libraries, so the project needs nothing pre-installed except a C++23
 # compiler and CMake. Archives are pinned by version and SHA-256.
+#
+# Their licenses are in THIRD-PARTY-LICENSES.txt, which every package contains:
+# update it together with a version here.
 
 include(FetchContent)
 

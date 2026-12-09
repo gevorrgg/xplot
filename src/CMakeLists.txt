@@ -174,8 +174,9 @@ if(APPLE)
         ${PROJECT_SOURCE_DIR}/packaging/macos/AppIcon.icns
         ${PROJECT_SOURCE_DIR}/packaging/macos/Assets.car
     )
-    target_sources(xplot PRIVATE ${icons})
-    set_source_files_properties(${icons} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set(resources ${icons} ${PROJECT_SOURCE_DIR}/LICENSE ${PROJECT_SOURCE_DIR}/THIRD-PARTY-LICENSES.txt)
+    target_sources(xplot PRIVATE ${resources})
+    set_source_files_properties(${resources} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(xplot PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/packaging/macos/Info.plist.in
@@ -184,7 +185,7 @@ if(APPLE)
         MACOSX_BUNDLE_ICON_FILE AppIcon
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Open source"
+        MACOSX_BUNDLE_COPYRIGHT "© 2026 Gevorg Khachatryan. MIT License."
     )
     set(assets_destination $<TARGET_BUNDLE_CONTENT_DIR:xplot>/Resources/assets)
 else()
