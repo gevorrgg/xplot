@@ -4,6 +4,8 @@
 
 #include "platform/NativeWindow_macos.hpp"
 
+#include <objc/runtime.h>
+
 namespace gc::platform {
 namespace {
 
@@ -15,6 +17,26 @@ void updateOpenGLSurface() {
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     [[NSOpenGLContext currentContext] update];
 #pragma clang diagnostic pop
+}
+
+/// In full screen the toolbar would be an opaque strip over the top of the
+/// app: lets it hide and slide in with the menu bar instead. (Taking it away
+/// for that time makes the window buttons jump when the window comes back.)
+/// Only the window's delegate can ask for this, and it is SFML's, which leaves
+/// the method out: adds it there.
+void hideToolbarInFullScreen(NSWindow* window) {
+    id<NSWindowDelegate> delegate = window.delegate;
+    if (delegate == nil) return;
+    const SEL selector = @selector(window:willUseFullScreenPresentationOptions:);
+    const IMP options = imp_implementationWithBlock(
+        ^NSApplicationPresentationOptions(id, NSWindow*, NSApplicationPresentationOptions proposed) {
+            return proposed | NSApplicationPresentationAutoHideToolbar;
+        });
+    const char* types = protocol_getMethodDescription(@protocol(NSWindowDelegate), selector, NO, YES).types;
+    class_addMethod(object_getClass(delegate), selector, options, types);
+    // The window looks up what its delegate answers only when it is set.
+    window.delegate = nil;
+    window.delegate = delegate;
 }
 
 }  // namespace
@@ -52,30 +74,9 @@ void extendIntoTitleBar(sf::WindowBase& window) {
         native.titleVisibility = NSWindowTitleHidden;  // the sidebar's header names the app
         // An empty toolbar in the unified style moves the window buttons in
         // from the corner, evenly (19 points each way), as in System Settings.
-        const auto addToolbar = [](NSWindow* target) {
-            target.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
-            target.toolbarStyle = NSWindowToolbarStyleUnified;
-        };
-        addToolbar(native);
-
-        // In full screen the toolbar would become an opaque strip over the
-        // top of the app (the window buttons are gone, nothing to inset):
-        // take it away there, and put it back once the window is out.
-        __weak NSWindow* weakWindow = native;
-        NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
-        [center addObserverForName:NSWindowWillEnterFullScreenNotification
-                            object:native
-                             queue:nil
-                        usingBlock:^(NSNotification*) { weakWindow.toolbar = nil; }];
-        [center addObserverForName:NSWindowDidExitFullScreenNotification
-                            object:native
-                             queue:nil
-                        usingBlock:^(NSNotification*) {
-                            if (NSWindow* strong = weakWindow) {
-                                addToolbar(strong);
-                                updateOpenGLSurface();
-                            }
-                        }];
+        hideToolbarInFullScreen(native);
+        native.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
+        native.toolbarStyle = NSWindowToolbarStyleUnified;
 
         [native layoutIfNeeded];
         updateOpenGLSurface();  // the content view grew by the title bar's height

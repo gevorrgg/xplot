@@ -382,7 +382,7 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | `Appearance` — platform look: floating or docked sidebar | floating island | docked | docked |
 | `Appearance` — the system's dark mode | `NSApp.effectiveAppearance` | `AppsUseLightTheme` in the registry | `gsettings` color scheme / GTK theme, on a background thread |
 | `Appearance` — dark title bar | `NSWindow.appearance` | `DWMWA_USE_IMMERSIVE_DARK_MODE` | the window manager's |
-| `Appearance` — drawing under the title bar, so it changes with the theme | transparent title bar over a full-size content view, with an empty unified toolbar that insets the window buttons into the floating sidebar's corner (as macOS Tahoe's System Settings); a press on an empty part of the strip moves the window (`performWindowDragWithEvent`), a double click zooms or minimises it as set in System Settings | no | no |
+| `Appearance` — drawing under the title bar, so it changes with the theme | transparent title bar over a full-size content view, with an empty unified toolbar that insets the window buttons into the floating sidebar's corner (as macOS Tahoe's System Settings) and hides with the menu bar in full screen; a press on an empty part of the strip moves the window (`performWindowDragWithEvent`), a double click zooms or minimises it as set in System Settings | no | no |
 
 **Live resizing.** While an edge is dragged, macOS and Windows run an event loop
 of their own inside `pollEvent()`, and the main loop stands still. `LiveResize`
