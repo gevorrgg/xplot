@@ -40,7 +40,7 @@ struct IslandOptions {
     /// Opacity of the window and everything in it, 0 … 1.
     float alpha = 1.0f;
     /// Padding inside, in logical points; the theme's when not set.
-    std::optional<ImVec2> padding;
+    std::optional<ImVec2> padding = std::nullopt;
     bool scrollbar = true;
     /// Makes the content exactly as wide as the window: needed when a child
     /// reaches into the padding (ScrollArea does), which the window would
@@ -65,7 +65,7 @@ private:
 /// How a Card looks.
 struct CardOptions {
     /// A colored strip along the left edge.
-    std::optional<sf::Color> accent;
+    std::optional<sf::Color> accent = std::nullopt;
     /// Opacity of the strip, 0 … 1.
     float accentAlpha = 1.0f;
 };

@@ -234,6 +234,8 @@ private:
 class NumberFields {
 public:
     NumberFields(std::string_view id, std::span<double> values) : m_id(id), m_values(values) {}
+    /// A single field.
+    NumberFields(std::string_view id, double& value) : m_id(id), m_values(&value, 1) {}
     NumberFields(const NumberFields&) = delete;
     NumberFields& operator=(const NumberFields&) = delete;
     ~NumberFields();

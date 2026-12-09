@@ -71,7 +71,7 @@ the parameter values are sized once before muparser sees them, and
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
 | `Polyline`     | Builds triangles for a thick line with clean joins. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric curves are found on their traced polylines. |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
 | `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → intersection markers → basis vectors → highlighted point. |
 
 **Coordinate systems.** There are three:

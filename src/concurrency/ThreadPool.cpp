@@ -19,8 +19,8 @@ unsigned defaultWorkerCount() {
 
 /// The state shared by the threads running one parallelFor().
 struct Loop {
-    Loop(std::size_t count, const std::function<void(std::size_t)>& body, std::ptrdiff_t helpers)
-        : count(count), body(body), finished(helpers) {}
+    Loop(std::size_t indexCount, const std::function<void(std::size_t)>& loopBody, std::ptrdiff_t helpers)
+        : count(indexCount), body(loopBody), finished(helpers) {}
 
     /// Takes indices until none are left.
     void run() {

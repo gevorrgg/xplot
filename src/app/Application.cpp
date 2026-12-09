@@ -274,18 +274,7 @@ void Application::renderFrame() {
         cursor = view.toCoordinates(mouse);
         if (!m_dragAnchor && !activeHandle) activeHandle = basisHandleAt(mouse);
         if (!m_dragAnchor && !activeHandle) {
-            // An intersection wins over the curves through it.
-            const float radius = kPickRadius * m_pixelScale;
-            highlight = plot::findIntersectionNear(m_scene, mouse, radius);
-            if (!highlight) {
-                // The closer of the nearest function point and the nearest
-                // parametric one.
-                highlight = plot::findCurvePointNear(m_graphs, view, mouse, radius);
-                const float reach = highlight ? (highlight->screen - mouse).length() : radius;
-                if (auto point = plot::findParametricPointNear(m_graphs, m_scene, view, mouse, reach)) {
-                    highlight = point;
-                }
-            }
+            highlight = plot::findPointNear(m_graphs, m_scene, view, mouse, kPickRadius * m_pixelScale);
         }
     }
     // The pointing hand over what reacts to the mouse: the tips of î and ĵ,

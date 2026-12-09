@@ -29,6 +29,12 @@ struct Chunk {
 
 }  // namespace
 
+bool Scene::ViewKey::matches(const ViewKey& other) const {
+    constexpr double kTolerance = 1e-6;  // pixels: far below anything visible
+    return std::abs(origin.x - other.origin.x) <= kTolerance && std::abs(origin.y - other.origin.y) <= kTolerance &&
+           matrix == other.matrix && canvas == other.canvas;
+}
+
 const SampledCurve* Scene::curve(GraphId id) const {
     const auto found = m_curves.find(id);
     return found == m_curves.end() ? nullptr : &found->second;
@@ -38,7 +44,7 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
     // A different view invalidates every sample.
     const ViewKey view{transform.toScreenExact({0.0, 0.0}), transform.screenMatrix(),
                        transform.viewport().canvas()};
-    if (m_view != view) {
+    if (!m_view || !m_view->matches(view)) {
         m_view = view;
         m_grid = sampleGrid(transform);
         m_curves.clear();

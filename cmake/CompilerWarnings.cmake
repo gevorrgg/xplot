@@ -16,6 +16,9 @@ function(gc_enable_warnings target)
             -Wshadow
             -Wnon-virtual-dtor
             -Woverloaded-virtual
+            # GCC's -Wshadow also covers constructor parameters named like
+            # members; Clang needs this to report the same, so both agree.
+            $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wshadow-field-in-constructor>
         )
         if(GC_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)

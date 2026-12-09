@@ -74,7 +74,10 @@ private:
         Vec2d origin;  ///< screen position of (0, 0)
         Mat2 matrix;   ///< screen matrix (camera · basis)
         sf::FloatRect canvas;
-        bool operator==(const ViewKey&) const = default;
+        /// The same view, up to rounding: moving the plot's focus (the
+        /// sidebar sliding) shifts the camera and back by amounts that leave
+        /// the origin a few 1e-13 px off, which must not resample everything.
+        [[nodiscard]] bool matches(const ViewKey& other) const;
     };
 
     void sampleCurves(std::span<const Graph* const> stale);

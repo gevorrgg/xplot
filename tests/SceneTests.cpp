@@ -138,7 +138,9 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     const auto& piece = curve->pieces[0];
     for (std::size_t i = 0; i < piece.size(); ++i) {
         EXPECT_NEAR(viewport.toWorld(piece[i]).length(), 2.0, 1e-3);
-        if (i > 0) EXPECT_LE((piece[i] - piece[i - 1]).length(), 3.01f);
+        if (i > 0) {
+            EXPECT_LE((piece[i] - piece[i - 1]).length(), 3.01f);
+        }
     }
     // Closed: it ends where it starts.
     EXPECT_LT((piece.front() - piece.back()).length(), 0.01f);
@@ -194,4 +196,22 @@ TEST_F(SceneTest, AxisMarkersFollowTheGraphsColor) {
     scene.update(graphs, transform);
     ASSERT_FALSE(between(scene, false).empty());
     EXPECT_EQ(between(scene, false)[0].ring, sf::Color::Magenta);
+}
+
+TEST_F(SceneTest, PointingPrefersMarkersThenTheClosestCurve) {
+    graphs.add("x");
+    graphs.add("(t, 1)");  // a horizontal segment from (0, 1) to (2π, 1)
+    scene.update(graphs, transform);
+
+    // On the axis crossing at the origin: the marker.
+    const auto marker = gc::plot::findPointNear(graphs, scene, transform, transform.toScreen({0.0, 0.0}), 10.0f);
+    ASSERT_TRUE(marker);
+    EXPECT_EQ(marker->kind, gc::plot::CurvePoint::Kind::Intersection);
+
+    // Near (1.5, 1): the curve is closer than y = x.
+    const auto point = gc::plot::findPointNear(graphs, scene, transform,
+                                               transform.toScreen({1.5, 1.0}) + sf::Vector2f(0.0f, 2.0f), 10.0f);
+    ASSERT_TRUE(point);
+    EXPECT_EQ(point->graph, graphs[1].id());
+    EXPECT_NEAR(point->coordinates.y, 1.0, 1e-3);
 }

@@ -38,6 +38,13 @@ struct CurvePoint {
                                                                 sf::Vector2f cursor,
                                                                 float maxDistance = 10.0f);
 
+/// What the cursor points at, within @p maxDistance pixels of it: an
+/// intersection marker if there is one — it wins over the curves through it —
+/// otherwise the closest point of a function or a parametric curve.
+[[nodiscard]] std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& scene,
+                                                      const PlotTransform& transform, sf::Vector2f cursor,
+                                                      float maxDistance);
+
 /// The intersection marker within @p maxDistance pixels of @p cursor
 /// (the closest one), as a point to highlight.
 [[nodiscard]] std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f cursor,

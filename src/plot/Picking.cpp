@@ -94,6 +94,18 @@ std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f 
     return best;
 }
 
+std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& scene,
+                                        const PlotTransform& transform, sf::Vector2f cursor,
+                                        float maxDistance) {
+    if (auto marker = findIntersectionNear(scene, cursor, maxDistance)) return marker;
+
+    // The closer of the nearest function point and the nearest curve point.
+    std::optional<CurvePoint> best = findCurvePointNear(graphs, transform, cursor, maxDistance);
+    const float reach = best ? (best->screen - cursor).length() : maxDistance;
+    if (auto point = findParametricPointNear(graphs, scene, transform, cursor, reach)) best = point;
+    return best;
+}
+
 sf::Vector2f basisVectorTip(const PlotTransform& transform, BasisVector which) {
     return transform.toScreen(which == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
 }
