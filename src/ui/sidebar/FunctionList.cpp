@@ -34,11 +34,11 @@ void drawColorSwatch(plot::Graph& graph) {
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
     const ImVec2 c{(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
-    if (ImGui::IsItemHovered()) drawList->AddCircleFilled(c, size / 2.0f, toImU32(graph.color(), 0.15f));
+    if (ImGui::IsItemHovered()) drawList->AddCircleFilled(c, size / 2.0f, toImU32(displayColor(graph.color()), 0.15f));
     if (graph.isVisible()) {
-        drawList->AddCircleFilled(c, px(8.0f), toImU32(graph.color()));
+        drawList->AddCircleFilled(c, px(8.0f), toImU32(displayColor(graph.color())));
     } else {
-        drawList->AddCircle(c, px(7.5f), toImU32(graph.color()), 0, px(2.0f));  // a ring: hidden
+        drawList->AddCircle(c, px(7.5f), toImU32(displayColor(graph.color())), 0, px(2.0f));  // a ring: hidden
     }
 
     if (!ImGui::BeginPopup("##color")) return;
@@ -84,7 +84,7 @@ void drawFormulaPreview(plot::Graph& graph) {
     if (graph.kind() == plot::Graph::Kind::Implicit) lhs = {};
     Text(std::string(lhs) + graph.prettyText())
         .math()
-        .color(graph.isVisible() ? palette::kText : palette::kTextMuted)
+        .color(graph.isVisible() ? colors().text : colors().textMuted)
         .wrapped();
     if (!graph.isParametric()) return;
 
@@ -102,7 +102,7 @@ void FunctionList::draw(plot::GraphList& graphs) {
     PendingEdits edits;
     for (std::size_t i = 0; i < graphs.size(); ++i) drawCard(graphs[i], i, edits);
 
-    if (Button("+   Add function").fullWidth().font(fonts().bold).textColor(palette::kAccent)) {
+    if (Button("+   Add function").fullWidth().font(fonts().bold).textColor(colors().accent)) {
         edits.addEmpty = true;
     }
 
@@ -112,7 +112,7 @@ void FunctionList::draw(plot::GraphList& graphs) {
 
 void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits) {
     const IdScope id(static_cast<int>(graph.id()));
-    const Card card("##card", {.accent = graph.color(), .accentAlpha = graph.isVisible() ? 1.0f : 0.3f});
+    const Card card("##card", {.accent = displayColor(graph.color()), .accentAlpha = graph.isVisible() ? 1.0f : 0.3f});
 
     // Row: [● color] [input field] [👁 show/hide] [× delete]
     drawColorSwatch(graph);
@@ -134,12 +134,12 @@ void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits&
     ImGui::SameLine();
     const bool visible = graph.isVisible();
     if (IconButton(visible ? Icon::Eye : Icon::EyeClosed, "visibility")
-            .color(visible ? palette::kTextMuted : palette::kTextFaint)) {
+            .color(visible ? colors().textMuted : colors().textFaint)) {
         graph.setVisible(!visible);
     }
 
     ImGui::SameLine();
-    if (Button("×").id("delete").square().ghost().textColor(palette::kTextMuted)) {
+    if (Button("×").id("delete").square().ghost().textColor(colors().textMuted)) {
         edits.removeIndex = index;
     }
 

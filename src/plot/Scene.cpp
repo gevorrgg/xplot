@@ -3,7 +3,6 @@
 #include "plot/CurveIntersections.hpp"
 #include "plot/ImplicitCurve.hpp"
 #include "plot/Intersections.hpp"
-#include "plot/Palette.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -276,7 +275,7 @@ void Scene::findAllIntersections(std::span<const Graph* const> plotted,
         for (const Vec2d point : findCurveIntersections(*first, *second, transform)) {
             const sf::Vector2f screen = transform.toScreen(point);
             if (area.contains(screen)) {
-                found[i].push_back({point, screen, first->id(), second->id(), canvas::kIntersection});
+                found[i].push_back({point, screen, first->id(), second->id(), std::nullopt});
             }
         }
     });

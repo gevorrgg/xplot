@@ -112,9 +112,9 @@ Text&& Text::color(const ImVec4& color) && {
     m_color = color;
     return std::move(*this);
 }
-Text&& Text::muted() && { return std::move(*this).color(palette::kTextMuted); }
-Text&& Text::faint() && { return std::move(*this).color(palette::kTextFaint); }
-Text&& Text::error() && { return std::move(*this).color(palette::kError); }
+Text&& Text::muted() && { return std::move(*this).color(colors().textMuted); }
+Text&& Text::faint() && { return std::move(*this).color(colors().textFaint); }
+Text&& Text::error() && { return std::move(*this).color(colors().error); }
 
 Text&& Text::font(ImFont* font) && {
     m_font = font;
@@ -235,7 +235,7 @@ bool IconButton::draw() {
     const float size = ImGui::GetFrameHeight();
     const bool clicked = ImGui::InvisibleButton(labelWithId("", m_id).c_str(), {size, size});
     drawIcon(ImGui::GetWindowDrawList(), m_icon, itemCenter(),
-             ImGui::GetColorU32(m_color.value_or(palette::kTextMuted)));
+             ImGui::GetColorU32(m_color.value_or(colors().textMuted)));
     ui::tooltip(m_tooltip);
     return clicked;
 }
@@ -268,7 +268,7 @@ bool Segmented::draw() {
     for (std::size_t i = 0; i < m_labels.size(); ++i) {
         if (i > 0) ImGui::SameLine();
         const bool chosen = static_cast<int>(i) == m_selected;
-        if (Button(m_labels[i]).selected(chosen).textColor(chosen ? palette::kText : palette::kTextMuted) &&
+        if (Button(m_labels[i]).selected(chosen).textColor(chosen ? colors().text : colors().textMuted) &&
             !chosen) {
             m_selected = static_cast<int>(i);
             changed = true;

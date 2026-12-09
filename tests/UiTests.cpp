@@ -1,4 +1,6 @@
 #include "ui/AngleFormat.hpp"
+#include "ui/Theme.hpp"
+#include "ui/ThemeSwitch.hpp"
 #include "ui/widgets/Context.hpp"
 #include "ui/widgets/Style.hpp"
 #include "ui/widgets/Widgets.hpp"
@@ -226,4 +228,70 @@ TEST_F(ImGuiFixture, WrappingBreaksOnlyAtSpaces) {
         EXPECT_EQ(gc::ui::wrapAtSpaces("123.456789", 3.0f * digit), "123.456789");  // one word stays whole
         EXPECT_EQ(gc::ui::wrapAtSpaces("a b", 100.0f * digit), "a b");
     });
+}
+
+TEST(ThemeSwitch, FollowsTheSystemUntilToggled) {
+    gc::ui::ThemeSwitch theme(10.0f);
+    theme.followSystem(true);
+    EXPECT_TRUE(theme.isDark());
+    theme.toggle();  // the button: light, although the system is dark
+    EXPECT_FALSE(theme.isDark());
+    theme.followSystem(true);  // the system has not changed: the choice stays
+    EXPECT_FALSE(theme.isDark());
+    theme.followSystem(false);
+    theme.followSystem(true);  // the system changed: follow it again
+    EXPECT_TRUE(theme.isDark());
+}
+
+TEST_F(ImGuiFixture, ThemeButtonShowsAtStartThenHidesUntilTheMouseComesNear) {
+    gc::ui::ThemeSwitch theme(10.0f);
+    const sf::Vector2f window(800.0f, 600.0f);
+    const auto run = [&](double seconds) {
+        for (double t = 0.0; t < seconds; t += 0.05) frame([&] { theme.draw(0.05, window); });
+    };
+    ImGui::GetIO().AddMousePosEvent(100.0f, 400.0f);  // far from the corner
+
+    EXPECT_EQ(theme.opacity(), 1.0f);  // visible from the start
+    run(gc::ui::ThemeSwitch::kIntroSeconds - 0.2);
+    EXPECT_EQ(theme.opacity(), 1.0f);
+    run(0.2 + gc::ui::ThemeSwitch::kFadeSeconds + 0.1);
+    EXPECT_EQ(theme.opacity(), 0.0f);
+    EXPECT_FALSE(theme.covers({780.0f, 20.0f}, window));  // hidden: the plot gets the clicks
+
+    ImGui::GetIO().AddMousePosEvent(760.0f, 60.0f);  // into the top right corner
+    run(gc::ui::ThemeSwitch::kFadeSeconds + 0.1);
+    EXPECT_EQ(theme.opacity(), 1.0f);
+    EXPECT_TRUE(theme.covers({780.0f, 20.0f}, window));
+
+    ImGui::GetIO().AddMousePosEvent(100.0f, 400.0f);  // away again: it lingers, then fades
+    run(gc::ui::ThemeSwitch::kLingerSeconds - 0.2);
+    EXPECT_GT(theme.opacity(), 0.0f);
+    run(0.2 + gc::ui::ThemeSwitch::kFadeSeconds + 0.1);
+    EXPECT_EQ(theme.opacity(), 0.0f);
+}
+
+TEST_F(ImGuiFixture, ThemeButtonSwitchesTheTheme) {
+    gc::ui::ThemeSwitch theme(10.0f);
+    theme.followSystem(false);
+    const sf::Vector2f window(800.0f, 600.0f);
+    // The 32-point button sits 10 points from the top right corner.
+    clickAt({800.0f - 10.0f - 16.0f, 10.0f + 16.0f}, [&] {
+        theme.draw(1.0 / 60.0, window);
+        return false;
+    });
+    EXPECT_TRUE(theme.isDark());
+}
+
+TEST_F(ImGuiFixture, DarkThemeSwitchesTheColors) {
+    gc::ui::setDarkTheme(true);
+    EXPECT_TRUE(gc::ui::colors().dark);
+    EXPECT_GT(gc::ui::colors().text.x, 0.8f);  // light text
+    EXPECT_LT(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, 0.2f);  // on a dark panel
+    EXPECT_NE(gc::ui::displayColor(sf::Color(40, 40, 48)), sf::Color(40, 40, 48));
+
+    gc::ui::setDarkTheme(false);
+    EXPECT_FALSE(gc::ui::colors().dark);
+    EXPECT_LT(gc::ui::colors().text.x, 0.2f);
+    EXPECT_EQ(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, 1.0f);
+    EXPECT_EQ(gc::ui::displayColor(sf::Color(40, 40, 48)), sf::Color(40, 40, 48));
 }

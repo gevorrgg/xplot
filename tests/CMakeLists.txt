@@ -14,7 +14,9 @@ add_executable(gc_tests
     SceneTests.cpp
     ParametersTests.cpp
     FrameTimerTests.cpp
+    ThemeTransitionTests.cpp
     UiTests.cpp
+    ${PROJECT_SOURCE_DIR}/src/app/ThemeTransition.cpp  # part of the app, not of a library
 )
 target_link_libraries(gc_tests PRIVATE gc_ui GTest::gtest_main)  # gc_ui brings gc_plot and gc_math
 gc_enable_warnings(gc_tests)

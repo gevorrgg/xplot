@@ -72,8 +72,8 @@ Island::Island(std::string_view id, const IslandOptions& options) {
     if (options.padding) window.padding(options.padding->x, options.padding->y);
     if (options.rounding > 0.0f) window.rounding(options.rounding);
     if (options.translucent) {
-        window.color(ImGuiCol_WindowBg, palette::kIslandBackground)
-            .color(ImGuiCol_Border, palette::kIslandBorder)
+        window.color(ImGuiCol_WindowBg, colors().islandBackground)
+            .color(ImGuiCol_Border, colors().islandBorder)
             .borderPixels(1.0f);  // a hairline: one physical pixel
     }
 

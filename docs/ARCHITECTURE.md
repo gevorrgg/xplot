@@ -59,7 +59,7 @@ the parameter values are sized once before muparser sees them, and
 | `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compileOfXY`): source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
 | `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap()` keeps the slider and the sweep on min + k·step) and a play state. `sync()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
-| `Palette`      | Curve and canvas colors. |
+| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adaptToBackground`). |
 | `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
 | `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
 | `AnimatedBasis`| The current basis and its motions: timed transitions (presets), exact rotations by an angle, and gliding after a dragged vector. |
@@ -250,8 +250,9 @@ widgets (`ui/sidebar/`).
 |------|----------------|
 | `ImGuiSession` | RAII: initialises and shuts down ImGui-SFML. |
 | `Fonts`        | Loads Inter (UI) and STIX Two Math (formulas) into the ImGui atlas. |
-| `Theme`        | Light theme: rounding, padding, colors (`palette::`). |
-| `Sidebar`      | The panel's frame: island, show/hide animation, header, scroll area, and the order of the sections. |
+| `Theme`        | Rounding and padding; the light and dark colors (`setDarkTheme`, `colors()`, `displayColor()` for graph colors). |
+| `ThemeSwitch`  | Which theme is in use: follows the system's appearance, until the moon / sun button in the top right corner overrides it (until the system changes again). The button shows for 3 s at start, then fades, and returns while the mouse is near the corner. |
+| `Sidebar`      | The panel's frame: island, show/hide animation, header, scroll area, and the order of the sections. On macOS the window buttons sit in the island's top left corner, the hide button ends their row, and the button that shows the hidden panel stands next to them. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
 | `Cursor`       | The pointing hand over every clickable item (text fields keep the I-beam, scrollbars the arrow). |
 | `AngleFormat`  | Angles as editable text: `30`, `pi/6`. |
@@ -277,7 +278,7 @@ const Style style = Style().padding(14, 12).rounding(9); // restored at the clos
 | `Style`      | Scoped style changes: pushed by the chain, popped by the destructor (or `restore()`), in logical points. |
 | `Widgets`    | `Text`, `Button`, `IconButton`, `Segmented`, `Checkbox`, `TextInput`, `NumberFields`, `Section`, `FlowRow`, `IdScope`, `Indented`, and the anchored `tooltip()`. |
 | `Containers` | `Island` (the floating windows), `Card` (a function's box with its color strip), `ScrollArea` (smooth scrolling, auto-hiding scrollbar). |
-| `Icons`      | Line icons drawn with the draw list: the sidebar glyph, open and shut eyes. |
+| `Icons`      | Line icons drawn with the draw list: the sidebar glyph, open and shut eyes, play and pause, moon and sun. |
 
 A widget is configured by a chain of calls on a temporary — the setters
 exist only on temporaries (`&&`-qualified), so it cannot be stored and drawn
@@ -360,6 +361,9 @@ platform. Shared logic stays in a portable `Feature.cpp` and calls a
 | `PinchGesture` — trackpad pinch with direction | `NSEvent` magnify + `NSTouch` | none (arrives as Ctrl+wheel) | none |
 | `WindowIcon` — title-bar / taskbar icon | none (bundle icon) | `sf::Window::setIcon` | `sf::Window::setIcon` |
 | `Appearance` — platform look: floating or docked sidebar | floating island | docked | docked |
+| `Appearance` — the system's dark mode | `NSApp.effectiveAppearance` | `AppsUseLightTheme` in the registry | `gsettings` color scheme / GTK theme, on a background thread |
+| `Appearance` — dark title bar | `NSWindow.appearance` | `DWMWA_USE_IMMERSIVE_DARK_MODE` | the window manager's |
+| `Appearance` — drawing under the title bar, so it changes with the theme | transparent title bar over a full-size content view, with an empty unified toolbar that insets the window buttons into the floating sidebar's corner (as macOS Tahoe's System Settings); a press on an empty part of the strip moves the window (`performWindowDragWithEvent`), a double click zooms or minimises it as set in System Settings | no | no |
 
 `NativeWindow_macos.hpp` gets the `NSWindow` behind an SFML window for the
 Objective-C++ files, which are compiled with ARC.
@@ -381,7 +385,21 @@ One frame:
    independent) — this smooths the steps between mouse events. Positions that
    would make the vectors parallel are skipped;
    wheel/pinch zoom, `Home`, `+`/`−`.
-2. `FrameTimer` steadies the frame time: with vsync on macOS the measured time
+2. `updateTheme()` — `ThemeSwitch` follows the system's appearance; when the
+   theme changes, the ImGui colors, the renderer's `CanvasTheme` and the
+   title bar switch, before anything of the frame is drawn. The switch waits
+   one frame: that frame is drawn in the old theme and captured into a texture
+   (`ThemeTransition::capture`, before `display()`). From then on the old
+   picture is drawn over each frame through a fragment shader that cuts out a
+   circle growing from the theme button (0.7 s, eased in and out, a soft
+   1.5 px edge, and a 28-point shadow cast by the circle on the layer below),
+   so the dark theme spreads over the window; to the light
+   theme it runs backwards, the old picture kept only inside a circle that
+   shrinks into the button. The picture's alpha is ignored: the translucent
+   sidebar leaves the window's alpha below 1, and the new theme would show
+   through it. A resize ends it;
+   without shaders the theme switches at once.
+   `FrameTimer` steadies the frame time: with vsync on macOS the measured time
    alternates around the display's rate (4 ms, 12 ms, … at 120 Hz), and
    animations advanced by it would move in uneven steps. The average of the
    last six frames is used instead (capped at 0.1 s after a stall).
@@ -390,7 +408,7 @@ One frame:
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
    curve point under the cursor.
-4. Build the UI (`Sidebar::draw`, `drawHoverLabel`).
+4. Build the UI (`Sidebar::draw`, `ThemeSwitch::draw`, `drawHoverLabel`).
 5. Render the plot with SFML, then the ImGui interface on top.
 
 ### Desktop integration

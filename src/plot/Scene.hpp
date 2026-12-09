@@ -34,7 +34,9 @@ struct Intersection {
     sf::Vector2f screen;            ///< position in the window
     GraphId first;                  ///< the graph (the first of the two)
     std::optional<GraphId> second;  ///< the other graph; none for an axis crossing
-    sf::Color ring;                 ///< marker color: neutral between graphs, the graph's on an axis
+    /// Ring color: the graph's on an axis; none where two graphs meet, which
+    /// is drawn in the theme's neutral marker color.
+    std::optional<sf::Color> ring;
 };
 
 /// The geometry of all visible graphs in the current view.

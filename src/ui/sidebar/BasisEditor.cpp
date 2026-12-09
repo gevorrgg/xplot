@@ -80,7 +80,7 @@ void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector 
 
     Text(isI ? "î" : "ĵ")
         .bold()
-        .color(toImVec4(isI ? plot::canvas::kBasisI : plot::canvas::kBasisJ))
+        .color(toImVec4(isI ? plot::canvasTheme(colors().dark).basisI : plot::canvasTheme(colors().dark).basisJ))
         .alignedToFrame();
     ImGui::SameLine(0.0f, px(10.0f));
 

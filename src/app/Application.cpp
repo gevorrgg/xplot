@@ -10,6 +10,7 @@
 #include "plot/Zoom.hpp"
 #include "ui/Cursor.hpp"
 #include "ui/HoverLabel.hpp"
+#include "ui/Theme.hpp"
 
 #include <SFML/Graphics/View.hpp>
 #include <SFML/Window/Mouse.hpp>
@@ -39,6 +40,9 @@ constexpr float kHandleRadius = 13.0f;
 /// within kSnapRadius points of one; in between they move freely.
 constexpr float kSnapSpacing = 30.0f;
 constexpr float kSnapRadius = 5.0f;
+
+/// Width of the shadow the theme transition's circle casts, in logical points.
+constexpr float kTransitionShadow = 28.0f;
 
 /// Window size in logical points.
 constexpr sf::Vector2u kInitialSize{1360, 860};
@@ -71,6 +75,7 @@ Application::Application()
       m_sidebar(platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
                                                    : ui::Sidebar::Placement::Docked,
                 std::string(platform::shortcutModifierName()) + "+B"),
+      m_themeSwitch(platform::prefersFloatingSidebar() ? ui::Sidebar::kIslandMargin : 8.0f),
       m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
       m_viewport(m_pixelScale) {
     // What every widget draws with; needed before anything is laid out.
@@ -84,7 +89,13 @@ Application::Application()
 
     platform::setWindowIcon(m_window, m_assets / "icons" / "icon-256.png");
 
-    updateCanvas();
+    // Draw under the title bar, so it changes with the theme like the rest.
+    m_titleBar = platform::extendIntoTitleBar(m_window);
+    if (m_titleBar.height > 0.0f) {
+        m_sidebar.setWindowButtons(m_titleBar.windowButtons);
+        m_themeSwitch.setRow(m_titleBar.windowButtons.getCenter().y);
+    }
+    onResize(m_window.getSize());  // the content now reaches the top of the window
 
     m_graphs.add();  // an empty field to type the first function in
 }
@@ -135,6 +146,15 @@ void Application::handlePinch(const platform::Pinch& pinch) {
 void Application::handlePlotInput(const sf::Event& event) {
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
         const sf::Vector2f position(press->position);
+        // The strip the app draws under the title bar still moves the window,
+        // where nothing clickable is.
+        if (press->button == sf::Mouse::Button::Left && position.y < m_titleBar.height &&
+            !ImGui::IsAnyItemHovered() && !isImGuiPopupOpen()) {
+            platform::dragWindow(m_window);
+            // The drag swallows the release: tell ImGui the button is up.
+            ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+            return;
+        }
         if (press->button == sf::Mouse::Button::Left && isOnPlot(position)) {
             // Grabbing the tip of î or ĵ moves that vector; anywhere else pans.
             if (const auto handle = basisHandleAt(position)) {
@@ -221,6 +241,7 @@ plot::Vec2d Application::snapToRoundValues(plot::Vec2d tip) const {
 
 void Application::onResize(sf::Vector2u size) {
     m_window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size))));
+    m_themeTransition.cancel();  // its picture has the old size
     updateCanvas();
 }
 
@@ -245,11 +266,35 @@ bool Application::isOnPlot(sf::Vector2f position) const {
     // cursor is at (0, 0) — over the sidebar — and claims every event.
     const sf::Vector2f window(m_window.getSize());
     return m_viewport.contains(position) && !m_sidebar.covers(position, window) &&
-           !isImGuiPopupOpen();
+           !m_themeSwitch.covers(position, window) && !isImGuiPopupOpen();
+}
+
+void Application::updateTheme() {
+    m_themeSwitch.followSystem(platform::systemPrefersDark());
+    const bool dark = m_themeSwitch.isDark();
+    if (m_dark == dark) {
+        m_capturePending = false;  // switched back before it changed
+        return;
+    }
+    if (m_dark && !m_themeTransition.isReady() && !m_captureFailed) {
+        m_capturePending = true;  // first this frame, in the old theme, is captured
+        return;
+    }
+    m_dark = dark;
+    m_captureFailed = false;
+    ui::setDarkTheme(dark);
+    m_renderer.setTheme(plot::canvasTheme(dark));
+    platform::setDarkTitleBar(m_window, dark);
+    const sf::Vector2f window(m_window.getSize());
+    // Dark spreads out from the button; light pulls the dark back into it.
+    m_themeTransition.start(m_themeSwitch.center(window), window,
+                            dark ? ThemeTransition::Direction::Outward : ThemeTransition::Direction::Inward,
+                            kTransitionShadow * m_pixelScale);
 }
 
 void Application::renderFrame() {
     const sf::Time dt = sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
+    updateTheme();  // before any widget, so the whole frame has one theme
     ImGui::SFML::Update(m_window, dt);
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
@@ -283,12 +328,13 @@ void Application::renderFrame() {
     if (activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
     m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor);
+    m_themeSwitch.draw(dt.asSeconds(), sf::Vector2f(m_window.getSize()));
     m_parameters.sync(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
     if (highlight) ui::drawHoverLabel(*highlight);
 
-    m_window.clear(plot::canvas::kBackground);
+    m_window.clear(plot::canvasTheme(m_dark.value_or(false)).background);
     // The sidebar may have changed the basis, a formula or a parameter: draw
     // the latest.
     const plot::PlotTransform latest = transform();
@@ -296,6 +342,11 @@ void Application::renderFrame() {
     m_renderer.draw(m_window, latest, m_graphs, m_scene, highlight,
                     {.visible = m_showBasisVectors, .active = activeHandle});
     ImGui::SFML::Render(m_window);
+    m_themeTransition.draw(m_window, dt.asSeconds());
+    if (m_capturePending) {
+        m_capturePending = false;
+        m_captureFailed = !m_themeTransition.capture(m_window);
+    }
     m_window.display();
 }
 

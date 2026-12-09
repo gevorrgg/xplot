@@ -28,6 +28,7 @@ gc_enable_warnings(gc_math)
 # ---------------------------------------------------------------------------
 add_library(gc_plot STATIC
     plot/Mat2.cpp
+    plot/Palette.cpp
     plot/Basis.cpp
     plot/AnimatedBasis.cpp
     plot/Graph.cpp
@@ -67,13 +68,13 @@ if(APPLE)
     # Objective-C++ with ARC for the AppKit parts.
     enable_language(OBJCXX)
     set(objc_sources
+        platform/Appearance_macos.mm
         platform/DisplayScale_macos.mm
         platform/ErrorDialog_macos.mm
         platform/PinchGesture_macos.mm
     )
     target_sources(gc_platform PRIVATE
         ${objc_sources}
-        platform/Appearance_macos.cpp
         platform/ExecutablePath_macos.cpp
         platform/WindowIcon_macos.cpp
     )
@@ -81,22 +82,24 @@ if(APPLE)
     target_link_libraries(gc_platform PRIVATE "-framework AppKit")
 elseif(WIN32)
     target_sources(gc_platform PRIVATE
-        platform/Appearance_default.cpp
+        platform/Appearance_windows.cpp
         platform/DisplayScale_windows.cpp
         platform/ErrorDialog_windows.cpp
         platform/ExecutablePath_windows.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
     )
+    target_link_libraries(gc_platform PRIVATE dwmapi)
 else()
     target_sources(gc_platform PRIVATE
-        platform/Appearance_default.cpp
+        platform/Appearance_linux.cpp
         platform/DisplayScale_linux.cpp
         platform/ErrorDialog_linux.cpp
         platform/ExecutablePath_linux.cpp
         platform/PinchGesture_none.cpp
         platform/WindowIcon_default.cpp
     )
+    target_link_libraries(gc_platform PRIVATE Threads::Threads)
 endif()
 gc_enable_warnings(gc_platform)
 
@@ -113,6 +116,7 @@ add_library(gc_ui STATIC
     ui/ImGuiSession.cpp
     ui/Sidebar.cpp
     ui/Theme.cpp
+    ui/ThemeSwitch.cpp
     ui/sidebar/BasisEditor.cpp
     ui/sidebar/Examples.cpp
     ui/sidebar/Footer.cpp
@@ -141,6 +145,7 @@ add_executable(xplot
     main.cpp
     app/Application.cpp
     app/Assets.cpp
+    app/ThemeTransition.cpp
 )
 set_target_properties(xplot PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
 target_link_libraries(xplot PRIVATE gc_ui gc_plot gc_platform ImGui-SFML::ImGui-SFML)

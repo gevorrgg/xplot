@@ -57,6 +57,13 @@ public:
 
     [[nodiscard]] Placement placement() const { return m_placement; }
 
+    /// Where the window's close, minimise and zoom buttons are drawn over the
+    /// app, in pixels (platform::extendIntoTitleBar()), or none. The floating
+    /// panel then holds them in its top left corner, as macOS sidebars do:
+    /// the hide button goes at the right end of their row and the title
+    /// below them; while hidden, the button that shows it is next to them.
+    void setWindowButtons(std::optional<sf::FloatRect> buttons) { m_windowButtons = buttons; }
+
     /// Hides the panel if it is shown and shows it if hidden, animated.
     void toggle() { m_shown = !m_shown; }
     [[nodiscard]] bool isShown() const { return m_shown; }
@@ -101,6 +108,7 @@ private:
     Placement m_placement;
     std::string m_toggleShortcut;
 
+    std::optional<sf::FloatRect> m_windowButtons;  ///< in pixels, when drawn over the app
     bool m_shown = true;    ///< where the panel is heading
     double m_reveal = 1.0;  ///< animation progress, 0 hidden … 1 shown (linear in time)
 

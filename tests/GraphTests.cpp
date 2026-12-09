@@ -137,3 +137,25 @@ TEST(Graph, EquationNeedsBothSides) {
     EXPECT_FALSE(graph.isPlottable());
     EXPECT_FALSE(graph.error().empty());
 }
+
+TEST(Palette, DarkBackgroundLiftsDarkColors) {
+    using gc::plot::adaptToBackground;
+    // The light theme draws colors as they are.
+    for (const sf::Color color : gc::plot::kGraphColors) EXPECT_EQ(adaptToBackground(color, false), color);
+
+    // Graphite becomes a light, slightly cool grey, as it was dark and slightly cool.
+    const sf::Color graphite = adaptToBackground(gc::plot::kGraphColors[7], true);
+    EXPECT_GT(graphite.r, 140);
+    EXPECT_NEAR(graphite.r, graphite.g, 6);
+    EXPECT_NEAR(graphite.g, graphite.b, 20);
+
+    // Blue stays blue — the same hue, lighter — and keeps its alpha.
+    const sf::Color blue = adaptToBackground(sf::Color(45, 112, 179, 128), true);
+    EXPECT_GT(blue.b, blue.g);
+    EXPECT_GT(blue.g, blue.r);
+    EXPECT_GT(blue.r + blue.g + blue.b, 45 + 112 + 179);
+    EXPECT_EQ(blue.a, 128);
+
+    // Colors light enough already are left alone.
+    EXPECT_EQ(adaptToBackground(sf::Color(250, 200, 120), true), sf::Color(250, 200, 120));
+}

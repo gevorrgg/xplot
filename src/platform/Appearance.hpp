@@ -3,6 +3,9 @@
 /// @file Appearance.hpp
 /// @brief Look-and-feel choices that follow the platform's conventions.
 
+#include <SFML/Graphics/Rect.hpp>
+#include <SFML/Window/WindowBase.hpp>
+
 namespace gc::platform {
 
 /// True where a sidebar should float over the content as a rounded island
@@ -13,5 +16,37 @@ namespace gc::platform {
 /// How the platform names the key that goes with letters in shortcuts:
 /// "Cmd" on macOS, "Ctrl" elsewhere — for hints such as "Cmd+B".
 [[nodiscard]] const char* shortcutModifierName();
+
+/// True while the system is set to a dark appearance: macOS Dark Mode (also
+/// when switched by Auto), "Dark" app mode on Windows, a dark color scheme
+/// or GTK theme on Linux. Cheap enough to ask every frame.
+[[nodiscard]] bool systemPrefersDark();
+
+/// Draws the window's title bar dark or light, to match the app's theme,
+/// where the platform lets an app choose (macOS, Windows 10 and newer).
+void setDarkTitleBar(sf::WindowBase& window, bool dark);
+
+/// The title bar the app draws under (extendIntoTitleBar()), in pixels from
+/// the window's top left.
+struct TitleBar {
+    /// Height of the strip that works as a title bar: pressing on an empty
+    /// part of it moves the window (dragWindow()). 0 if there is none.
+    float height = 0.0f;
+    /// Where the close, minimise and zoom buttons are.
+    sf::FloatRect windowButtons;
+};
+
+/// Lets the app draw under the title bar, so the strip takes the app's
+/// colors — and changes with them, theme transitions included. On macOS the
+/// title bar becomes transparent over a full-size content view, with the
+/// window buttons inset as in a window with a unified toolbar (macOS Tahoe's
+/// System Settings), so they can sit inside a floating sidebar. Elsewhere
+/// nothing changes and an empty TitleBar is returned.
+[[nodiscard]] TitleBar extendIntoTitleBar(sf::WindowBase& window);
+
+/// What a press on the title bar does, for a press on the strip the app
+/// draws under: moves the window by dragging, or — on a double click — zooms
+/// or minimises it, as the user set in System Settings. macOS only.
+void dragWindow(sf::WindowBase& window);
 
 }  // namespace gc::platform

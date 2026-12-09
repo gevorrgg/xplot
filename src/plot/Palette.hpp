@@ -1,7 +1,8 @@
 #pragma once
 
 /// @file Palette.hpp
-/// @brief Colors of the plot: curves, grid, axes and labels.
+/// @brief Colors of the plot: curves, grid, axes and labels, in a light and
+/// a dark theme.
 
 #include <SFML/Graphics/Color.hpp>
 
@@ -11,7 +12,8 @@ namespace gc::plot {
 
 /// Distinct, saturated colors assigned to new graphs in order.
 /// Chosen to stay readable on a white background and to differ from each
-/// other for common forms of color blindness.
+/// other for common forms of color blindness. On a dark background they are
+/// drawn lighter (CanvasTheme::curve()).
 inline constexpr std::array<sf::Color, 8> kGraphColors{
     sf::Color(214, 69, 65),    // red
     sf::Color(45, 112, 179),   // blue
@@ -23,18 +25,59 @@ inline constexpr std::array<sf::Color, 8> kGraphColors{
     sf::Color(40, 40, 48),     // graphite
 };
 
+/// @p color as drawn on a dark background: colors darker than a mid tone
+/// are lifted to it (in HSL lightness, keeping hue and saturation), so the
+/// blue stays blue but readable and the graphite becomes a light grey.
+/// Unchanged when @p dark is false.
+[[nodiscard]] sf::Color adaptToBackground(sf::Color color, bool dark);
+
 /// Colors of everything on the canvas that is not a curve.
-namespace canvas {
-inline constexpr sf::Color kBackground(252, 252, 253);
-inline constexpr sf::Color kMinorGrid(238, 239, 243);
-inline constexpr sf::Color kMajorGrid(214, 216, 224);
-inline constexpr sf::Color kAxis(70, 72, 84);
-inline constexpr sf::Color kLabel(96, 99, 112);
-inline constexpr sf::Color kLabelHalo(252, 252, 253, 230);
-inline constexpr sf::Color kBasisI(28, 150, 80);  ///< î: green
-inline constexpr sf::Color kBasisJ(222, 74, 50);  ///< ĵ: red
-inline constexpr sf::Color kIntersection(52, 54, 64);       ///< ring of an intersection marker
-inline constexpr sf::Color kIntersectionFill(255, 255, 255);
-}  // namespace canvas
+struct CanvasTheme {
+    bool dark;
+    sf::Color background;
+    sf::Color minorGrid;
+    sf::Color majorGrid;
+    sf::Color axis;
+    sf::Color label;
+    sf::Color labelHalo;
+    sf::Color basisI;            ///< î: green
+    sf::Color basisJ;            ///< ĵ: red
+    sf::Color intersection;      ///< ring of a marker where two graphs meet
+    sf::Color intersectionFill;  ///< inside of every marker
+
+    /// A graph's color as drawn on this background.
+    [[nodiscard]] sf::Color curve(sf::Color color) const { return adaptToBackground(color, dark); }
+};
+
+inline constexpr CanvasTheme kLightCanvas{
+    .dark = false,
+    .background = sf::Color(252, 252, 253),
+    .minorGrid = sf::Color(238, 239, 243),
+    .majorGrid = sf::Color(214, 216, 224),
+    .axis = sf::Color(70, 72, 84),
+    .label = sf::Color(96, 99, 112),
+    .labelHalo = sf::Color(252, 252, 253, 230),
+    .basisI = sf::Color(28, 150, 80),
+    .basisJ = sf::Color(222, 74, 50),
+    .intersection = sf::Color(52, 54, 64),
+    .intersectionFill = sf::Color(255, 255, 255),
+};
+
+inline constexpr CanvasTheme kDarkCanvas{
+    .dark = true,
+    .background = sf::Color(23, 24, 28),
+    .minorGrid = sf::Color(34, 36, 42),
+    .majorGrid = sf::Color(52, 55, 64),
+    .axis = sf::Color(168, 172, 186),
+    .label = sf::Color(138, 142, 156),
+    .labelHalo = sf::Color(23, 24, 28, 230),
+    .basisI = sf::Color(72, 200, 122),
+    .basisJ = sf::Color(255, 112, 92),
+    .intersection = sf::Color(218, 220, 228),
+    .intersectionFill = sf::Color(23, 24, 28),
+};
+
+/// The canvas colors of the light or the dark theme.
+[[nodiscard]] constexpr const CanvasTheme& canvasTheme(bool dark) { return dark ? kDarkCanvas : kLightCanvas; }
 
 }  // namespace gc::plot

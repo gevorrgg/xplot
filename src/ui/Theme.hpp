@@ -9,9 +9,14 @@
 
 namespace gc::ui {
 
-/// Applies the application's light theme to the current ImGui context, with
-/// all sizes (padding, rounding, borders…) multiplied by @p pixelScale.
+/// Applies the application's style to the current ImGui context, with all
+/// sizes (padding, rounding, borders…) multiplied by @p pixelScale, in the
+/// light colors.
 void applyTheme(float pixelScale);
+
+/// Switches the interface to the dark or the light colors: ImGui's style
+/// colors and colors(). Call between frames or before anything is drawn.
+void setDarkTheme(bool dark);
 
 /// Converts an SFML color to ImGui's packed 32-bit format.
 [[nodiscard]] ImU32 toImU32(sf::Color color, float alpha = 1.0f);
@@ -22,18 +27,26 @@ void applyTheme(float pixelScale);
 /// Converts an ImGui floating-point color to SFML.
 [[nodiscard]] sf::Color toSfColor(const ImVec4& color);
 
-/// Named colors used directly by widgets.
-namespace palette {
-inline constexpr ImVec4 kText{0.13f, 0.14f, 0.18f, 1.0f};
-inline constexpr ImVec4 kTextMuted{0.50f, 0.52f, 0.59f, 1.0f};
-inline constexpr ImVec4 kTextFaint{0.70f, 0.71f, 0.76f, 1.0f};
-/// The floating sidebar: nearly opaque white, so text stays crisp while the
-/// plot is still visible underneath, and a hairline edge.
-inline constexpr ImVec4 kIslandBackground{1.0f, 1.0f, 1.0f, 0.88f};
-inline constexpr ImVec4 kIslandBorder{0.0f, 0.0f, 0.0f, 0.10f};
-inline constexpr ImVec4 kError{0.80f, 0.20f, 0.20f, 1.0f};
-inline constexpr ImVec4 kAccent{0.31f, 0.27f, 0.90f, 1.0f};
-inline constexpr ImVec4 kBorder{0.89f, 0.90f, 0.93f, 1.0f};
-}  // namespace palette
+/// Named colors used directly by widgets, for the current theme.
+struct UiColors {
+    bool dark;
+    ImVec4 text;
+    ImVec4 textMuted;
+    ImVec4 textFaint;
+    /// The floating sidebar: nearly opaque, so text stays crisp while the
+    /// plot is still visible underneath, and a hairline edge.
+    ImVec4 islandBackground;
+    ImVec4 islandBorder;
+    ImVec4 error;
+    ImVec4 accent;
+    ImVec4 border;
+};
+
+/// The colors of the current theme (setDarkTheme()).
+[[nodiscard]] const UiColors& colors();
+
+/// A graph's color as drawn on the current theme's background — lighter in
+/// the dark theme, as on the plot.
+[[nodiscard]] sf::Color displayColor(sf::Color graphColor);
 
 }  // namespace gc::ui

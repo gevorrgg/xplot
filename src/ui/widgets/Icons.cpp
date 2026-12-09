@@ -2,6 +2,9 @@
 
 #include "ui/widgets/Context.hpp"
 
+#include <cmath>
+#include <numbers>
+
 namespace gc::ui {
 namespace {
 
@@ -52,6 +55,33 @@ void drawPause(ImDrawList* drawList, ImVec2 c, ImU32 color) {
     drawList->AddRectFilled({c.x + gap / 2.0f, c.y - h}, {c.x + gap / 2.0f + bar, c.y + h}, color, px(0.75f));
 }
 
+/// A crescent: a disc with an equal disc, shifted up and to the right, cut
+/// out of it. Its outline is the outer arc of the first circle and the inner
+/// arc of the second, which meet where the circles cross.
+void drawMoon(ImDrawList* drawList, ImVec2 c, ImU32 color) {
+    const float r = px(6.5f);
+    const float shift = 0.95f * r;           // distance between the centres
+    const float direction = -std::numbers::pi_v<float> / 4.0f;   // up and to the right (screen y points down)
+    const float half = std::acos(shift / (2.0f * r));  // half the angle the cut-out spans on each circle
+    const ImVec2 cut{c.x + shift * std::cos(direction), c.y + shift * std::sin(direction)};
+    drawList->PathArcTo(c, r, direction + half, direction + 2.0f * std::numbers::pi_v<float> - half, 32);
+    drawList->PathArcTo(cut, r, direction + std::numbers::pi_v<float> + half, direction + std::numbers::pi_v<float> - half, 24);
+    drawList->PathStroke(color, ImDrawFlags_Closed, px(kStroke));
+}
+
+/// A small disc and eight short rays around it.
+void drawSun(ImDrawList* drawList, ImVec2 c, ImU32 color) {
+    const float thickness = px(kStroke);
+    drawList->AddCircle(c, px(3.5f), color, 24, thickness);
+    const float inner = px(5.8f), outer = px(7.8f);
+    for (int i = 0; i < 8; ++i) {
+        const float angle = static_cast<float>(i) * std::numbers::pi_v<float> / 4.0f;
+        const ImVec2 d{std::cos(angle), std::sin(angle)};
+        drawList->AddLine({c.x + d.x * inner, c.y + d.y * inner}, {c.x + d.x * outer, c.y + d.y * outer}, color,
+                          thickness);
+    }
+}
+
 }  // namespace
 
 void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color) {
@@ -61,6 +91,8 @@ void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color) {
         case Icon::EyeClosed: drawEye(drawList, center, false, color); break;
         case Icon::Play: drawPlay(drawList, center, color); break;
         case Icon::Pause: drawPause(drawList, center, color); break;
+        case Icon::Moon: drawMoon(drawList, center, color); break;
+        case Icon::Sun: drawSun(drawList, center, color); break;
     }
 }
 

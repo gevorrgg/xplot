@@ -50,6 +50,11 @@ sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
 sf::FloatRect Sidebar::showButtonBounds() const {
     const float margin = px(m_placement == Placement::Floating ? kIslandMargin : 8.0f);
     const float size = px(32.0f);
+    if (m_windowButtons && m_placement == Placement::Floating) {
+        // In the window buttons' row, just right of them.
+        const sf::FloatRect& buttons = *m_windowButtons;
+        return {{buttons.position.x + buttons.size.x + px(14.0f), buttons.getCenter().y - size / 2.0f}, {size, size}};
+    }
     return {{margin, margin}, {size, size}};
 }
 
@@ -106,11 +111,27 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::
 }
 
 void Sidebar::drawHeader() {
-    Text("XPlot").title().alignedToFrame();
-
-    // Hide button, at the right end of the title row.
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
-    if (IconButton(Icon::Sidebar, "hide").tooltip("Hide sidebar (" + m_toggleShortcut + ")")) m_shown = false;
+    const std::string hideTooltip = "Hide sidebar (" + m_toggleShortcut + ")";
+    if (m_windowButtons && m_placement == Placement::Floating) {
+        // The window buttons sit in the panel's top left corner. The hide
+        // button ends their row, as far in from the right edge as they are
+        // from the left; the title starts below them.
+        const sf::FloatRect& buttons = *m_windowButtons;
+        const ImVec2 window = ImGui::GetWindowPos();
+        const float frame = ImGui::GetFrameHeight();
+        const float inset = buttons.position.x - window.x;
+        const float glyph = px(16.0f);  // the sidebar icon's width
+        ImGui::SetCursorPos({ImGui::GetWindowWidth() - inset - glyph - (frame - glyph) / 2.0f,
+                             buttons.getCenter().y - window.y - frame / 2.0f});
+        if (IconButton(Icon::Sidebar, "hide").tooltip(hideTooltip)) m_shown = false;
+        ImGui::SetCursorPosY(buttons.position.y + buttons.size.y - window.y + px(14.0f));
+        Text("XPlot").title();
+    } else {
+        Text("XPlot").title().alignedToFrame();
+        // Hide button, at the right end of the title row.
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
+        if (IconButton(Icon::Sidebar, "hide").tooltip(hideTooltip)) m_shown = false;
+    }
 
     Text("Type a function of x and its graph appears instantly. Scroll to zoom, drag to pan.").muted().wrapped();
     verticalSpace(6.0f);

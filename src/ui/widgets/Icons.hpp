@@ -15,6 +15,8 @@ enum class Icon {
     EyeClosed,  ///< only the lower lid, a shut eye: the graph is hidden
     Play,       ///< a triangle pointing right: start an animation
     Pause,      ///< two bars: stop it
+    Moon,       ///< a crescent: switch to the dark theme
+    Sun,        ///< a disc with rays: switch to the light theme
 };
 
 /// Draws @p icon centred at @p center in @p color, at its natural size.

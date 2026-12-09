@@ -86,7 +86,7 @@ sf::Text PlotRenderer::makeLabel(const std::string& utf8, sf::Color color, float
     sf::Text text(m_font, sf::String::fromUtf8(utf8.begin(), utf8.end()),
                   static_cast<unsigned>(std::lround(px(size))));
     text.setFillColor(color);
-    text.setOutlineColor(canvas::kLabelHalo);
+    text.setOutlineColor(m_theme->labelHalo);
     text.setOutlineThickness(px(kLabelHalo));
     return text;
 }
@@ -102,10 +102,10 @@ void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform
     const GridSpacing vSpacing =
         chooseGridSpacing(transform.pixelsBetweenVLines(), px(kMinMajorGridSpacing));
 
-    drawGridLines(target, transform, Axis::U, uSpacing.minor, canvas::kMinorGrid);
-    drawGridLines(target, transform, Axis::V, vSpacing.minor, canvas::kMinorGrid);
-    drawGridLines(target, transform, Axis::U, uSpacing.major, canvas::kMajorGrid);
-    drawGridLines(target, transform, Axis::V, vSpacing.major, canvas::kMajorGrid);
+    drawGridLines(target, transform, Axis::U, uSpacing.minor, m_theme->minorGrid);
+    drawGridLines(target, transform, Axis::V, vSpacing.minor, m_theme->minorGrid);
+    drawGridLines(target, transform, Axis::U, uSpacing.major, m_theme->majorGrid);
+    drawGridLines(target, transform, Axis::V, vSpacing.major, m_theme->majorGrid);
     drawAxes(target, transform);
     drawTickLabels(target, transform, Axis::U, uSpacing.major);
     drawTickLabels(target, transform, Axis::V, vSpacing.major);
@@ -155,7 +155,7 @@ void PlotRenderer::drawAxes(sf::RenderTarget& target, const PlotTransform& trans
         if (!visible) continue;
         const std::array ends{sf::Vector2f(origin + direction * visible->from),
                               sf::Vector2f(origin + direction * visible->to)};
-        appendThickPolyline(triangles, ends, px(kAxisWidth), canvas::kAxis);
+        appendThickPolyline(triangles, ends, px(kAxisWidth), m_theme->axis);
     }
     target.draw(triangles);
 }
@@ -216,7 +216,7 @@ void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform&
         if (axisOnScreen && !crossingOnScreen) continue;
         const double t = std::clamp(0.0, visible->from, visible->to);
 
-        sf::Text label = makeLabel(formatTickLabel(value, step), canvas::kLabel, kLabelSize);
+        sf::Text label = makeLabel(formatTickLabel(value, step), m_theme->label, kLabelSize);
         placeLabel(label, line.point + line.direction * t, away, focus);
         target.draw(label);
     }
@@ -232,7 +232,7 @@ void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform
     const Vec2d away = normalized(normalized(-transform.screenDelta({1.0, 0.0})) +
                                   normalized(-transform.screenDelta({0.0, 1.0})));
 
-    sf::Text zero = makeLabel("0", canvas::kLabel, kLabelSize);
+    sf::Text zero = makeLabel("0", m_theme->label, kLabelSize);
     placeLabel(zero, origin, away, transform.viewport().focus());
     target.draw(zero);
 }
@@ -246,7 +246,7 @@ void PlotRenderer::drawCurves(sf::RenderTarget& target, const GraphList& graphs,
 
         sf::VertexArray triangles(sf::PrimitiveType::Triangles);
         for (const ScreenPolyline& piece : curve->pieces) {
-            appendThickPolyline(triangles, piece, px(kCurveWidth), graph.color());
+            appendThickPolyline(triangles, piece, px(kCurveWidth), m_theme->curve(graph.color()));
         }
         target.draw(triangles);
     }
@@ -257,11 +257,10 @@ void PlotRenderer::drawIntersections(sf::RenderTarget& target, const Scene& scen
     const float radius = px(kIntersectionRadius);
     sf::CircleShape marker(radius, 24);
     marker.setOrigin({radius, radius});
-    marker.setFillColor(canvas::kIntersectionFill);
-    marker.setOutlineColor(canvas::kIntersection);
+    marker.setFillColor(m_theme->intersectionFill);
     marker.setOutlineThickness(px(kIntersectionRing));
     for (const Intersection& point : scene.intersections()) {
-        marker.setOutlineColor(point.ring);
+        marker.setOutlineColor(point.ring ? m_theme->curve(*point.ring) : m_theme->intersection);
         marker.setPosition(point.screen);
         target.draw(marker);
     }
@@ -269,7 +268,7 @@ void PlotRenderer::drawIntersections(sf::RenderTarget& target, const Scene& scen
 
 void PlotRenderer::drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
                                    BasisVector which, bool active) const {
-    const sf::Color color = which == BasisVector::I ? canvas::kBasisI : canvas::kBasisJ;
+    const sf::Color color = which == BasisVector::I ? m_theme->basisI : m_theme->basisJ;
     const sf::Vector2f origin = transform.toScreen({0.0, 0.0});
     const sf::Vector2f tip = basisVectorTip(transform, which);
     const sf::Vector2f arrow = tip - origin;
@@ -320,8 +319,8 @@ void PlotRenderer::drawHighlight(sf::RenderTarget& target, const CurvePoint& poi
     dot.setOrigin({radius, radius});
     dot.setPosition(point.screen);
     // A curve point in its curve's color; an intersection in the marker color.
-    dot.setFillColor(point.color);
-    dot.setOutlineColor(sf::Color::White);
+    dot.setFillColor(point.color ? m_theme->curve(*point.color) : m_theme->intersection);
+    dot.setOutlineColor(m_theme->intersectionFill);
     dot.setOutlineThickness(px(kHighlightOutline));
     target.draw(dot);
 }

@@ -34,7 +34,7 @@ void drawParameter(plot::Parameter& parameter) {
 
     // Row: [▶] 𝑎 = [value]   step [ ]
     if (IconButton(parameter.playing ? Icon::Pause : Icon::Play, "play")
-            .color(palette::kAccent)
+            .color(colors().accent)
             .tooltip(parameter.playing ? "Pause" : "Play: sweep between the bounds")) {
         parameter.playing = !parameter.playing;
     }

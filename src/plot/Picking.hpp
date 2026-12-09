@@ -18,7 +18,7 @@ struct CurvePoint {
     enum class Kind { OnCurve, Intersection };
 
     GraphId graph;        ///< which graph the point belongs to (the first, for an intersection)
-    sf::Color color;      ///< that graph's color, or the marker color for an intersection
+    std::optional<sf::Color> color;  ///< that graph's color; none where two graphs meet
     Vec2d coordinates;    ///< (x, f(x)), or (x(t), y(t)), in the current basis
     sf::Vector2f screen;  ///< position in the window
     Kind kind = Kind::OnCurve;

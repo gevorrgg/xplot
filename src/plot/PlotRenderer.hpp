@@ -5,6 +5,7 @@
 
 #include "plot/Basis.hpp"
 #include "plot/GraphList.hpp"
+#include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
 #include "plot/PlotTransform.hpp"
 #include "plot/Scene.hpp"
@@ -49,6 +50,10 @@ public:
               const Scene& scene, const std::optional<CurvePoint>& highlight,
               const BasisOverlay& overlay) const;
 
+    /// The colors to draw with from now on; light until set. @p theme must
+    /// outlive the renderer (kLightCanvas and kDarkCanvas do).
+    void setTheme(const CanvasTheme& theme) { m_theme = &theme; }
+
 private:
     /// A coordinate axis of the basis: u (along î) or v (along ĵ).
     enum class Axis { U, V };
@@ -76,6 +81,7 @@ private:
 
     sf::Font m_font;
     float m_pixelScale;
+    const CanvasTheme* m_theme = &kLightCanvas;
 };
 
 }  // namespace gc::plot
