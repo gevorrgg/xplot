@@ -81,6 +81,7 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         m_grid = sampleGrid(transform);
         m_curves.clear();
         m_intersectionInputs.clear();
+        m_found.clear();
     }
 
     // Forget graphs that were removed, hidden or broken; find the ones that
@@ -114,10 +115,11 @@ void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
         traceImplicit(implicit, transform);
     }
 
-    std::vector<std::pair<GraphId, std::uint64_t>> inputs;
+    m_searchesRun = 0;
+    std::vector<Version> inputs;
     for (const Graph* graph : plotted) inputs.emplace_back(graph->id(), graph->revision());
     if (inputs != m_intersectionInputs) {
-        findAllIntersections(plotted, transform);
+        updateIntersections(plotted, transform);
         m_intersectionInputs = std::move(inputs);
     }
 
@@ -190,8 +192,7 @@ void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransfo
     }
 }
 
-std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, std::span<const double> zeros,
-                                                   const PlotTransform& transform,
+std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                    const sf::FloatRect& area) const {
     const auto f = graph.evaluators()->acquire();
     std::vector<Intersection> crossings;
@@ -206,6 +207,7 @@ std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, std::span
     };
 
     // Zeros: where the function meets the u axis, v = 0.
+    const std::vector<double> zeros(m_grid.count, 0.0);
     for (const Vec2d point : findIntersections(
              m_grid, m_curves.at(graph.id()).values, zeros, [&f](double u) { return f(u); },
              [](double) { return 0.0; })) {
@@ -250,39 +252,62 @@ std::vector<Vec2d> Scene::findCurveIntersections(const Graph& first, const Graph
     return plot::findCurveIntersections(a.shape(), b.shape(), transform);
 }
 
-void Scene::findAllIntersections(std::span<const Graph* const> plotted,
-                                 const PlotTransform& transform) {
-    std::vector<std::pair<const Graph*, const Graph*>> pairs;
-    for (std::size_t a = 0; a < plotted.size(); ++a) {
-        for (std::size_t b = a + 1; b < plotted.size(); ++b) pairs.emplace_back(plotted[a], plotted[b]);
-    }
-
-    // One task per pair, then one per graph for its axis crossings.
-    std::vector<std::vector<Intersection>> found(pairs.size() + plotted.size());
+std::vector<Intersection> Scene::search(const Graph& first, const Graph* second,
+                                        const PlotTransform& transform) const {
     const sf::FloatRect& canvas = transform.viewport().canvas();
     const sf::FloatRect area{canvas.position - sf::Vector2f(kMarkerMargin, kMarkerMargin),
                              canvas.size + sf::Vector2f(2.0f * kMarkerMargin, 2.0f * kMarkerMargin)};
+    if (second == nullptr) {
+        return first.isFunction() ? findAxisCrossings(first, transform, area)
+                                  : findCurveAxisCrossings(first, transform, area);
+    }
+    std::vector<Intersection> points;
+    for (const Vec2d point : findCurveIntersections(first, *second, transform)) {
+        const sf::Vector2f screen = transform.toScreen(point);
+        if (area.contains(screen)) points.push_back({point, screen, first.id(), second->id(), std::nullopt});
+    }
+    return points;
+}
 
-    const std::vector<double> zeros(m_grid.count, 0.0);
-    m_pool->parallelFor(found.size(), [&](std::size_t i) {
-        if (i >= pairs.size()) {
-            const Graph& graph = *plotted[i - pairs.size()];
-            found[i] = graph.isFunction() ? findAxisCrossings(graph, zeros, transform, area)
-                                          : findCurveAxisCrossings(graph, transform, area);
-            return;
+void Scene::updateIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform) {
+    struct Search {
+        const Graph* first;
+        const Graph* second;  ///< null for the axes
+        SearchKey key;
+    };
+    const auto version = [](const Graph& graph) { return Version{graph.id(), graph.revision()}; };
+
+    // Every pair, then every graph with the axes: also the order of the points.
+    std::vector<Search> wanted;
+    for (std::size_t a = 0; a < plotted.size(); ++a) {
+        for (std::size_t b = a + 1; b < plotted.size(); ++b) {
+            wanted.push_back({plotted[a], plotted[b], {version(*plotted[a]), version(*plotted[b])}});
         }
-        const auto [first, second] = pairs[i];
-        for (const Vec2d point : findCurveIntersections(*first, *second, transform)) {
-            const sf::Vector2f screen = transform.toScreen(point);
-            if (area.contains(screen)) {
-                found[i].push_back({point, screen, first->id(), second->id(), std::nullopt});
-            }
+    }
+    for (const Graph* graph : plotted) wanted.push_back({graph, nullptr, {version(*graph), std::nullopt}});
+
+    // Keep the results that still hold; the others are of graphs that were
+    // edited, hidden or removed. What is missing is searched for, one task each.
+    std::map<SearchKey, std::vector<Intersection>> found;
+    std::vector<std::pair<const Search*, std::vector<Intersection>*>> missing;
+    for (const Search& search : wanted) {
+        if (auto known = m_found.extract(search.key)) {
+            found.insert(std::move(known));
+        } else {
+            missing.emplace_back(&search, &found[search.key]);  // a map's elements stay where they are
         }
+    }
+    m_pool->parallelFor(missing.size(), [&](std::size_t i) {
+        const auto& [search, points] = missing[i];
+        *points = this->search(*search->first, search->second, transform);
     });
+    m_found = std::move(found);
+    m_searchesRun = missing.size();
 
     m_intersections.clear();
-    for (const auto& pairPoints : found) {
-        m_intersections.insert(m_intersections.end(), pairPoints.begin(), pairPoints.end());
+    for (const Search& search : wanted) {
+        const std::vector<Intersection>& points = m_found.at(search.key);
+        m_intersections.insert(m_intersections.end(), points.begin(), points.end());
     }
 }
 

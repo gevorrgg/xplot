@@ -222,7 +222,7 @@ not found.
 
 **Parallelism and caching.** `Scene::update()` runs once per frame and does
 only the work that is needed: a still frame costs nothing; editing one formula
-resamples that graph only; a new view (pan, zoom, basis) resamples all. The work
+resamples that graph only and searches only its pairs; a new view (pan, zoom, basis) resamples all. The work
 goes to a `concurrency::ThreadPool` (hardware threads − 1 workers, the calling
 thread helps):
 
@@ -235,7 +235,10 @@ thread helps):
    intersection) and the value at u = 0 — one task per graph.
 
 A graph's revision changes with its formula, its parameter values and its
-range of t, so moving a slider resamples only the graphs that use it.
+range of t, so moving a slider resamples only the graphs that use it. The
+points found for each pair, and for each graph on the axes, are kept under the
+ids and revisions they were found for: with n graphs, a playing parameter in one
+of them costs n searches per frame instead of n(n + 1)/2.
 
 muparser keeps its variable and stack inside the parser, so one instance
 cannot be evaluated by two threads: each task leases its own copy from the

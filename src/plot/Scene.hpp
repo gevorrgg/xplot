@@ -13,9 +13,11 @@
 #include <SFML/Graphics/Rect.hpp>
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace gc::plot {
@@ -43,8 +45,9 @@ struct Intersection {
 ///
 /// update() brings it up to date and does only the work that is needed:
 /// nothing when neither the view nor any function changed (a still frame),
-/// only the edited graph when one formula changes. The work is spread over
-/// a thread pool:
+/// only the edited graph, its intersections with the others and its axis
+/// crossings when one formula or parameter changes. The work is spread over a
+/// thread pool:
 ///  1. every curve is cut into chunks of samples, evaluated in parallel —
 ///     each chunk with its own copy of the function (math::ExpressionPool),
 ///     because one muparser instance cannot be used by two threads;
@@ -71,6 +74,10 @@ public:
     /// with the axes, inside the canvas.
     [[nodiscard]] std::span<const Intersection> intersections() const { return m_intersections; }
 
+    /// How many searches for intersections the last update() ran — one per
+    /// pair of graphs, one per graph for the axes; 0 if all were up to date.
+    [[nodiscard]] std::size_t searchesRun() const { return m_searchesRun; }
+
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }
 
 private:
@@ -85,13 +92,27 @@ private:
         [[nodiscard]] bool matches(const ViewKey& other) const;
     };
 
+    /// A graph as it was at one moment: its id and Graph::revision().
+    using Version = std::pair<GraphId, std::uint64_t>;
+
+    /// What a search was made for: a pair of graphs, or one and the axes. In
+    /// one view its result depends on nothing else.
+    struct SearchKey {
+        Version first;
+        std::optional<Version> second;  ///< none for the axes
+        auto operator<=>(const SearchKey&) const = default;
+    };
+
     void sampleCurves(std::span<const Graph* const> stale);
     void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
     void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);
     void traceImplicit(std::span<const Graph* const> stale, const PlotTransform& transform);
-    void findAllIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
-    [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, std::span<const double> zeros,
-                                                              const PlotTransform& transform,
+    /// Brings m_intersections up to date, searching only for the pairs and
+    /// axis crossings that m_found does not have yet.
+    void updateIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
+    [[nodiscard]] std::vector<Intersection> search(const Graph& first, const Graph* second,
+                                                   const PlotTransform& transform) const;
+    [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                               const sf::FloatRect& area) const;
     [[nodiscard]] std::vector<Intersection> findCurveAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                                    const sf::FloatRect& area) const;
@@ -102,8 +123,10 @@ private:
     std::optional<ViewKey> m_view;
     SampleGrid m_grid;
     std::unordered_map<GraphId, SampledCurve> m_curves;
-    std::vector<std::pair<GraphId, std::uint64_t>> m_intersectionInputs;  ///< what they were found for
-    std::vector<Intersection> m_intersections;
+    std::vector<Version> m_intersectionInputs;  ///< the graphs m_intersections is for
+    std::map<SearchKey, std::vector<Intersection>> m_found;  ///< the result of every search, in this view
+    std::vector<Intersection> m_intersections;               ///< all of m_found, in the order of the graphs
+    std::size_t m_searchesRun = 0;
 };
 
 }  // namespace gc::plot
