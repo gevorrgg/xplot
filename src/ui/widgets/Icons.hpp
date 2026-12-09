@@ -1,0 +1,21 @@
+#pragma once
+
+/// @file Icons.hpp
+/// @brief Small line icons drawn with ImGui's draw list.
+
+#include <imgui.h>
+
+namespace gc::ui {
+
+/// Icons drawn with lines and curves rather than a font: they need no icon
+/// font and stay sharp at any scale.
+enum class Icon {
+    Sidebar,    ///< a window outline with a narrow left pane: show/hide the sidebar
+    Eye,        ///< an open eye: the graph is shown
+    EyeClosed,  ///< only the lower lid, a shut eye: the graph is hidden
+};
+
+/// Draws @p icon centred at @p center in @p color, at its natural size.
+void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color);
+
+}  // namespace gc::ui

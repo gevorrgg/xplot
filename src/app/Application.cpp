@@ -68,12 +68,14 @@ Application::Application()
       m_imgui(m_window, m_pixelScale),
       m_pinch(m_window),
       m_fonts(ui::loadFonts(m_assets / "fonts", m_pixelScale)),
-      m_sidebar(m_fonts, m_pixelScale,
-                platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
+      m_sidebar(platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
                                                    : ui::Sidebar::Placement::Docked,
                 std::string(platform::shortcutModifierName()) + "+B"),
       m_renderer(m_assets / "fonts" / "Inter-Regular.ttf", m_pixelScale),
       m_viewport(m_pixelScale) {
+    // What every widget draws with; needed before anything is laid out.
+    ui::setContext({.fonts = m_fonts, .pixelScale = m_pixelScale});
+
     // Everything is drawn in physical pixels. macOS already sizes the window
     // in points (and reports pixels); elsewhere enlarge it to the same
     // physical size so it does not look tiny on a 4K screen.
@@ -282,7 +284,7 @@ void Application::renderFrame() {
     m_sidebar.draw(m_graphs, m_viewport, m_basis, m_showBasisVectors, cursor);
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
-    if (highlight) ui::drawHoverLabel(*highlight, m_fonts, m_pixelScale);
+    if (highlight) ui::drawHoverLabel(*highlight);
 
     m_window.clear(plot::canvas::kBackground);
     // The sidebar may have changed the basis or a formula: draw the latest.

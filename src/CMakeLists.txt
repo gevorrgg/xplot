@@ -98,6 +98,34 @@ endif()
 gc_enable_warnings(gc_platform)
 
 # ---------------------------------------------------------------------------
+# gc_ui — the Dear ImGui interface.
+#   widgets/  building blocks: Style, Text, Button, TextInput, Card, Island…
+#   sidebar/  the sidebar's sections, built from those widgets
+# ---------------------------------------------------------------------------
+add_library(gc_ui STATIC
+    ui/AngleFormat.cpp
+    ui/Cursor.cpp
+    ui/Fonts.cpp
+    ui/HoverLabel.cpp
+    ui/ImGuiSession.cpp
+    ui/Sidebar.cpp
+    ui/Theme.cpp
+    ui/sidebar/BasisEditor.cpp
+    ui/sidebar/Examples.cpp
+    ui/sidebar/Footer.cpp
+    ui/sidebar/FunctionList.cpp
+    ui/sidebar/SyntaxHelp.cpp
+    ui/widgets/Containers.cpp
+    ui/widgets/Context.cpp
+    ui/widgets/Icons.cpp
+    ui/widgets/Style.cpp
+    ui/widgets/Widgets.cpp
+)
+target_include_directories(gc_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(gc_ui PUBLIC gc_plot gc_math ImGui-SFML::ImGui-SFML)
+gc_enable_warnings(gc_ui)
+
+# ---------------------------------------------------------------------------
 # xplot — the desktop application: window, event loop and UI.
 #
 # Built as a native app on each platform:
@@ -109,15 +137,9 @@ add_executable(xplot
     main.cpp
     app/Application.cpp
     app/Assets.cpp
-    ui/ImGuiSession.cpp
-    ui/Fonts.cpp
-    ui/Theme.cpp
-    ui/Sidebar.cpp
-    ui/HoverLabel.cpp
-    ui/Cursor.cpp
 )
 set_target_properties(xplot PROPERTIES OUTPUT_NAME "${GC_APP_EXECUTABLE}")
-target_link_libraries(xplot PRIVATE gc_plot gc_platform ImGui-SFML::ImGui-SFML)
+target_link_libraries(xplot PRIVATE gc_ui gc_plot gc_platform ImGui-SFML::ImGui-SFML)
 target_compile_definitions(xplot PRIVATE
     GC_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
 )

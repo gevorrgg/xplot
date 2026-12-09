@@ -2,14 +2,17 @@
 
 #include "ui/NumberFormat.hpp"
 #include "ui/Theme.hpp"
+#include "ui/widgets/Context.hpp"
+#include "ui/widgets/Style.hpp"
+#include "ui/widgets/Widgets.hpp"
 
 #include <imgui.h>
 
+#include <format>
+
 namespace gc::ui {
 
-void drawHoverLabel(const plot::CurvePoint& point, const Fonts& fonts, float pixelScale) {
-    const auto px = [pixelScale](float points) { return points * pixelScale; };
-
+void drawHoverLabel(const plot::CurvePoint& point) {
     constexpr ImGuiWindowFlags kFlags =
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
@@ -20,21 +23,15 @@ void drawHoverLabel(const plot::CurvePoint& point, const Fonts& fonts, float pix
                             {0.0f, 1.0f});
     ImGui::SetNextWindowBgAlpha(0.96f);
 
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {px(10.0f), px(6.0f)});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(8.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, px(1.0f));
-    ImGui::PushStyleColor(ImGuiCol_Border, toImVec4(point.color));
-
+    const Style bubble = Style()
+                             .padding(10.0f, 6.0f)
+                             .rounding(8.0f)
+                             .borderPixels(px(1.0f))
+                             .color(ImGuiCol_Border, toImVec4(point.color));
     if (ImGui::Begin("##hover", nullptr, kFlags)) {
-        ImGui::PushFont(fonts.bold);
-        ImGui::Text("(%s;  %s)", formatNumber(point.coordinates.x).c_str(),
-                    formatNumber(point.coordinates.y).c_str());
-        ImGui::PopFont();
+        Text(std::format("({};  {})", formatNumber(point.coordinates.x), formatNumber(point.coordinates.y))).bold();
     }
     ImGui::End();
-
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
 }
 
 }  // namespace gc::ui

@@ -1,0 +1,387 @@
+#include "ui/widgets/Widgets.hpp"
+
+#include "ui/Theme.hpp"
+#include "ui/widgets/Context.hpp"
+#include "ui/widgets/Style.hpp"
+
+#include <imgui_stdlib.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <utility>
+
+namespace gc::ui {
+namespace {
+
+constexpr ImVec4 kTransparent{0.0f, 0.0f, 0.0f, 0.0f};
+
+/// "label##id": ImGui shows the part before ## and identifies by the whole.
+std::string labelWithId(std::string_view label, std::string_view id) {
+    std::string text(label);
+    if (!id.empty()) {
+        text += "##";
+        text += id;
+    }
+    return text;
+}
+
+ImVec2 itemCenter() {
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
+}
+
+bool enterPressed() {
+    return ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
+}
+
+}  // namespace
+
+void tooltip(std::string_view text) {
+    if (text.empty() || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
+
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const char* begin = text.data();
+    const char* end = text.data() + text.size();
+    ImGui::PushFont(fonts().body);
+    const ImVec2 textSize = ImGui::CalcTextSize(begin, end);
+    ImGui::PopFont();
+    const ImVec2 size{textSize.x + 2.0f * style.WindowPadding.x, textSize.y + 2.0f * style.WindowPadding.y};
+
+    const ImVec2 itemMin = ImGui::GetItemRectMin();
+    const ImVec2 itemMax = ImGui::GetItemRectMax();
+    const ImGuiViewport* screen = ImGui::GetMainViewport();
+    const float gap = style.ItemSpacing.y;
+    const float screenRight = screen->Pos.x + screen->Size.x;
+    const float screenBottom = screen->Pos.y + screen->Size.y;
+
+    float x = (itemMin.x + itemMax.x - size.x) / 2.0f;
+    x = std::clamp(x, screen->Pos.x + gap, std::max(screen->Pos.x + gap, screenRight - gap - size.x));
+    float y = itemMax.y + gap;
+    if (y + size.y > screenBottom - gap) y = itemMin.y - gap - size.y;  // no room below: above
+
+    // Tooltips are windows, and windows are square in this theme (the docked
+    // panel must be): give them the buttons' corner radius instead.
+    ImGui::SetNextWindowPos({x, y});
+    const Style rounded = Style().var(ImGuiStyleVar_WindowRounding, style.FrameRounding);
+    ImGui::BeginTooltip();
+    {
+        const Style body = Style().font(fonts().body);
+        ImGui::TextUnformatted(begin, end);
+    }
+    ImGui::EndTooltip();
+}
+
+void verticalSpace(float points) { ImGui::Dummy({0.0f, px(points)}); }
+
+// --- Text --------------------------------------------------------------------
+
+Text::~Text() {
+    Style style;
+    if (m_font != nullptr) style.font(m_font);
+    if (m_color) style.text(*m_color);
+    if (m_alignedToFrame) ImGui::AlignTextToFramePadding();
+
+    const char* begin = m_text.data();
+    const char* end = m_text.data() + m_text.size();
+    if (m_wrapped) {
+        ImGui::PushTextWrapPos(0.0f);  // the right edge of the window
+        ImGui::TextUnformatted(begin, end);
+        ImGui::PopTextWrapPos();
+    } else {
+        ImGui::TextUnformatted(begin, end);
+    }
+}
+
+Text&& Text::color(const ImVec4& color) && {
+    m_color = color;
+    return std::move(*this);
+}
+Text&& Text::muted() && { return std::move(*this).color(palette::kTextMuted); }
+Text&& Text::faint() && { return std::move(*this).color(palette::kTextFaint); }
+Text&& Text::error() && { return std::move(*this).color(palette::kError); }
+
+Text&& Text::font(ImFont* font) && {
+    m_font = font;
+    return std::move(*this);
+}
+Text&& Text::bold() && { return std::move(*this).font(fonts().bold); }
+Text&& Text::title() && { return std::move(*this).font(fonts().title); }
+Text&& Text::math() && { return std::move(*this).font(fonts().math); }
+
+Text&& Text::wrapped() && {
+    m_wrapped = true;
+    return std::move(*this);
+}
+
+Text&& Text::alignedToFrame() && {
+    m_alignedToFrame = true;
+    return std::move(*this);
+}
+
+// --- Button ------------------------------------------------------------------
+
+Button::~Button() {
+    if (!m_drawn) draw();
+}
+
+Button&& Button::id(std::string_view id) && {
+    m_id = id;
+    return std::move(*this);
+}
+
+Button&& Button::size(ImVec2 pixels) && {
+    m_size = pixels;
+    return std::move(*this);
+}
+
+Button&& Button::square() && {
+    m_square = true;
+    return std::move(*this);
+}
+
+Button&& Button::fullWidth() && {
+    m_size = {-FLT_MIN, 0.0f};
+    return std::move(*this);
+}
+
+Button&& Button::ghost() && {
+    m_ghost = true;
+    return std::move(*this);
+}
+
+Button&& Button::selected(bool selected) && {
+    m_selected = selected;
+    return std::move(*this);
+}
+
+Button&& Button::textColor(const ImVec4& color) && {
+    m_textColor = color;
+    return std::move(*this);
+}
+
+Button&& Button::font(ImFont* font) && {
+    m_font = font;
+    return std::move(*this);
+}
+
+Button&& Button::repeat() && {
+    m_repeat = true;
+    return std::move(*this);
+}
+
+Button&& Button::tooltip(std::string_view text) && {
+    m_tooltip = text;
+    return std::move(*this);
+}
+
+Button::operator bool() && { return draw(); }
+
+bool Button::draw() {
+    m_drawn = true;
+    bool clicked = false;
+    {
+        Style style;
+        if (m_font != nullptr) style.font(m_font);
+        if (m_ghost) style.color(ImGuiCol_Button, kTransparent).color(ImGuiCol_Border, kTransparent);
+        if (m_selected) style.color(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
+        if (m_textColor) style.text(*m_textColor);
+
+        const float frame = ImGui::GetFrameHeight();
+        const ImVec2 size = m_square ? ImVec2{frame, frame} : m_size;
+        if (m_repeat) ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
+        clicked = ImGui::Button(labelWithId(m_label, m_id).c_str(), size);
+        if (m_repeat) ImGui::PopItemFlag();
+    }
+    ui::tooltip(m_tooltip);  // in the regular style, not the button's
+    return clicked;
+}
+
+// --- IconButton --------------------------------------------------------------
+
+IconButton::~IconButton() {
+    if (!m_drawn) draw();
+}
+
+IconButton&& IconButton::color(const ImVec4& color) && {
+    m_color = color;
+    return std::move(*this);
+}
+
+IconButton&& IconButton::tooltip(std::string_view text) && {
+    m_tooltip = text;
+    return std::move(*this);
+}
+
+IconButton::operator bool() && { return draw(); }
+
+bool IconButton::draw() {
+    m_drawn = true;
+    const float size = ImGui::GetFrameHeight();
+    const bool clicked = ImGui::InvisibleButton(labelWithId("", m_id).c_str(), {size, size});
+    drawIcon(ImGui::GetWindowDrawList(), m_icon, itemCenter(),
+             ImGui::GetColorU32(m_color.value_or(palette::kTextMuted)));
+    ui::tooltip(m_tooltip);
+    return clicked;
+}
+
+// --- Segmented ---------------------------------------------------------------
+
+Segmented::~Segmented() {
+    if (!m_drawn) draw();
+}
+
+float Segmented::width(std::initializer_list<std::string_view> labels) {
+    float total = 0.0f;
+    for (const std::string_view label : labels) {
+        total += ImGui::CalcTextSize(label.data(), label.data() + label.size()).x +
+                 2.0f * ImGui::GetStyle().FramePadding.x;
+    }
+    return total;
+}
+
+Segmented::operator bool() && { return draw(); }
+
+bool Segmented::draw() {
+    m_drawn = true;
+    const IdScope id(m_id);
+    // Joined: no gap between the buttons.
+    const float rowSpacing = ImGui::GetStyle().ItemSpacing.y;
+    const Style joined = Style().var(ImGuiStyleVar_ItemSpacing, ImVec2{0.0f, rowSpacing});
+
+    bool changed = false;
+    for (std::size_t i = 0; i < m_labels.size(); ++i) {
+        if (i > 0) ImGui::SameLine();
+        const bool chosen = static_cast<int>(i) == m_selected;
+        if (Button(m_labels[i]).selected(chosen).textColor(chosen ? palette::kText : palette::kTextMuted) &&
+            !chosen) {
+            m_selected = static_cast<int>(i);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+// --- Checkbox ----------------------------------------------------------------
+
+Checkbox::~Checkbox() {
+    if (!m_drawn) draw();
+}
+
+Checkbox&& Checkbox::tooltip(std::string_view text) && {
+    m_tooltip = text;
+    return std::move(*this);
+}
+
+Checkbox::operator bool() && { return draw(); }
+
+bool Checkbox::draw() {
+    m_drawn = true;
+    const bool toggled = ImGui::Checkbox(m_label.c_str(), &m_value);
+    ui::tooltip(m_tooltip);
+    return toggled;
+}
+
+// --- TextInput ---------------------------------------------------------------
+
+TextInput::~TextInput() {
+    if (!m_drawn) draw();
+}
+
+TextInput&& TextInput::hint(std::string_view hint) && {
+    m_hint = hint;
+    return std::move(*this);
+}
+
+TextInput&& TextInput::widthPixels(float width) && {
+    m_width = width;
+    return std::move(*this);
+}
+
+TextInput&& TextInput::focus(bool focus) && {
+    m_focus = focus;
+    return std::move(*this);
+}
+
+TextInput::operator InputState() && { return draw(); }
+
+InputState TextInput::draw() {
+    m_drawn = true;
+    if (m_width) ImGui::SetNextItemWidth(*m_width);
+    if (m_focus) ImGui::SetKeyboardFocusHere();
+
+    const std::string label = labelWithId("", m_id);
+    InputState state;
+    state.changed = m_hint.empty() ? ImGui::InputText(label.c_str(), &m_text)
+                                   : ImGui::InputTextWithHint(label.c_str(), m_hint.c_str(), &m_text);
+    state.deactivated = ImGui::IsItemDeactivated();
+    state.submitted = state.deactivated && enterPressed();
+    return state;
+}
+
+// --- NumberFields ------------------------------------------------------------
+
+NumberFields::~NumberFields() {
+    if (!m_drawn) draw();
+}
+
+NumberFields&& NumberFields::fillWidth() && {
+    m_fillWidth = true;
+    return std::move(*this);
+}
+
+NumberFields::operator InputState() && { return draw(); }
+
+InputState NumberFields::draw() {
+    m_drawn = true;
+    if (m_fillWidth) ImGui::SetNextItemWidth(-FLT_MIN);
+
+    // Plain text fields: one click to edit. While the text is not a number
+    // ImGui keeps the old value.
+    InputState state;
+    state.changed = ImGui::InputScalarN(labelWithId("", m_id).c_str(), ImGuiDataType_Double,
+                                        m_values.data(), static_cast<int>(m_values.size()), nullptr,
+                                        nullptr, "%.6g", ImGuiInputTextFlags_CharsScientific);
+    state.deactivated = ImGui::IsItemDeactivated();
+    state.submitted = state.deactivated && enterPressed();
+    return state;
+}
+
+// --- Section -----------------------------------------------------------------
+
+Section::~Section() {
+    if (!m_drawn) draw();
+}
+
+Section&& Section::openByDefault() && {
+    m_openByDefault = true;
+    return std::move(*this);
+}
+
+Section::operator bool() && { return draw(); }
+
+bool Section::draw() {
+    m_drawn = true;
+    const Style bold = Style().font(fonts().bold);
+    return ImGui::CollapsingHeader(m_title.c_str(), m_openByDefault ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+}
+
+// --- FlowRow -----------------------------------------------------------------
+
+void FlowRow::next(float width) {
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    if (!m_first && m_rowWidth + spacing + width <= ImGui::GetContentRegionAvail().x) {
+        ImGui::SameLine();
+        m_rowWidth += spacing + width;
+    } else {
+        m_rowWidth = width;
+    }
+    m_first = false;
+}
+
+void FlowRow::nextButton(std::string_view label) {
+    const float textWidth = ImGui::CalcTextSize(label.data(), label.data() + label.size(), true).x;
+    next(textWidth + 2.0f * ImGui::GetStyle().FramePadding.x);
+}
+
+}  // namespace gc::ui

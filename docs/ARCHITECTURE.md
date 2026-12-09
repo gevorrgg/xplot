@@ -13,7 +13,8 @@ The code is split into layers. Each one depends only on the layers below it:
 ```
 
 `gc_math`, `gc_concurrency` and `gc_plot` are static libraries with no ImGui
-dependency, which makes them easy to test: the tests link only against them.
+dependency, which makes them easy to test. The interface is the static library
+`gc_ui`; its widgets are tested too, on a headless ImGui context.
 `gc_platform` depends only on SFML and knows nothing about plots; it is the only
 code that differs between operating systems.
 
@@ -207,16 +208,63 @@ reused. `update()` returns only when all tasks are done, so the renderer and
 picking read the scene without locks. The thread-related tests also pass under
 ThreadSanitizer.
 
-## ui — interface
+## ui — interface (library gc_ui)
+
+The interface is built in three layers: ImGui itself, a thin layer of widgets
+on top of it (`ui/widgets/`), and the sidebar's sections built from those
+widgets (`ui/sidebar/`).
 
 | File | Responsibility |
 |------|----------------|
 | `ImGuiSession` | RAII: initialises and shuts down ImGui-SFML. |
 | `Fonts`        | Loads Inter (UI) and STIX Two Math (formulas) into the ImGui atlas. |
-| `Theme`        | Light theme: rounding, padding, colors. |
-| `Sidebar`      | Left panel: function cards (color dot → color picker, eye → show/hide, × → delete), add button, basis editor, examples, help, footer. |
+| `Theme`        | Light theme: rounding, padding, colors (`palette::`). |
+| `Sidebar`      | The panel's frame: island, show/hide animation, header, scroll area, and the order of the sections. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
 | `Cursor`       | The pointing hand over every clickable item (text fields keep the I-beam, scrollbars the arrow). |
+| `AngleFormat`  | Angles as editable text: `30`, `pi/6`. |
+
+**Widgets (`ui/widgets/`).** ImGui is immediate-mode: every frame the code
+calls `ImGui::Button(...)` and learns whether it was clicked. Its styling is a
+stack of `Push…`/`Pop…` calls that must be balanced by hand. The widget layer
+keeps the immediate mode and hides the stack:
+
+```cpp
+if (Button("Reset").tooltip("Back to the origin")) viewport.reset();
+if (Button("×").id("delete").square().ghost().textColor(palette::kTextMuted)) remove();
+Text(graph.error()).error().wrapped();
+const InputState field = TextInput("source", text).hint("e.g. sin(x)").focus(isNew);
+
+const Card card("##card", {.accent = graph.color()});   // ends at the closing brace
+const Style style = Style().padding(14, 12).rounding(9); // restored at the closing brace
+```
+
+| File | Responsibility |
+|------|----------------|
+| `Context`    | The fonts and the display scale every widget uses; `px()` converts logical points to pixels. Installed once by `Application`. |
+| `Style`      | Scoped style changes: pushed by the chain, popped by the destructor (or `restore()`), in logical points. |
+| `Widgets`    | `Text`, `Button`, `IconButton`, `Segmented`, `Checkbox`, `TextInput`, `NumberFields`, `Section`, `FlowRow`, `IdScope`, `Indented`, and the anchored `tooltip()`. |
+| `Containers` | `Island` (the floating windows), `Card` (a function's box with its color strip), `ScrollArea` (smooth scrolling, auto-hiding scrollbar). |
+| `Icons`      | Line icons drawn with the draw list: the sidebar glyph, open and shut eyes. |
+
+A widget is configured by a chain of calls on a temporary — the setters
+exist only on temporaries (`&&`-qualified), so it cannot be stored and drawn
+out of order — and drawn when its result is read (`if (Button(…))`,
+`const InputState s = TextInput(…)`) or, when it is not, by its destructor
+at the end of the statement. Containers begin in their constructor and end
+in their destructor, so their contents are the code in between. A window's
+style (`Island`) is restored right after `ImGui::Begin`, so it does not leak
+into the tooltips opened from it.
+
+**Sidebar sections (`ui/sidebar/`).**
+
+| File | Responsibility |
+|------|----------------|
+| `FunctionList` | The function cards (color dot → color picker, field, eye → show/hide, × → delete, formula preview) and "Add function". |
+| `BasisEditor`  | î and ĵ fields, determinant, presets, rotation by an angle, "Show î and ĵ". |
+| `Examples`     | Example functions as typeset chips. |
+| `SyntaxHelp`   | The collapsible syntax reference. |
+| `Footer`       | Reset and zoom buttons, the cursor's coordinates. |
 
 **Floating sidebar (macOS).** On macOS (`platform::prefersFloatingSidebar`)
 the panel is an island: inset 10 pt from the window edges, 16 pt corners, a
@@ -237,7 +285,7 @@ point at the anchor along with the anchor — so the plot stays still and more
 of it is revealed, instead of sliding by half the panel's width. (A window
 resize works the same way.)
 
-**Smooth scrolling.** The sidebar's list turns ImGui's wheel scrolling off
+**Smooth scrolling** (`ScrollArea`). The sidebar's list turns ImGui's wheel scrolling off
 (`NoScrollWithMouse`) and scrolls itself: a wheel notch or a trackpad delta
 moves a target (the same distance per notch as ImGui), and each frame the
 view covers 1 − e^(−dt/τ) of the way to it (τ = 75 ms), independent of the
@@ -247,6 +295,10 @@ scrollbar itself behaves like a macOS overlay scrollbar: its colours are
 faded to transparent (pushed just before `BeginChild`, where ImGui draws it)
 and fade in over 0.15 s only while the cursor is over its strip or it is
 being dragged; its space stays reserved, so nothing shifts when it appears.
+The area reaches 12 pt into the panel's right padding and pads its content
+by 6 pt, so the scrollbar sits near the edge, clear of the cards' buttons; the
+panel's content width is locked (`IslandOptions::lockContentWidth`), or that
+overhang would let it scroll sideways.
 
 **Fonts and Unicode.** Math italic letters live outside Unicode's Basic
 Multilingual Plane (U+1D400+), so ImGui is compiled with `IMGUI_USE_WCHAR32`
@@ -328,7 +380,11 @@ One frame:
 
 ## Tests
 
-`tests/` contains GoogleTest suites for every non-UI module. Each `TEST` is
+`tests/` contains GoogleTest suites for every module. `UiTests` runs the
+widgets on a headless ImGui context (no window, no renderer): `Style` always
+leaves ImGui's style stacks as it found them, every widget is drawn exactly
+once whether or not its result is read, and simulated clicks reach buttons and
+segmented controls. Each `TEST` is
 registered with CTest through `gtest_discover_tests`, so `ctest` lists and runs
 them individually.
 
@@ -336,7 +392,7 @@ them individually.
 
 - **A new function** — `registerExtensions()` in `math/Expression.cpp`, optionally
   a glyph in `functionGlyph()` in `math/Formatter.cpp`, and a line in the help
-  table `kSyntax` in `ui/Sidebar.cpp`.
+  table `kSyntax` in `ui/sidebar/SyntaxHelp.cpp`.
 - **A new constant** — the same places plus `isValueName()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
 - **A palette color** — `kGraphColors` in `plot/Palette.hpp`.

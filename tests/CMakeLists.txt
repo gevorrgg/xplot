@@ -12,8 +12,9 @@ add_executable(gc_tests
     ConcurrencyTests.cpp
     IntersectionTests.cpp
     SceneTests.cpp
+    UiTests.cpp
 )
-target_link_libraries(gc_tests PRIVATE gc_plot GTest::gtest_main)
+target_link_libraries(gc_tests PRIVATE gc_ui GTest::gtest_main)  # gc_ui brings gc_plot and gc_math
 gc_enable_warnings(gc_tests)
 
 # Registers every TEST() as a separate CTest test.

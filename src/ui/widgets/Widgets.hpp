@@ -1,0 +1,325 @@
+#pragma once
+
+/// @file Widgets.hpp
+/// @brief The interface's building blocks: text, buttons, fields, sections.
+///
+/// Every widget is configured by a chain of calls on a temporary and drawn
+/// when its result is read — or, if it is not, at the end of the statement:
+///
+/// @code
+/// Text("Examples").bold();
+/// if (Button("Reset").tooltip("Back to the origin")) viewport.reset();
+/// if (IconButton(Icon::Sidebar, "hide").tooltip("Hide sidebar")) hide();
+/// const InputState field = TextInput("source", text).hint("e.g. sin(x)");
+/// @endcode
+///
+/// The settings exist only on temporaries, so a widget cannot be kept in a
+/// variable and drawn later, out of order. Lengths are in logical points
+/// unless the name says pixels.
+
+#include "ui/widgets/Icons.hpp"
+
+#include <imgui.h>
+
+#include <initializer_list>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gc::ui {
+
+/// Shows @p text in a tooltip for the last item while it is hovered.
+///
+/// The tooltip is anchored to the item, not to the mouse: centred below it
+/// (above it when there is no room below), kept inside the window, and it
+/// stays put while the cursor moves over the item.
+void tooltip(std::string_view text);
+
+/// Empty vertical space of @p points.
+void verticalSpace(float points);
+
+// --- Text --------------------------------------------------------------------
+
+/// A line or paragraph of text.
+class Text {
+public:
+    explicit Text(std::string_view text) : m_text(text) {}
+    Text(const Text&) = delete;
+    Text& operator=(const Text&) = delete;
+    ~Text();
+
+    Text&& color(const ImVec4& color) &&;
+    Text&& muted() &&;  ///< secondary information
+    Text&& faint() &&;  ///< barely there
+    Text&& error() &&;  ///< a problem the user should fix
+
+    Text&& font(ImFont* font) &&;
+    Text&& bold() &&;
+    Text&& title() &&;
+    Text&& math() &&;  ///< the formula font
+
+    /// Wraps at the right edge instead of running past it.
+    Text&& wrapped() &&;
+    /// Vertically centred on a row of buttons or fields.
+    Text&& alignedToFrame() &&;
+
+private:
+    std::string m_text;
+    std::optional<ImVec4> m_color;
+    ImFont* m_font = nullptr;
+    bool m_wrapped = false;
+    bool m_alignedToFrame = false;
+};
+
+// --- Buttons -----------------------------------------------------------------
+
+/// A push button with a text label.
+class Button {
+public:
+    explicit Button(std::string_view label) : m_label(label) {}
+    Button(const Button&) = delete;
+    Button& operator=(const Button&) = delete;
+    ~Button();
+
+    /// Tells apart buttons with the same label in one window.
+    Button&& id(std::string_view id) &&;
+    Button&& size(ImVec2 pixels) &&;
+    /// As tall as a field and as wide as it is tall: for one-glyph labels.
+    Button&& square() &&;
+    Button&& fullWidth() &&;
+    /// Text only: no fill and no border.
+    Button&& ghost() &&;
+    /// Drawn pressed, e.g. the chosen option of a group.
+    Button&& selected(bool selected = true) &&;
+    Button&& textColor(const ImVec4& color) &&;
+    Button&& font(ImFont* font) &&;
+    /// Keeps firing while held down, like a key that repeats.
+    Button&& repeat() &&;
+    Button&& tooltip(std::string_view text) &&;
+
+    /// Draws the button; true on the frame it is clicked.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    std::string m_label;
+    std::string m_id;
+    ImVec2 m_size{0.0f, 0.0f};
+    bool m_square = false;
+    bool m_ghost = false;
+    bool m_selected = false;
+    bool m_repeat = false;
+    std::optional<ImVec4> m_textColor;
+    ImFont* m_font = nullptr;
+    std::string m_tooltip;
+    bool m_drawn = false;
+};
+
+/// A button that is just an icon: no frame and no hover effect, the size of
+/// a square button.
+class IconButton {
+public:
+    IconButton(Icon icon, std::string_view id) : m_icon(icon), m_id(id) {}
+    IconButton(const IconButton&) = delete;
+    IconButton& operator=(const IconButton&) = delete;
+    ~IconButton();
+
+    IconButton&& color(const ImVec4& color) &&;
+    IconButton&& tooltip(std::string_view text) &&;
+
+    /// Draws the button; true on the frame it is clicked.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    Icon m_icon;
+    std::string m_id;
+    std::optional<ImVec4> m_color;
+    std::string m_tooltip;
+    bool m_drawn = false;
+};
+
+/// A row of joined buttons of which one is chosen, like ° | rad.
+class Segmented {
+public:
+    /// @param id       tells this control apart from others in the window.
+    /// @param labels   the options, left to right.
+    /// @param selected index of the chosen label; updated on a click.
+    Segmented(std::string_view id, std::initializer_list<std::string_view> labels, int& selected)
+        : m_id(id), m_labels(labels), m_selected(selected) {}
+    Segmented(const Segmented&) = delete;
+    Segmented& operator=(const Segmented&) = delete;
+    ~Segmented();
+
+    /// Width the control will take with @p labels, in pixels: for laying
+    /// out the items before it.
+    [[nodiscard]] static float width(std::initializer_list<std::string_view> labels);
+
+    /// Draws the control; true on the frame another label is chosen.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    std::string m_id;
+    std::vector<std::string_view> m_labels;
+    int& m_selected;
+    bool m_drawn = false;
+};
+
+/// A check box with a label.
+class Checkbox {
+public:
+    Checkbox(std::string_view label, bool& value) : m_label(label), m_value(value) {}
+    Checkbox(const Checkbox&) = delete;
+    Checkbox& operator=(const Checkbox&) = delete;
+    ~Checkbox();
+
+    Checkbox&& tooltip(std::string_view text) &&;
+
+    /// Draws the box; true on the frame it is toggled.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    std::string m_label;
+    bool& m_value;
+    std::string m_tooltip;
+    bool m_drawn = false;
+};
+
+// --- Fields ------------------------------------------------------------------
+
+/// What happened to a field this frame.
+struct InputState {
+    bool changed = false;      ///< the value was edited
+    bool submitted = false;    ///< Enter was pressed to leave it
+    bool deactivated = false;  ///< the user left it (Enter, Tab or a click elsewhere)
+};
+
+/// A single-line text field.
+class TextInput {
+public:
+    TextInput(std::string_view id, std::string& text) : m_id(id), m_text(text) {}
+    TextInput(const TextInput&) = delete;
+    TextInput& operator=(const TextInput&) = delete;
+    ~TextInput();
+
+    /// Grey text shown while the field is empty.
+    TextInput&& hint(std::string_view hint) &&;
+    TextInput&& widthPixels(float width) &&;
+    /// Puts the keyboard cursor in the field when @p focus is true.
+    TextInput&& focus(bool focus) &&;
+
+    /// Draws the field.
+    operator InputState() &&;  // NOLINT(google-explicit-constructor): reads like a result
+
+private:
+    InputState draw();
+
+    std::string m_id;
+    std::string& m_text;
+    std::string m_hint;
+    std::optional<float> m_width;
+    bool m_focus = false;
+    bool m_drawn = false;
+};
+
+/// A row of number fields side by side, e.g. the components of a vector.
+class NumberFields {
+public:
+    NumberFields(std::string_view id, std::span<double> values) : m_id(id), m_values(values) {}
+    NumberFields(const NumberFields&) = delete;
+    NumberFields& operator=(const NumberFields&) = delete;
+    ~NumberFields();
+
+    /// Takes the rest of the row.
+    NumberFields&& fillWidth() &&;
+
+    /// Draws the fields.
+    operator InputState() &&;  // NOLINT(google-explicit-constructor): reads like a result
+
+private:
+    InputState draw();
+
+    std::string m_id;
+    std::span<double> m_values;
+    bool m_fillWidth = false;
+    bool m_drawn = false;
+};
+
+// --- Structure ---------------------------------------------------------------
+
+/// A collapsible section header: what follows belongs to it while it is open.
+class Section {
+public:
+    explicit Section(std::string_view title) : m_title(title) {}
+    Section(const Section&) = delete;
+    Section& operator=(const Section&) = delete;
+    ~Section();
+
+    /// Open the first time it is shown.
+    Section&& openByDefault() &&;
+
+    /// Draws the header; true while the section is open.
+    explicit operator bool() &&;
+
+private:
+    bool draw();
+
+    std::string m_title;
+    bool m_openByDefault = false;
+    bool m_drawn = false;
+};
+
+/// Lays out items of varying width in rows, starting a new row when the
+/// next item does not fit:
+///
+/// @code
+/// FlowRow row;
+/// for (const auto& name : names) {
+///     row.nextButton(name);
+///     if (Button(name)) …
+/// }
+/// @endcode
+class FlowRow {
+public:
+    /// Places the next item, @p width pixels wide.
+    void next(float width);
+    /// Places the next item, a button labelled @p label in the current font.
+    void nextButton(std::string_view label);
+
+private:
+    bool m_first = true;
+    float m_rowWidth = 0.0f;
+};
+
+/// Gives the widgets drawn while it exists their own ID namespace, so a
+/// list of identical rows does not mix up their state.
+class IdScope {
+public:
+    explicit IdScope(int id) { ImGui::PushID(id); }
+    explicit IdScope(std::string_view id) { ImGui::PushID(id.data(), id.data() + id.size()); }
+    IdScope(const IdScope&) = delete;
+    IdScope& operator=(const IdScope&) = delete;
+    ~IdScope() { ImGui::PopID(); }
+};
+
+/// Indents the widgets drawn while it exists by @p pixels.
+class Indented {
+public:
+    explicit Indented(float pixels) : m_pixels(pixels) { ImGui::Indent(m_pixels); }
+    Indented(const Indented&) = delete;
+    Indented& operator=(const Indented&) = delete;
+    ~Indented() { ImGui::Unindent(m_pixels); }
+
+private:
+    float m_pixels;
+};
+
+}  // namespace gc::ui

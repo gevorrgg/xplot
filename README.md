@@ -250,7 +250,8 @@ xplot/
 │   ├── math/                   parsing, evaluation, pretty-printing (gc_math)
 │   ├── platform/               OS-specific code, one file per OS: display scale, pinch, dialogs (gc_platform)
 │   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
-│   └── ui/                     Dear ImGui interface: sidebar, theme, fonts
+│   └── ui/                     Dear ImGui interface (gc_ui): widgets/ (Button, Text, Style, Card…),
+│                               sidebar/ (its sections), theme, fonts
 ├── .github/workflows/          CI: builds the installers for all platforms
 ├── packaging/                  installer scripts (package.sh, package.ps1, package.bat), icons,
 │                               Info.plist, Windows resources, Linux .desktop + .run installer
