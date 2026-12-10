@@ -4,7 +4,7 @@
 
 #include "platform/NativeWindow_macos.hpp"
 
-#include <objc/runtime.h>
+#include <algorithm>
 
 namespace gc::platform {
 namespace {
@@ -19,24 +19,25 @@ void updateOpenGLSurface() {
 #pragma clang diagnostic pop
 }
 
-/// In full screen the toolbar would be an opaque strip over the top of the
-/// app: lets it hide and slide in with the menu bar instead. (Taking it away
-/// for that time makes the window buttons jump when the window comes back.)
-/// Only the window's delegate can ask for this, and it is SFML's, which leaves
-/// the method out: adds it there.
-void hideToolbarInFullScreen(NSWindow* window) {
-    id<NSWindowDelegate> delegate = window.delegate;
-    if (delegate == nil) return;
-    const SEL selector = @selector(window:willUseFullScreenPresentationOptions:);
-    const IMP options = imp_implementationWithBlock(
-        ^NSApplicationPresentationOptions(id, NSWindow*, NSApplicationPresentationOptions proposed) {
-            return proposed | NSApplicationPresentationAutoHideToolbar;
-        });
-    const char* types = protocol_getMethodDescription(@protocol(NSWindowDelegate), selector, NO, YES).types;
-    class_addMethod(object_getClass(delegate), selector, options, types);
-    // The window looks up what its delegate answers only when it is set.
-    window.delegate = nil;
-    window.delegate = delegate;
+/// The window's close, minimise and zoom buttons.
+NSArray<NSButton*>* windowButtons(NSWindow* window) {
+    NSMutableArray<NSButton*>* buttons = [NSMutableArray array];
+    for (const NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
+        NSButton* button = [window standardWindowButton:kind];
+        if (button != nil) [buttons addObject:button];
+    }
+    return buttons;
+}
+
+/// Leaves nothing of the title bar but the window buttons. A transparent title
+/// bar gets its background back in full screen, where it would be an opaque
+/// strip over the top of the app. The system does that by unhiding the view,
+/// the same one all along, so it is made clear once rather than hidden.
+void clearTitleBarBackground(NSWindow* window) {
+    NSArray<NSButton*>* buttons = windowButtons(window);
+    for (NSView* view in buttons.firstObject.superview.subviews) {
+        if (![buttons containsObject:(NSButton*)view]) view.alphaValue = 0.0;
+    }
 }
 
 }  // namespace
@@ -74,11 +75,11 @@ void extendIntoTitleBar(sf::WindowBase& window) {
         native.titleVisibility = NSWindowTitleHidden;  // the sidebar's header names the app
         // An empty toolbar in the unified style moves the window buttons in
         // from the corner, evenly (19 points each way), as in System Settings.
-        hideToolbarInFullScreen(native);
         native.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
         native.toolbarStyle = NSWindowToolbarStyleUnified;
 
         [native layoutIfNeeded];
+        clearTitleBarBackground(native);
         updateOpenGLSurface();  // the content view grew by the title bar's height
     }
 }
@@ -86,29 +87,36 @@ void extendIntoTitleBar(sf::WindowBase& window) {
 TitleBar titleBar(const sf::WindowBase& window) {
     @autoreleasepool {
         NSWindow* native = nativeWindow(window);
-        // In full screen the window buttons are not over the app: they slide
-        // in with the menu bar, in a bar of their own.
-        if (native == nil || (native.styleMask & NSWindowStyleMaskFullSizeContentView) == 0 ||
-            (native.styleMask & NSWindowStyleMaskFullScreen) != 0) {
-            return {};
-        }
-        const CGFloat scale = native.backingScaleFactor;
-        const CGFloat windowHeight = NSHeight(native.frame);
-        TitleBar bar;
-        bar.height = static_cast<float>((windowHeight - NSHeight(native.contentLayoutRect)) * scale);
+        if (native == nil || (native.styleMask & NSWindowStyleMaskFullSizeContentView) == 0) return {};
 
-        // The three buttons' union, from the top left, in pixels.
-        NSRect buttons = NSZeroRect;
-        for (const NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
-            NSButton* button = [native standardWindowButton:kind];
-            if (button != nil && !button.hidden) {
-                buttons = NSUnionRect(buttons, [button convertRect:button.bounds toView:nil]);
-            }
+        // The three buttons' union in the title bar. The bar is at the top of
+        // its window, but as the window enters full screen it is for a moment
+        // elsewhere: measured from the bar, the buttons stay in their place.
+        NSArray<NSButton*>* buttons = windowButtons(native);
+        NSView* strip = buttons.firstObject.superview;
+        NSRect united = NSZeroRect;
+        for (NSButton* button in buttons) {
+            if (!button.hidden) united = NSUnionRect(united, [button convertRect:button.bounds toView:strip]);
         }
-        if (NSIsEmptyRect(buttons)) return {};
-        bar.windowButtons = {{static_cast<float>(NSMinX(buttons) * scale),
-                              static_cast<float>((windowHeight - NSMaxY(buttons)) * scale)},
-                             {static_cast<float>(NSWidth(buttons) * scale), static_cast<float>(NSHeight(buttons) * scale)}};
+        if (NSIsEmptyRect(united)) return {};
+        CGFloat top = strip.flipped ? NSMinY(united) : NSHeight(strip.bounds) - NSMaxY(united);
+
+        // In full screen the bar has a window of its own, which makes room for
+        // the menu bar where that covers the app (on a screen without a notch).
+        const NSRect frame = native.frame;
+        if (strip.window != nil && strip.window != native) {
+            top += std::max(0.0, NSMaxY(frame) - NSMaxY(strip.window.frame));
+        }
+
+        // From the window's top left, in pixels.
+        const CGFloat scale = native.backingScaleFactor;
+        TitleBar bar;
+        bar.windowButtons = {{static_cast<float>(NSMinX(united) * scale), static_cast<float>(top * scale)},
+                             {static_cast<float>(NSWidth(united) * scale), static_cast<float>(NSHeight(united) * scale)}};
+        // A full-screen window cannot be moved.
+        if ((native.styleMask & NSWindowStyleMaskFullScreen) == 0) {
+            bar.height = static_cast<float>((NSHeight(frame) - NSHeight(native.contentLayoutRect)) * scale);
+        }
         return bar;
     }
 }

@@ -297,10 +297,10 @@ bool Application::isOnPlot(sf::Vector2f position) const {
 }
 
 void Application::updateTitleBar() {
-    // Asked every frame: the window buttons leave in full screen and come
-    // back after it, and the sidebar and the corner buttons follow them.
+    // Asked every frame: the window buttons may move as the window enters or
+    // leaves full screen, and the sidebar and the corner buttons follow them.
     m_titleBar = platform::titleBar(m_window);
-    const bool buttons = m_titleBar.height > 0.0f;
+    const bool buttons = m_titleBar.windowButtons.size.x > 0.0f;
     m_sidebar.setWindowButtons(buttons ? std::optional(m_titleBar.windowButtons) : std::nullopt);
     m_themeSwitch.setRow(buttons ? std::optional(m_titleBar.windowButtons.getCenter().y) : std::nullopt);
 }
