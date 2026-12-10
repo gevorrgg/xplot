@@ -13,10 +13,10 @@ namespace gc::plot {
 
 /// The part of the plane that is currently visible.
 struct WorldBounds {
-    double left;
-    double right;
-    double bottom;
-    double top;
+    double left;    ///< least x
+    double right;   ///< greatest x
+    double bottom;  ///< least y
+    double top;     ///< greatest y
 };
 
 /// The camera over the coordinate plane.
@@ -87,7 +87,9 @@ public:
     /// first call simply centres the origin.)
     void setCanvas(const sf::FloatRect& canvas, const sf::FloatRect& focus, Keep keep = Keep::ScreenPositions);
 
+    /// The screen rectangle the plot is drawn in.
     [[nodiscard]] const sf::FloatRect& canvas() const { return m_canvas; }
+    /// The part of canvas() that no panel covers.
     [[nodiscard]] const sf::FloatRect& focus() const { return m_focus; }
 
     /// True if the screen point lies inside the canvas.
@@ -100,14 +102,25 @@ public:
     /// displacement moves on screen.
     [[nodiscard]] Mat2 linearPart() const { return {m_scale.x, 0.0, 0.0, -m_scale.y}; }
 
+    /// @name World to screen
+    /// @{
+
+    /// World (standard) coordinates → screen pixels. Screen y points down.
     [[nodiscard]] double toScreenX(double worldX) const;
     [[nodiscard]] double toScreenY(double worldY) const;
     [[nodiscard]] sf::Vector2f toScreen(Vec2d world) const;
+    /// @}
 
+    /// @name Screen to world
+    /// @{
+
+    /// Screen pixels → world (standard) coordinates.
     [[nodiscard]] double toWorldX(double screenX) const;
     [[nodiscard]] double toWorldY(double screenY) const;
     [[nodiscard]] Vec2d toWorld(sf::Vector2f screen) const;
+    /// @}
 
+    /// The part of the plane the canvas shows, under panels too.
     [[nodiscard]] WorldBounds visibleBounds() const;
 
     /// Moves the view so that the content follows a mouse drag of
@@ -127,6 +140,7 @@ public:
     /// follow the fingers.
     void zoomImmediately(sf::Vector2f screenAnchor, Vec2d factors);
 
+    /// The same by one @p factor for both axes.
     void zoomImmediately(sf::Vector2f screenAnchor, double factor) {
         zoomImmediately(screenAnchor, {factor, factor});
     }

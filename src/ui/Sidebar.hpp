@@ -58,6 +58,7 @@ public:
     /// Gap between a floating panel and the window edges, in logical points.
     static constexpr float kIslandMargin = 10.0f;
 
+    /// How the panel sits in the window.
     enum class Placement {
         Docked,    ///< full height against the left edge, opaque
         Floating,  ///< an inset rounded island; the plot shows through and around it
@@ -69,7 +70,7 @@ public:
     Sidebar(Placement placement, std::string toggleShortcut)
         : m_placement(placement), m_toggleShortcut(std::move(toggleShortcut)) {}
 
-    [[nodiscard]] Placement placement() const { return m_placement; }
+    [[nodiscard]] Placement placement() const { return m_placement; }  ///< docked or floating, as constructed
 
     /// Where the window's close, minimise and zoom buttons are drawn over the
     /// app, in pixels (platform::extendIntoTitleBar()), or none. The floating
@@ -80,6 +81,7 @@ public:
 
     /// Hides the panel if it is shown and shows it if hidden, animated.
     void toggle() { m_shown = !m_shown; }
+    /// True if the panel is shown or sliding in; false once it starts to hide.
     [[nodiscard]] bool isShown() const { return m_shown; }
 
     /// True while the panel is sliding in or out.

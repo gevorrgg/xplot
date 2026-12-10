@@ -40,6 +40,7 @@ inline constexpr double kFingerSoftening = 6.0;
 /// zoom at all; above kFollowerFull it follows fully. Fingers never move
 /// exactly along an axis, and a horizontal pinch should not creep in Y.
 inline constexpr double kFollowerDeadZone = 0.2;
+/// The share from which the other axis follows fully; see kFollowerDeadZone.
 inline constexpr double kFollowerFull = 0.45;
 
 /// Largest zoom one pinch step may apply per axis (guards against glitches).

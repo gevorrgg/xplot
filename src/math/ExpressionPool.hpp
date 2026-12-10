@@ -23,6 +23,7 @@ public:
     /// Exclusive use of one copy; returns it to the pool when destroyed.
     class Lease {
     public:
+        /// Takes over the copy; @p other returns nothing to the pool.
         Lease(Lease&& other) noexcept;
         Lease& operator=(Lease&&) = delete;
         Lease(const Lease&) = delete;
@@ -42,6 +43,7 @@ public:
         std::unique_ptr<Expression> m_expression;
     };
 
+    /// A pool of copies of @p prototype, with its current parameter values.
     explicit ExpressionPool(const Expression& prototype) : m_prototype(prototype.clone()) {
         for (std::size_t i = 0; i < m_prototype.parameters().size(); ++i) {
             m_parameters.push_back(m_prototype.parameter(i));

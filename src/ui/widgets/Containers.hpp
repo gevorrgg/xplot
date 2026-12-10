@@ -41,6 +41,7 @@ struct IslandOptions {
     float alpha = 1.0f;
     /// Padding inside, in logical points; the theme's when not set.
     std::optional<ImVec2> padding = std::nullopt;
+    /// Shows ImGui's own scrollbar when the content does not fit.
     bool scrollbar = true;
     /// Makes the content exactly as wide as the window: needed when a child
     /// reaches into the padding (ScrollArea does), which the window would
@@ -53,6 +54,8 @@ struct IslandOptions {
 /// tooltips and popups opened from it.
 class Island {
 public:
+    /// Opens the window; what is drawn until the end of the scope is inside.
+    /// @p id tells it apart from other windows.
     Island(std::string_view id, const IslandOptions& options);
     Island(const Island&) = delete;
     Island& operator=(const Island&) = delete;
@@ -73,6 +76,8 @@ struct CardOptions {
 /// A rounded, bordered box that grows to fit its contents.
 class Card {
 public:
+    /// Opens the box; what is drawn until the end of the scope is inside.
+    /// @p id tells it apart from other cards in the window.
     explicit Card(std::string_view id, const CardOptions& options = {});
     Card(const Card&) = delete;
     Card& operator=(const Card&) = delete;

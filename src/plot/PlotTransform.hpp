@@ -19,10 +19,10 @@ namespace gc::plot {
 /// (For a non-standard basis the converse does not hold: not every such
 /// (u, v) is visible.)
 struct CoordinateRange {
-    double uMin;
-    double uMax;
-    double vMin;
-    double vMax;
+    double uMin;  ///< least u
+    double uMax;  ///< greatest u
+    double vMin;  ///< least v
+    double vMax;  ///< greatest v
 };
 
 /// screen = Viewport(Basis(u, v)): basis coordinates → standard
@@ -38,6 +38,7 @@ struct CoordinateRange {
 /// A lightweight view: holds references, so create it for the frame.
 class PlotTransform {
 public:
+    /// Both must outlive the transform, which only refers to them.
     PlotTransform(const Viewport& viewport, const Basis& basis)
         : m_viewport(viewport), m_basis(basis) {}
 
@@ -45,11 +46,12 @@ public:
     PlotTransform(const Viewport&&, const Basis&) = delete;
     PlotTransform(const Viewport&, const Basis&&) = delete;
 
-    [[nodiscard]] const Viewport& viewport() const { return m_viewport; }
-    [[nodiscard]] const Basis& basis() const { return m_basis; }
+    [[nodiscard]] const Viewport& viewport() const { return m_viewport; }  ///< the camera
+    [[nodiscard]] const Basis& basis() const { return m_basis; }           ///< the basis
 
     /// Basis coordinates → screen pixels, in double precision.
     [[nodiscard]] Vec2d toScreenExact(Vec2d coordinates) const;
+    /// The same in single precision, as SFML draws.
     [[nodiscard]] sf::Vector2f toScreen(Vec2d coordinates) const;
 
     /// Screen pixels → basis coordinates.
@@ -63,6 +65,7 @@ public:
     /// point on screen: toScreen(p + δ) = toScreen(p) + M·δ.
     [[nodiscard]] Vec2d screenDelta(Vec2d delta) const { return screenMatrix() * delta; }
 
+    /// The smallest ranges of u and v that cover the canvas.
     [[nodiscard]] CoordinateRange visibleRange() const;
 
     /// Pixels travelled along the u axis per unit of u: |M·e₁|.

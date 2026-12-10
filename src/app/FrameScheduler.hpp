@@ -31,6 +31,7 @@ public:
     /// the screen's next refresh.
     static constexpr double kSlackSeconds = 0.002;
 
+    /// How often frames are drawn.
     enum class Pace {
         Rest,   ///< nothing moves: no frames
         Blink,  ///< a text cursor blinks: a few frames a second
@@ -40,6 +41,8 @@ public:
     /// Something changed at @p now: input, the window's size, the theme…
     void wake(double now) { m_awakeUntil = now + kSettleSeconds; }
 
+    /// How often to draw at @p now. @p animating: something moves by itself;
+    /// @p blinking: a text cursor is on screen.
     [[nodiscard]] Pace pace(double now, bool animating, bool blinking) const {
         if (animating || now < m_awakeUntil) return Pace::Full;
         return blinking ? Pace::Blink : Pace::Rest;

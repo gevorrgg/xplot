@@ -41,6 +41,7 @@ public:
     /// when it changes, the theme becomes the system's again.
     void followSystem(bool systemDark);
 
+    /// True if the dark theme is chosen, by the user or the system.
     [[nodiscard]] bool isDark() const { return m_dark; }
 
     /// The middle of the window buttons' row, in pixels from the top, when

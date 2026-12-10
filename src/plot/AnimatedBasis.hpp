@@ -36,6 +36,7 @@ public:
     /// Where the basis is heading; equals current() when not animating.
     [[nodiscard]] const Basis& target() const { return m_target; }
 
+    /// True while the basis is on its way to target().
     [[nodiscard]] bool isAnimating() const { return m_current != m_target; }
 
     /// Switches to @p basis immediately, cancelling any animation.

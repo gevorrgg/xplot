@@ -26,10 +26,10 @@ struct Pinch {
     /// both steps. How it changed along each axis decides how much each
     /// axis zooms; see plot::zoom::pinchFactors.
     struct Fingers {
-        sf::Vector2f before;
-        sf::Vector2f after;
+        sf::Vector2f before;  ///< at the previous step
+        sf::Vector2f after;   ///< now
     };
-    std::optional<Fingers> fingers;
+    std::optional<Fingers> fingers;  ///< empty when the touches are not known
 };
 
 /// Collects pinch gestures made over @p window.
@@ -41,6 +41,7 @@ struct Pinch {
 /// touchpad usually arrives as a mouse-wheel scroll instead.
 class PinchGestureSource {
 public:
+    /// Starts listening for pinches over @p window.
     explicit PinchGestureSource(sf::WindowBase& window);
     ~PinchGestureSource();
 

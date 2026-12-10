@@ -23,8 +23,9 @@ using GraphId = std::uint32_t;
 
 /// The range of t over which a parametric curve is drawn.
 struct TRange {
-    double min = 0.0;
-    double max = 6.283185307179586;  // 2π: a full turn
+    double min = 0.0;                ///< where t starts
+    double max = 6.283185307179586;  ///< where t ends; 2π: a full turn
+    /// Exactly the same bounds.
     bool operator==(const TRange&) const = default;
 };
 
@@ -38,14 +39,17 @@ struct TRange {
 /// (setParameters()).
 class Graph {
 public:
+    /// What the source text describes.
     enum class Kind {
         Function,    ///< y = f(x)
         Parametric,  ///< (x, y) = (f(t), g(t))
         Implicit,    ///< F(x, y) = G(x, y), compiled as F − G = 0
     };
 
+    /// Compiles @p source at once, as setSource() does.
     Graph(GraphId id, std::string source, sf::Color color);
 
+    /// The identifier GraphList gave the graph; it never changes.
     [[nodiscard]] GraphId id() const { return m_id; }
 
     /// The text exactly as the user typed it.
@@ -54,10 +58,10 @@ public:
     /// Replaces the source text and recompiles the expression.
     void setSource(std::string source);
 
-    /// A function or a parametric curve, as the source reads.
+    /// A function, a parametric or an implicit curve, as the source reads.
     [[nodiscard]] Kind kind() const { return m_kind; }
-    [[nodiscard]] bool isParametric() const { return m_kind == Kind::Parametric; }
-    [[nodiscard]] bool isFunction() const { return m_kind == Kind::Function; }
+    [[nodiscard]] bool isParametric() const { return m_kind == Kind::Parametric; }  ///< kind() is Kind::Parametric
+    [[nodiscard]] bool isFunction() const { return m_kind == Kind::Function; }      ///< kind() is Kind::Function
 
     /// The formula typeset with math glyphs, e.g. `𝑥² − 1`.
     [[nodiscard]] const std::string& prettyText() const { return m_prettyText; }
@@ -86,6 +90,7 @@ public:
 
     /// Where t runs for a parametric curve.
     [[nodiscard]] TRange range() const { return m_range; }
+    /// Changes where t runs; a different range counts as a new revision().
     void setRange(TRange range);
 
     /// The parameters the formula uses, in order of first appearance.
@@ -99,10 +104,15 @@ public:
     /// can be recognised as out of date.
     [[nodiscard]] std::uint64_t revision() const { return m_revision; }
 
+    /// The color chosen for the curve; a dark canvas draws it lighter
+    /// (CanvasTheme::curve()).
     [[nodiscard]] sf::Color color() const { return m_color; }
+    /// Changes the color; nothing is recomputed.
     void setColor(sf::Color color) { m_color = color; }
 
+    /// False if the user has hidden the curve.
     [[nodiscard]] bool isVisible() const { return m_visible; }
+    /// Shows or hides the curve.
     void setVisible(bool visible) { m_visible = visible; }
 
 private:

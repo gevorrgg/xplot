@@ -27,6 +27,7 @@ public:
     /// Duration of the reveal, in seconds; it eases in and out.
     static constexpr double kSeconds = 0.7;
 
+    /// Which of the two pictures is inside the circle.
     enum class Direction {
         Outward,  ///< the new theme grows from the button (to dark)
         Inward,   ///< the old theme shrinks into the button (to light)
@@ -51,6 +52,7 @@ public:
         m_progress.reset();
     }
 
+    /// True while the reveal is on screen.
     [[nodiscard]] bool isRunning() const { return m_progress.has_value(); }
 
     /// Advances by @p dtSeconds and draws the old picture around the circle;

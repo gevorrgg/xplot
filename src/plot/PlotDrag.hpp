@@ -35,6 +35,7 @@ public:
     /// heard of (the window lost focus). Does nothing if none is on.
     void end();
 
+    /// True while the drag moves the camera rather than a basis vector.
     [[nodiscard]] bool isPanning() const { return m_anchor && !m_vector; }
 
     /// The basis vector being dragged, if any.

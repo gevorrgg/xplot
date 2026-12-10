@@ -1,0 +1,31 @@
+// Descriptions of the namespaces for the API reference. Each is spread over
+// many headers, so none of them is the place for it.
+
+/// @namespace gc
+/// @brief XPlot: the window, the main loop and everything below them.
+///
+/// Every layer has a namespace of its own and depends only on the layers
+/// below it; @ref docs/ARCHITECTURE.md "Architecture" explains how they fit
+/// together. The classes directly in `gc` are the top layer, in `src/app`.
+
+/// @namespace gc::math
+/// @brief Formulas: splitting them into tokens, compiling, evaluating and
+/// typesetting them, and writing numbers.
+
+/// @namespace gc::concurrency
+/// @brief The thread pool the curves are computed on.
+
+/// @namespace gc::plot
+/// @brief The plot: graphs and their parameters, the basis, the camera,
+/// sampling, intersections and drawing. Knows nothing about the interface.
+
+/// @namespace gc::plot::zoom
+/// @brief How wheel and pinch input becomes zoom factors.
+
+/// @namespace gc::ui
+/// @brief The interface: the sidebar and its sections, the widgets they are
+/// built of, themes and fonts.
+
+/// @namespace gc::platform
+/// @brief What differs between operating systems, behind one interface:
+/// display scale, window size, pinches, dialogs and appearance.

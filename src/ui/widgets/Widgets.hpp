@@ -51,20 +51,21 @@ void verticalSpace(float points);
 /// A line or paragraph of text.
 class Text {
 public:
+    /// A widget that shows @p text.
     explicit Text(std::string_view text) : m_text(text) {}
     Text(const Text&) = delete;
     Text& operator=(const Text&) = delete;
     ~Text();
 
-    Text&& color(const ImVec4& color) &&;
-    Text&& muted() &&;  ///< secondary information
-    Text&& faint() &&;  ///< barely there
-    Text&& error() &&;  ///< a problem the user should fix
+    Text&& color(const ImVec4& color) &&;  ///< the theme's text color if not set
+    Text&& muted() &&;                     ///< secondary information
+    Text&& faint() &&;                     ///< barely there
+    Text&& error() &&;                     ///< a problem the user should fix
 
-    Text&& font(ImFont* font) &&;
-    Text&& bold() &&;
-    Text&& title() &&;
-    Text&& math() &&;  ///< the formula font
+    Text&& font(ImFont* font) &&;  ///< the regular font if not set
+    Text&& bold() &&;              ///< emphasis, e.g. a heading
+    Text&& title() &&;             ///< the largest font, for the app's name
+    Text&& math() &&;              ///< the formula font
 
     /// Wraps at the right edge instead of running past it.
     Text&& wrapped() &&;
@@ -84,6 +85,7 @@ private:
 /// A push button with a text label.
 class Button {
 public:
+    /// A button that says @p label.
     explicit Button(std::string_view label) : m_label(label) {}
     Button(const Button&) = delete;
     Button& operator=(const Button&) = delete;
@@ -91,18 +93,23 @@ public:
 
     /// Tells apart buttons with the same label in one window.
     Button&& id(std::string_view id) &&;
+    /// Exact size; 0 fits the label.
     Button&& size(ImVec2 pixels) &&;
     /// As tall as a field and as wide as it is tall: for one-glyph labels.
     Button&& square() &&;
+    /// Takes the rest of the row.
     Button&& fullWidth() &&;
     /// Text only: no fill and no border.
     Button&& ghost() &&;
     /// Drawn pressed, e.g. the chosen option of a group.
     Button&& selected(bool selected = true) &&;
+    /// The color of the label; the theme's if not set.
     Button&& textColor(const ImVec4& color) &&;
+    /// The font of the label; the regular one if not set.
     Button&& font(ImFont* font) &&;
     /// Keeps firing while held down, like a key that repeats.
     Button&& repeat() &&;
+    /// Text shown while the button is hovered.
     Button&& tooltip(std::string_view text) &&;
 
     /// Draws the button; true on the frame it is clicked.
@@ -128,12 +135,15 @@ private:
 /// a square button.
 class IconButton {
 public:
+    /// A button with @p icon; @p id tells it apart from others in the window.
     IconButton(Icon icon, std::string_view id) : m_icon(icon), m_id(id) {}
     IconButton(const IconButton&) = delete;
     IconButton& operator=(const IconButton&) = delete;
     ~IconButton();
 
+    /// The color of the icon; the theme's if not set.
     IconButton&& color(const ImVec4& color) &&;
+    /// Text shown while the button is hovered.
     IconButton&& tooltip(std::string_view text) &&;
 
     /// Draws the button; true on the frame it is clicked.
@@ -180,11 +190,13 @@ private:
 /// A check box with a label.
 class Checkbox {
 public:
+    /// A box that shows and changes @p value.
     Checkbox(std::string_view label, bool& value) : m_label(label), m_value(value) {}
     Checkbox(const Checkbox&) = delete;
     Checkbox& operator=(const Checkbox&) = delete;
     ~Checkbox();
 
+    /// Text shown while the box is hovered.
     Checkbox&& tooltip(std::string_view text) &&;
 
     /// Draws the box; true on the frame it is toggled.
@@ -211,6 +223,7 @@ struct InputState {
 /// A single-line text field.
 class TextInput {
 public:
+    /// A field that shows and edits @p text; @p id tells it apart from others.
     TextInput(std::string_view id, std::string& text) : m_id(id), m_text(text) {}
     TextInput(const TextInput&) = delete;
     TextInput& operator=(const TextInput&) = delete;
@@ -218,6 +231,7 @@ public:
 
     /// Grey text shown while the field is empty.
     TextInput&& hint(std::string_view hint) &&;
+    /// Exact width, in physical pixels.
     TextInput&& widthPixels(float width) &&;
     /// Puts the keyboard cursor in the field when @p focus is true.
     TextInput&& focus(bool focus) &&;
@@ -239,6 +253,7 @@ private:
 /// A row of number fields side by side, e.g. the components of a vector.
 class NumberFields {
 public:
+    /// One field for each of @p values, which they show and edit.
     NumberFields(std::string_view id, std::span<double> values) : m_id(id), m_values(values) {}
     /// A single field.
     NumberFields(std::string_view id, double& value) : m_id(id), m_values(&value, 1) {}
@@ -248,6 +263,7 @@ public:
 
     /// Takes the rest of the row.
     NumberFields&& fillWidth() &&;
+    /// Width of the whole row of fields, in physical pixels.
     NumberFields&& widthPixels(float width) &&;
 
     /// Draws the fields.
@@ -265,12 +281,14 @@ private:
 /// A horizontal slider for a number between two bounds.
 class Slider {
 public:
+    /// A slider that shows and changes @p value, from @p min to @p max.
     Slider(std::string_view id, double& value, double min, double max)
         : m_id(id), m_value(value), m_min(min), m_max(max) {}
     Slider(const Slider&) = delete;
     Slider& operator=(const Slider&) = delete;
     ~Slider();
 
+    /// Exact width, in physical pixels.
     Slider&& widthPixels(float width) &&;
 
     /// Draws the slider; true while it changes the value.
@@ -292,6 +310,7 @@ private:
 /// A collapsible section header: what follows belongs to it while it is open.
 class Section {
 public:
+    /// A header that says @p title.
     explicit Section(std::string_view title) : m_title(title) {}
     Section(const Section&) = delete;
     Section& operator=(const Section&) = delete;
@@ -337,7 +356,9 @@ private:
 /// list of identical rows does not mix up their state.
 class IdScope {
 public:
+    /// Starts the scope; @p id is unique among its neighbours.
     explicit IdScope(int id) { ImGui::PushID(id); }
+    /// The same with a text for an id.
     explicit IdScope(std::string_view id) { ImGui::PushID(id.data(), id.data() + id.size()); }
     IdScope(const IdScope&) = delete;
     IdScope& operator=(const IdScope&) = delete;
@@ -347,6 +368,7 @@ public:
 /// Indents the widgets drawn while it exists by @p pixels.
 class Indented {
 public:
+    /// Starts the indent; the end of the scope ends it.
     explicit Indented(float pixels) : m_pixels(pixels) { ImGui::Indent(m_pixels); }
     Indented(const Indented&) = delete;
     Indented& operator=(const Indented&) = delete;

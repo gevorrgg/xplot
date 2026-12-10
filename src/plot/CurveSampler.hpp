@@ -25,10 +25,11 @@ using ScreenPolyline = std::vector<sf::Vector2f>;
 /// each end so curves reach the canvas edges. Every graph uses the same
 /// grid, so their samples line up — which is what intersection search needs.
 struct SampleGrid {
-    double first = 0.0;
-    double step = 1.0;
-    std::size_t count = 0;
+    double first = 0.0;     ///< u of sample 0
+    double step = 1.0;      ///< distance between samples, in units of u
+    std::size_t count = 0;  ///< number of samples
 
+    /// u of sample @p n.
     [[nodiscard]] double u(std::size_t n) const { return first + static_cast<double>(n) * step; }
 };
 
@@ -60,8 +61,8 @@ struct SampleGrid {
 /// A parametric curve traced by traceParametric(): its pieces, and the t of
 /// every point of them (parameters[i][k] belongs to pieces[i][k]).
 struct ParametricTrace {
-    std::vector<ScreenPolyline> pieces;
-    std::vector<std::vector<double>> parameters;
+    std::vector<ScreenPolyline> pieces;           ///< the connected pieces, in pixels
+    std::vector<std::vector<double>> parameters;  ///< t at every point of the pieces
 };
 
 /// sampleParametric(), keeping the t of every point.

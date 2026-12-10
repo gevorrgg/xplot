@@ -33,13 +33,13 @@ inline constexpr std::array<sf::Color, 8> kGraphColors{
 
 /// Colors of everything on the canvas that is not a curve.
 struct CanvasTheme {
-    bool dark;
-    sf::Color background;
-    sf::Color minorGrid;
-    sf::Color majorGrid;
-    sf::Color axis;
-    sf::Color label;
-    sf::Color labelHalo;
+    bool dark;                   ///< light curves on a dark background
+    sf::Color background;        ///< behind everything
+    sf::Color minorGrid;         ///< lines between the labelled ones
+    sf::Color majorGrid;         ///< lines with a label
+    sf::Color axis;              ///< the two axes
+    sf::Color label;             ///< numbers along the axes
+    sf::Color labelHalo;         ///< outline that keeps a label readable over lines
     sf::Color basisI;            ///< î: green
     sf::Color basisJ;            ///< ĵ: red
     sf::Color intersection;      ///< ring of a marker where two graphs meet
@@ -49,6 +49,7 @@ struct CanvasTheme {
     [[nodiscard]] sf::Color curve(sf::Color color) const { return adaptToBackground(color, dark); }
 };
 
+/// The canvas of the light theme.
 inline constexpr CanvasTheme kLightCanvas{
     .dark = false,
     .background = sf::Color(252, 252, 253),
@@ -63,6 +64,7 @@ inline constexpr CanvasTheme kLightCanvas{
     .intersectionFill = sf::Color(255, 255, 255),
 };
 
+/// The canvas of the dark theme.
 inline constexpr CanvasTheme kDarkCanvas{
     .dark = true,
     .background = sf::Color(23, 24, 28),

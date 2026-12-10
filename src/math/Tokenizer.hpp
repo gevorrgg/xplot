@@ -28,9 +28,10 @@ enum class TokenKind {
 
 /// A single lexical token: its category and the exact source text.
 struct Token {
-    TokenKind kind;
-    std::string text;
+    TokenKind kind;    ///< what the token is
+    std::string text;  ///< exactly as in the source
 
+    /// The same category and the same text.
     bool operator==(const Token&) const = default;
 };
 

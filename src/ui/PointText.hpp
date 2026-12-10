@@ -10,12 +10,14 @@
 
 namespace gc::ui {
 
+/// The two coordinates of a point, ready to show.
 struct PointText {
-    std::string x;
-    std::string y;
+    std::string x;  ///< the first coordinate
+    std::string y;  ///< the second coordinate
 };
 
 /// Writes @p coordinates with enough digits to tell neighbouring pixels apart.
+/// @param coordinates the point, in the current basis.
 /// @param unitsPerPixel plot::PlotTransform::unitsPerPixel().
 [[nodiscard]] inline PointText describePoint(plot::Vec2d coordinates, plot::Vec2d unitsPerPixel) {
     const auto text = [](double value, double resolution) {

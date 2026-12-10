@@ -286,10 +286,14 @@ is missing (through Homebrew on macOS) and uses Graphviz for diagrams when it
 is installed:
 
 ```bash
-./scripts/docs.sh --open          # → build/docs/html/index.html
+./scripts/docs.sh --open          # → build/html/index.html
 # or, with Doxygen already installed:
 cmake --build build --target docs
+doxygen                           # the same without CMake: no version number, no diagrams
 ```
+
+The settings are in the [Doxyfile](Doxyfile). Doxygen warns about everything public
+that has no comment, so a run that prints no warnings means the reference is complete.
 
 ### CMake options
 
@@ -346,6 +350,7 @@ Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos
 ```
 xplot/
 ├── CMakeLists.txt              top-level CMake: options, subdirectories
+├── Doxyfile                    settings of the generated documentation
 ├── LICENSE                     MIT
 ├── THIRD-PARTY-LICENSES.txt    licenses of the libraries built into the app
 ├── cmake/
@@ -370,7 +375,7 @@ xplot/
 │                               common.sh: dependency installation shared by all scripts
 ├── tests/                      unit tests (GoogleTest)
 ├── assets/fonts/               Inter and STIX Two Math + licenses
-└── docs/                       architecture notes, screenshots and the Doxygen target
+└── docs/                       architecture notes, screenshots, namespace descriptions, the Doxygen target
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised.

@@ -13,8 +13,8 @@ namespace gc::plot {
 
 /// An interval [from, to] of the line parameter t.
 struct ParameterRange {
-    double from;
-    double to;
+    double from;  ///< where the line enters
+    double to;    ///< where it leaves
 };
 
 /// Clips the infinite line { @p point + t·@p direction : t ∈ ℝ } to

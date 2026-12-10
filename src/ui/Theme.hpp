@@ -30,17 +30,17 @@ void setDarkTheme(bool dark);
 
 /// Named colors used directly by widgets, for the current theme.
 struct UiColors {
-    bool dark;
-    ImVec4 text;
-    ImVec4 textMuted;
-    ImVec4 textFaint;
+    bool dark;         ///< true for the dark theme
+    ImVec4 text;       ///< ordinary text
+    ImVec4 textMuted;  ///< secondary text
+    ImVec4 textFaint;  ///< hints, barely there
     /// The floating sidebar: nearly opaque, so text stays crisp while the
     /// plot is still visible underneath, and a hairline edge.
     ImVec4 islandBackground;
-    ImVec4 islandBorder;
-    ImVec4 error;
-    ImVec4 accent;
-    ImVec4 border;
+    ImVec4 islandBorder;  ///< the hairline edge of the sidebar
+    ImVec4 error;         ///< messages about a problem
+    ImVec4 accent;        ///< check marks, sliders, the selection, the main action
+    ImVec4 border;        ///< edges of cards and fields
 };
 
 /// The colors of the current theme (setDarkTheme()).

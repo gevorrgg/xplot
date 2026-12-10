@@ -43,7 +43,10 @@ public:
     /// two-argument call operator.
     [[nodiscard]] static std::expected<Expression, std::string> compileOfXY(std::string_view source);
 
+    /// Moving keeps the parser where it is on the heap, so it stays valid; the
+    /// expression moved from may only be assigned to or destroyed.
     Expression(Expression&&) noexcept;
+    /// Replaces this expression; see the move constructor.
     Expression& operator=(Expression&&) noexcept;
     ~Expression();
 
@@ -61,6 +64,7 @@ public:
 
     /// Value of parameter @p index (an index into parameters()).
     [[nodiscard]] double parameter(std::size_t index) const;
+    /// Gives parameter @p index (an index into parameters()) a new value.
     void setParameter(std::size_t index, double value);
 
 private:

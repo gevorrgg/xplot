@@ -48,12 +48,13 @@ public:
     /// B: closer to parallel, coordinates would explode and the grid
     /// would degenerate into a smear of nearly coincident lines.
     static constexpr double kMinSine = 0.02;
-    static constexpr double kMinLength = 1e-4;
-    static constexpr double kMaxLength = 1e4;
+    static constexpr double kMinLength = 1e-4;  ///< the shortest basis vector allowed
+    static constexpr double kMaxLength = 1e4;   ///< the longest basis vector allowed
 
     /// î = (1, 0), ĵ = (0, 1).
     Basis() = default;
 
+    /// The standard basis: î = (1, 0), ĵ = (0, 1).
     [[nodiscard]] static Basis standard() { return {}; }
 
     /// Validates the pair and builds a basis from it.
@@ -72,8 +73,9 @@ public:
     /// determinant changes).
     [[nodiscard]] Basis swapped() const { return Basis(Mat2::fromColumns(j(), i())); }
 
-    [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }
-    [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }
+    [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }  ///< î in standard coordinates
+    [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }  ///< ĵ in standard coordinates
+    /// î or ĵ, as @p which says, in standard coordinates.
     [[nodiscard]] Vec2d vector(BasisVector which) const { return which == BasisVector::I ? i() : j(); }
 
     /// B = [î ĵ].
@@ -83,6 +85,7 @@ public:
     /// basis is "left-handed", i.e. the plane appears mirrored.
     [[nodiscard]] double determinant() const { return m_matrix.determinant(); }
 
+    /// True for exactly î = (1, 0), ĵ = (0, 1).
     [[nodiscard]] bool isStandard() const { return m_matrix == Mat2::identity(); }
 
     /// Basis coordinates (u, v) → standard coordinates: u·î + v·ĵ.
@@ -112,6 +115,7 @@ public:
     /// invariant (e.g. extremely flat stretches).
     [[nodiscard]] static std::optional<Basis> interpolate(const Basis& from, const Basis& to, double t);
 
+    /// Exactly the same vectors, with no tolerance.
     [[nodiscard]] bool operator==(const Basis&) const = default;
 
 private:

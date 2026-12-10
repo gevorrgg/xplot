@@ -15,13 +15,17 @@ namespace gc::plot {
 
 /// A point on one of the curves.
 struct CurvePoint {
-    enum class Kind { OnCurve, Intersection };
+    /// What is special about the point.
+    enum class Kind {
+        OnCurve,       ///< nothing: an ordinary point of the curve
+        Intersection,  ///< curves, or a curve and an axis, meet here
+    };
 
-    GraphId graph;        ///< which graph the point belongs to (the first, for an intersection)
+    GraphId graph;                   ///< which graph the point belongs to (the first, for an intersection)
     std::optional<sf::Color> color;  ///< that graph's color; none where two graphs meet
-    Vec2d coordinates;    ///< (x, f(x)), or (x(t), y(t)), in the current basis
-    sf::Vector2f screen;  ///< position in the window
-    Kind kind = Kind::OnCurve;
+    Vec2d coordinates;               ///< (x, f(x)), or (x(t), y(t)), in the current basis
+    sf::Vector2f screen;             ///< position in the window
+    Kind kind = Kind::OnCurve;       ///< whether curves meet here
 };
 
 /// Returns the point of a visible function's graph closest to @p cursor,

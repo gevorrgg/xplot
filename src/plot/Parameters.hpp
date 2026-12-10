@@ -13,13 +13,13 @@ namespace gc::plot {
 
 /// One parameter: its value and the range of its slider.
 struct Parameter {
-    std::string name;
-    double value = 1.0;
-    double min = -10.0;
-    double max = 10.0;
-    double step = 0.0;     ///< the slider moves by this much: min, min + step, …; 0 — freely
-    bool playing = false;  ///< the value sweeps between min and max by itself
-    int direction = 1;     ///< which way it is sweeping: +1 up, −1 down
+    std::string name;       ///< as written in the formulas
+    double value = 1.0;     ///< the same in every graph that uses it
+    double min = -10.0;     ///< left end of the slider
+    double max = 10.0;      ///< right end of the slider
+    double step = 0.0;      ///< the slider moves by this much: min, min + step, …; 0 — freely
+    bool playing = false;   ///< the value sweeps between min and max by itself
+    int direction = 1;      ///< which way it is sweeping: +1 up, −1 down
     double playhead = 1.0;  ///< where the sweep is, before snapping to the step
 
     /// @p v clamped to [min, max] and, with a step, moved to the nearest
@@ -48,6 +48,7 @@ public:
 
     /// The parameters some graph uses, in order of first appearance.
     [[nodiscard]] std::span<Parameter> used() { return std::span(m_all).first(m_usedCount); }
+    /// The same, read-only.
     [[nodiscard]] std::span<const Parameter> used() const { return std::span(m_all).first(m_usedCount); }
 
     /// The parameter called @p name, or null if there is none.

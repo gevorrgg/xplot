@@ -62,6 +62,7 @@ struct Intersection {
 /// synchronisation.
 class Scene {
 public:
+    /// A scene that computes on @p pool, which must outlive it.
     explicit Scene(concurrency::ThreadPool& pool) : m_pool(&pool) {}
 
     /// Recomputes what changed since the last call.
@@ -78,6 +79,7 @@ public:
     /// pair of graphs, one per graph for the axes; 0 if all were up to date.
     [[nodiscard]] std::size_t searchesRun() const { return m_searchesRun; }
 
+    /// Where the functions were sampled by the last update.
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }
 
 private:

@@ -21,6 +21,7 @@ namespace gc::plot {
 /// A curve traced along a parameter s has `point`, p(s); one given by an
 /// equation has `equation`, E(p) = 0 on the curve. A function has both.
 struct CurveShape {
+    /// The curve as drawn: its connected pieces, in pixels.
     std::span<const ScreenPolyline> pieces;
 
     /// The point at parameter s; empty for an implicit curve.
@@ -28,7 +29,7 @@ struct CurveShape {
     /// s at every point of the pieces (parametric curves). When empty, s is
     /// a coordinate of the point, picked by `parameterAxis`: 0 → u, 1 → v.
     std::span<const std::vector<double>> parameters;
-    int parameterAxis = 0;
+    int parameterAxis = 0;  ///< which coordinate s is when `parameters` is empty: 0 → u, 1 → v
 
     /// E(p), zero on the curve; empty for a parametric curve.
     std::function<double(Vec2d)> equation;

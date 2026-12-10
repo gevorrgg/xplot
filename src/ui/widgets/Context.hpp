@@ -12,7 +12,7 @@ namespace gc::ui {
 /// The fonts and the scale the widgets draw with. Like ImGui's own context
 /// it is global: there is one interface per process.
 struct Context {
-    Fonts fonts;
+    Fonts fonts;              ///< the loaded fonts
     float pixelScale = 1.0f;  ///< physical pixels per logical point (2 on Retina / 4K)
 };
 
@@ -20,8 +20,10 @@ struct Context {
 /// the first frame is drawn.
 void setContext(const Context& context);
 
+/// What setContext() was last given.
 [[nodiscard]] const Context& context();
 
+/// The fonts of the current context().
 [[nodiscard]] inline const Fonts& fonts() { return context().fonts; }
 
 /// Converts a length in logical points to physical pixels.

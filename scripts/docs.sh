@@ -4,7 +4,7 @@
 # Doxygen comments in src/.
 #
 # Usage: ./scripts/docs.sh [--open]
-#   ./scripts/docs.sh           generate into build/docs/html
+#   ./scripts/docs.sh           generate into build/html
 #   ./scripts/docs.sh --open    generate, then open it in the browser
 #
 # Works on a clean macOS or Linux machine; see scripts/common.sh for what gets
@@ -45,7 +45,7 @@ has dot || warn "Graphviz is not installed: the documentation will have no diagr
 
 build_target docs
 
-index="$BUILD_DIR/docs/html/index.html"
+index="$BUILD_DIR/html/index.html"
 [ -f "$index" ] || die "Doxygen finished, but $index was not created."
 log "Documentation: $index"
 

@@ -35,6 +35,7 @@ struct TitleBar {
     /// Where the close, minimise and zoom buttons are.
     sf::FloatRect windowButtons;
 
+    /// Equal in every field.
     bool operator==(const TitleBar&) const = default;
 };
 

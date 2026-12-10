@@ -1,0 +1,70 @@
+# Doxygen settings: one HTML site with the README, the architecture notes and
+# the API reference from the comments in src/.
+#
+#   ./scripts/docs.sh --open               installs Doxygen if needed
+#   cmake --build build --target docs      with Doxygen installed
+#   doxygen                                the same without CMake, from this folder
+#
+# All of them write to build/html. The CMake target (docs/CMakeLists.txt)
+# reads this file and adds the version, its build folder and, if Graphviz is
+# installed, the diagrams. Settings not listed here keep Doxygen's defaults.
+
+# --- Project -----------------------------------------------------------------
+PROJECT_NAME           = XPlot
+PROJECT_BRIEF          = "A fast, native graphing calculator for the desktop"
+PROJECT_LOGO           = packaging/icons/icon-48.png
+PROJECT_ICON           = packaging/icons/icon-32.png
+# Doxygen creates this folder if needed, but not one inside a missing folder.
+OUTPUT_DIRECTORY       = build
+HTML_OUTPUT            = html
+
+# --- What is read ------------------------------------------------------------
+# The interfaces: the headers hold the documentation, the .cpp and .mm files
+# only comments on how they work.
+INPUT                  = README.md \
+                         docs/ARCHITECTURE.md \
+                         docs/namespaces.dox \
+                         src
+FILE_PATTERNS          = *.hpp \
+                         *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+FILTER_PATTERNS        = "*README.md=sed -E -f docs/readme.sed"
+IMAGE_PATH             = docs/screenshots \
+                         packaging/icons
+STRIP_FROM_PATH        = . \
+                         src
+STRIP_FROM_INC_PATH    = src
+INCLUDE_PATH           = src
+
+# --- What is shown -----------------------------------------------------------
+# Only what is documented, so that a missing comment is a warning below.
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+BUILTIN_STL_SUPPORT    = YES
+SORT_MEMBER_DOCS       = NO
+# One comment for all the members between @{ and @}.
+DISTRIBUTE_GROUP_DOC   = YES
+MARKDOWN_ID_STYLE      = GITHUB
+
+# --- Warnings ----------------------------------------------------------------
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+
+# --- Output ------------------------------------------------------------------
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+# The README links to these.
+HTML_EXTRA_FILES       = LICENSE \
+                         THIRD-PARTY-LICENSES.txt \
+                         Doxyfile
+GENERATE_TREEVIEW      = YES
+HTML_COLORSTYLE        = AUTO_LIGHT
+# Formulas are typeset by MathJax in the browser: no LaTeX installation needed.
+USE_MATHJAX            = YES
+HAVE_DOT               = NO
