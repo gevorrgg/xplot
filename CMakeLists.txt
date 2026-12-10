@@ -7,7 +7,7 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 project(XPlot
-    VERSION 2.3.3
+    VERSION 2.3.4
     DESCRIPTION "Interactive function plotter built on SFML, Dear ImGui and muparser"
     LANGUAGES CXX
 )

@@ -2,7 +2,7 @@
 #
 #   * Every push and pull request: run the tests, build all installers and
 #     attach them to the run (Actions tab -> the run -> "Artifacts").
-#   * A tag like v2.3.3: additionally publish them as a GitHub Release.
+#   * A tag like v2.3.4: additionally publish them as a GitHub Release.
 #   * "Run workflow" button in the Actions tab: build on demand.
 #
 # Each job runs the same one-command script a developer would run locally,
