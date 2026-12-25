@@ -113,6 +113,10 @@ private:
 
         // False position, Illinois variant: when the same end stays twice,
         // its value is halved, so it converges fast and cannot stall.
+        // (findBracketedRoot in CurveIntersections.cpp is the same method,
+        // kept apart: it runs to full precision instead of a few steps per
+        // edge, judges poles differently and computes the secant another
+        // way, so a shared one would change the curves.)
         double low = 0.0, high = 1.0;
         double weightAtLow = valueAtStart, weightAtHigh = valueAtEnd;  // the values, as Illinois halves them
         double valueAtLow = valueAtStart, valueAtHigh = valueAtEnd;

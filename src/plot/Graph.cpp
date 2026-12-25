@@ -9,6 +9,14 @@
 #include <limits>
 
 namespace gc::plot {
+namespace {
+
+/// True if @p text is empty or only whitespace.
+bool isBlankText(std::string_view text) {
+    return std::ranges::all_of(text, [](unsigned char c) { return std::isspace(c) != 0; });
+}
+
+}  // namespace
 
 Graph::Graph(GraphId id, std::string source, sf::Color color)
     : m_id(id), m_source(std::move(source)), m_color(color) {
@@ -21,9 +29,7 @@ void Graph::setSource(std::string source) {
     compile();
 }
 
-bool Graph::isBlank() const {
-    return std::ranges::all_of(m_source, [](unsigned char c) { return std::isspace(c) != 0; });
-}
+bool Graph::isBlank() const { return isBlankText(m_source); }
 
 double Graph::evaluate(double x) const {
     if (m_kind != Kind::Function || m_parts.empty()) return std::numeric_limits<double>::quiet_NaN();
@@ -87,10 +93,6 @@ bool looksLikeVariableTimesNumber(std::string_view name, std::string_view variab
     }
     const std::string_view letter = name.substr(0, 1);
     return letter == "x" || letter == "y" || letter == variable;
-}
-
-bool isBlankText(std::string_view text) {
-    return std::ranges::all_of(text, [](unsigned char c) { return std::isspace(c) != 0; });
 }
 
 }  // namespace

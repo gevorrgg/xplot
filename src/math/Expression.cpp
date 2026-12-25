@@ -220,26 +220,29 @@ std::expected<double, std::string> evaluateConstant(std::string_view source) {
 
 namespace {
 
+/// True if the `=` at @p position of @p source is part of a comparison
+/// operator, `<=`, `>=`, `==` or `!=`, not an equals sign.
+bool isPartOfComparison(std::string_view source, std::size_t position) {
+    return (position > 0 && std::string_view("<>=!").find(source[position - 1]) != std::string_view::npos) ||
+           (position + 1 < source.size() && source[position + 1] == '=');
+}
+
 /// Positions of the `=` signs of @p source that are not part of `<=`,
 /// `>=`, `==` or `!=`.
-std::vector<std::size_t> equalsSigns(std::string_view source) {
+std::vector<std::size_t> findEqualsSigns(std::string_view source) {
     std::vector<std::size_t> signs;
     for (std::size_t i = 0; i < source.size(); ++i) {
-        if (source[i] != '=') continue;
-        const bool partOfOperator =
-            (i > 0 && std::string_view("<>=!").find(source[i - 1]) != std::string_view::npos) ||
-            (i + 1 < source.size() && source[i + 1] == '=');
-        if (!partOfOperator) signs.push_back(i);
+        if (source[i] == '=' && !isPartOfComparison(source, i)) signs.push_back(i);
     }
     return signs;
 }
 
 }  // namespace
 
-std::size_t countEqualsSigns(std::string_view source) { return equalsSigns(source).size(); }
+std::size_t countEqualsSigns(std::string_view source) { return findEqualsSigns(source).size(); }
 
 std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
-    const std::vector<std::size_t> signs = equalsSigns(source);
+    const std::vector<std::size_t> signs = findEqualsSigns(source);
     if (signs.size() != 1) return std::nullopt;  // none, or a = b = c
     return std::pair{source.substr(0, signs[0]), source.substr(signs[0] + 1)};
 }
@@ -268,28 +271,23 @@ std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::stri
 }
 
 std::string_view stripDefinitionPrefix(std::string_view source) {
-    const std::size_t eq = source.find('=');
-    if (eq == std::string_view::npos) return source;
+    const std::size_t equals = source.find('=');
+    if (equals == std::string_view::npos) return source;
+    if (isPartOfComparison(source, equals)) return source;  // a comparison, not a definition
 
-    // Leave comparison operators (`<=`, `>=`, `==`, `!=`) alone.
-    const bool partOfOperator =
-        (eq > 0 && std::string_view("<>=!").find(source[eq - 1]) != std::string_view::npos) ||
-        (eq + 1 < source.size() && source[eq + 1] == '=');
-    if (partOfOperator) return source;
-
-    const std::vector<Token> lhs = tokenize(source.substr(0, eq));
-    const bool isY = lhs.size() == 1 && lhs[0].text == "y";
+    const std::vector<Token> leftSide = tokenize(source.substr(0, equals));
+    const bool isY = leftSide.size() == 1 && leftSide[0].text == "y";
     // `f(x) =` (or `y(x) =`) names a new function; `sin(x) =`, `abs(x) =`,
     // `x(x) =` or `pi(x) =` are already something, so the text is an
     // equation in x.
     const auto namesNewFunction = [](const std::string& name) {
         return !isFunctionName(name) && !isValueName(name);
     };
-    const bool isFofX = lhs.size() == 4 && lhs[0].kind == TokenKind::Identifier && namesNewFunction(lhs[0].text) &&
-                        lhs[1].kind == TokenKind::LeftParen && lhs[2].text == "x" &&
-                        lhs[3].kind == TokenKind::RightParen;
+    const bool isFunctionOfX = leftSide.size() == 4 && leftSide[0].kind == TokenKind::Identifier &&
+                               namesNewFunction(leftSide[0].text) && leftSide[1].kind == TokenKind::LeftParen &&
+                               leftSide[2].text == "x" && leftSide[3].kind == TokenKind::RightParen;
 
-    return (isY || isFofX) ? source.substr(eq + 1) : source;
+    return (isY || isFunctionOfX) ? source.substr(equals + 1) : source;
 }
 
 std::string toParserSyntax(std::string_view source) {
