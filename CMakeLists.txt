@@ -43,13 +43,19 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-# Sanitizers apply to the libraries too: ThreadSanitizer needs every memory
-# access instrumented, or it reports races that are not there.
+# ThreadSanitizer applies to the libraries too: it needs every memory access
+# instrumented, or it reports races that are not there. The others apply only
+# to the project's own targets (gc_enable_warnings): they find its bugs without
+# the libraries, and GCC with -fsanitize=address,undefined never finished
+# compiling one of SFML's files.
 if(GC_SANITIZE)
     if(MSVC)
         message(FATAL_ERROR "GC_SANITIZE is for GCC and Clang")
     endif()
-    add_compile_options(-fsanitize=${GC_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    set(GC_SANITIZE_FLAGS -fsanitize=${GC_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    if(GC_SANITIZE MATCHES "thread")
+        add_compile_options(${GC_SANITIZE_FLAGS})
+    endif()
     add_link_options(-fsanitize=${GC_SANITIZE})
 endif()
 

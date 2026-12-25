@@ -106,6 +106,8 @@ jobs:
   sanitizers:
     name: Tests with ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    # A sanitizer run takes about 15 minutes; one that hangs must not take six hours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

@@ -2,7 +2,12 @@
 #
 # Enables a strict, portable set of warnings for one of the project's own
 # targets. Third-party code fetched in Dependencies.cmake is not affected.
+# Also builds the target with the sanitizers of GC_SANITIZE that are not
+# applied to everything (see the top-level CMakeLists.txt).
 function(gc_enable_warnings target)
+    if(GC_SANITIZE AND NOT GC_SANITIZE MATCHES "thread")
+        target_compile_options(${target} PRIVATE ${GC_SANITIZE_FLAGS})
+    endif()
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
         if(GC_WARNINGS_AS_ERRORS)
