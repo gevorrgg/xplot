@@ -13,12 +13,14 @@
 #include "plot/AnimatedBasis.hpp"
 #include "plot/GraphList.hpp"
 #include "plot/Parameters.hpp"
+#include "plot/Picking.hpp"
 #include "plot/PlotDrag.hpp"
 #include "plot/PlotRenderer.hpp"
 #include "plot/PlotTransform.hpp"
 #include "plot/Scene.hpp"
 #include "plot/Viewport.hpp"
 #include "ui/ImGuiSession.hpp"
+#include "ui/PointText.hpp"
 #include "ui/Sidebar.hpp"
 #include "ui/ThemeSwitch.hpp"
 
@@ -55,9 +57,36 @@ public:
 private:
     void processEvents();
     void handlePlotInput(const sf::Event& event);
+    void handleMousePress(const sf::Event::MouseButtonPressed& press);
+    void handleMouseWheel(const sf::Event::MouseWheelScrolled& wheel);
+    void handleKeyPress(const sf::Event::KeyPressed& key);
+    /// True if a click at @p position drags the window: on the strip under
+    /// the title bar, with nothing clickable there.
+    [[nodiscard]] bool isOnWindowDragStrip(sf::Vector2f position) const;
     void handlePinch(const platform::Pinch& pinch);
     void onResize(sf::Vector2u size);
     void renderFrame();
+
+    /// What the mouse is over in this frame, and the view it was found in.
+    struct CursorTargets {
+        plot::PlotTransform view;
+        std::optional<ui::PointText> cursor;               ///< the point under the mouse, if on the plot
+        std::optional<plot::BasisVector> activeHandle;     ///< the tip being dragged or pointed at
+        std::optional<plot::CurvePoint> highlight;         ///< the curve point or marker pointed at
+    };
+
+    // The steps of renderFrame().
+    /// Starts the frame's clock; returns the time the animations advance by.
+    sf::Time advanceFrameClock();
+    /// The theme, the title bar and the size of the drawing area.
+    void updateAppearance();
+    void advanceAnimations(sf::Time dt);
+    /// Brings the scene up to date for the current view and finds what the
+    /// mouse is over.
+    [[nodiscard]] CursorTargets findCursorTargets();
+    void drawInterface(const CursorTargets& targets, sf::Time dt);
+    /// Draws the latest scene with the interface over it, ready to present.
+    void drawPlot(const CursorTargets& targets, sf::Time dt);
 
     /// Looks for what changes without an event: the system's theme, the
     /// window's size, its title bar and the scale of its display. True if

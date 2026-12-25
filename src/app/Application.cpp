@@ -74,6 +74,14 @@ sf::RenderWindow createWindow() {
     return window;
 }
 
+/// Cmd+B on macOS (Ctrl+B elsewhere): show or hide the sidebar. The
+/// physical key counts, so it works in any layout (in a Russian one, B
+/// types "и").
+bool isSidebarShortcut(const sf::Event::KeyPressed& key) {
+    const bool keyB = key.scancode == sf::Keyboard::Scancode::B || key.code == sf::Keyboard::Key::B;
+    return keyB && (key.system || key.control);
+}
+
 }  // namespace
 
 Application::Application()
@@ -212,19 +220,7 @@ void Application::handlePinch(const platform::Pinch& pinch) {
 
 void Application::handlePlotInput(const sf::Event& event) {
     if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
-        const sf::Vector2f position(press->position);
-        // The strip the app draws under the title bar still moves the window,
-        // where nothing clickable is.
-        if (press->button == sf::Mouse::Button::Left && position.y < m_titleBar.height &&
-            !ImGui::IsAnyItemHovered() && !isImGuiPopupOpen()) {
-            platform::dragWindow(m_window);
-            // The drag swallows the release: tell ImGui the button is up.
-            ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-            return;
-        }
-        if (press->button == sf::Mouse::Button::Left && isOnPlot(position)) {
-            m_drag.begin(position, basisHandleAt(position));
-        }
+        handleMousePress(*press);
     } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
         if (release->button == sf::Mouse::Button::Left) m_drag.end();
     } else if (const auto* move = event.getIf<sf::Event::MouseMoved>()) {
@@ -232,29 +228,53 @@ void Application::handlePlotInput(const sf::Event& event) {
         // events; polling the keyboard would need extra permissions on macOS.)
         m_drag.moveTo(sf::Vector2f(move->position), !ImGui::GetIO().KeyShift);
     } else if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
-        const sf::Vector2f position(wheel->position);
-        if (wheel->wheel == sf::Mouse::Wheel::Vertical && isOnPlot(position)) {
-            m_viewport.zoom(position, plot::zoom::factor(wheel->delta * plot::zoom::kPerWheelNotch));
-        }
+        handleMouseWheel(*wheel);
     } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        // Cmd+B on macOS (Ctrl+B elsewhere) shows or hides the sidebar,
-        // even while typing: no text field uses it. The physical key counts,
-        // so it works in any layout (in a Russian one, B types "и").
-        const bool keyB = key->scancode == sf::Keyboard::Scancode::B || key->code == sf::Keyboard::Key::B;
-        if (keyB && (key->system || key->control)) {
-            m_sidebar.toggle();
-            return;
-        }
-        if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
-        const sf::Vector2f center = m_viewport.focusCenter();
-        switch (key->code) {
-            case sf::Keyboard::Key::Home: m_viewport.reset(); break;
-            case sf::Keyboard::Key::Equal:
-            case sf::Keyboard::Key::Add: m_viewport.zoom(center, plot::zoom::factor(plot::zoom::kPerStep)); break;
-            case sf::Keyboard::Key::Hyphen:
-            case sf::Keyboard::Key::Subtract: m_viewport.zoom(center, plot::zoom::factor(-plot::zoom::kPerStep)); break;
-            default: break;
-        }
+        handleKeyPress(*key);
+    }
+}
+
+bool Application::isOnWindowDragStrip(sf::Vector2f position) const {
+    // The strip the app draws under the title bar still moves the window,
+    // where nothing clickable is.
+    return position.y < m_titleBar.height && !ImGui::IsAnyItemHovered() && !isImGuiPopupOpen();
+}
+
+void Application::handleMousePress(const sf::Event::MouseButtonPressed& press) {
+    const sf::Vector2f position(press.position);
+    if (press.button == sf::Mouse::Button::Left && isOnWindowDragStrip(position)) {
+        platform::dragWindow(m_window);
+        // The drag swallows the release: tell ImGui the button is up.
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+        return;
+    }
+    if (press.button == sf::Mouse::Button::Left && isOnPlot(position)) {
+        m_drag.begin(position, basisHandleAt(position));
+    }
+}
+
+void Application::handleMouseWheel(const sf::Event::MouseWheelScrolled& wheel) {
+    const sf::Vector2f position(wheel.position);
+    if (wheel.wheel == sf::Mouse::Wheel::Vertical && isOnPlot(position)) {
+        m_viewport.zoom(position, plot::zoom::factor(wheel.delta * plot::zoom::kPerWheelNotch));
+    }
+}
+
+void Application::handleKeyPress(const sf::Event::KeyPressed& key) {
+    // Even while typing: no text field uses the shortcut.
+    if (isSidebarShortcut(key)) {
+        m_sidebar.toggle();
+        return;
+    }
+    if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
+    const sf::Vector2f center = m_viewport.focusCenter();
+    switch (key.code) {
+        case sf::Keyboard::Key::Home: m_viewport.reset(); break;
+        case sf::Keyboard::Key::Equal:
+        case sf::Keyboard::Key::Add: m_viewport.zoom(center, plot::zoom::factor(plot::zoom::kPerStep)); break;
+        case sf::Keyboard::Key::Hyphen:
+        case sf::Keyboard::Key::Subtract: m_viewport.zoom(center, plot::zoom::factor(-plot::zoom::kPerStep)); break;
+        default: break;
     }
 }
 
@@ -346,70 +366,91 @@ void Application::setVerticalSync(bool enabled) {
 
 void Application::renderFrame() {
     m_busy = true;
+    const sf::Time dt = advanceFrameClock();
+    updateAppearance();  // before any widget, so the whole frame has one theme
+    ImGui::SFML::Update(m_window, dt);  // starts the interface's frame
+    advanceAnimations(dt);
+    const CursorTargets targets = findCursorTargets();
+    drawInterface(targets, dt);
+    drawPlot(targets, dt);
+    m_window.display();
+    m_busy = false;
+}
+
+sf::Time Application::advanceFrameClock() {
     const double time = now();
     if (m_scheduler.beginFrame(time, pace(time))) m_frameTimer.resume();
-    const sf::Time dt = sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
-    updateTheme();  // before any widget, so the whole frame has one theme
+    return sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
+}
+
+void Application::updateAppearance() {
+    updateTheme();
     updateTitleBar();
     // Entering or leaving full screen, or the title bar changing, may resize
     // the drawing area without a resize event.
     if (m_window.getSize() != m_drawnSize) onResize(m_window.getSize());
-    ImGui::SFML::Update(m_window, dt);
+}
+
+void Application::advanceAnimations(sf::Time dt) {
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
     m_parameters.animate(dt.asSeconds());
     m_parameters.sync(m_graphs);
     if (!m_showBasisVectors && m_drag.vector()) m_drag.end();
+}
 
+Application::CursorTargets Application::findCursorTargets() {
     // What is under the mouse: a point of the plane in basis coordinates
     // and, maybe, a basis vector's tip or a curve point.
-    const plot::PlotTransform view = transform();
+    CursorTargets targets{.view = transform(), .activeHandle = m_drag.vector()};
     const sf::Vector2f mouse(sf::Mouse::getPosition(m_window));
     const bool mouseOnPlot = m_window.hasFocus() && isOnPlot(mouse);
 
     // Curves and intersections for this view; cached, so a still frame
     // costs nothing.
-    m_scene.update(m_graphs, view);
+    m_scene.update(m_graphs, targets.view);
 
-    std::optional<ui::PointText> cursor;
-    std::optional<plot::BasisVector> activeHandle = m_drag.vector();
-    std::optional<plot::CurvePoint> highlight;
     if (mouseOnPlot) {
-        cursor = ui::describePoint(view.toCoordinates(mouse), view.unitsPerPixel());
-        if (!m_drag.isPanning() && !activeHandle) activeHandle = basisHandleAt(mouse);
-        if (!m_drag.isPanning() && !activeHandle) {
-            highlight = plot::findPointNear(m_graphs, m_scene, view, mouse, kPickRadius * m_pixelScale);
+        targets.cursor = ui::describePoint(targets.view.toCoordinates(mouse), targets.view.unitsPerPixel());
+        if (!m_drag.isPanning() && !targets.activeHandle) targets.activeHandle = basisHandleAt(mouse);
+        if (!m_drag.isPanning() && !targets.activeHandle) {
+            targets.highlight = plot::findPointNear(m_graphs, m_scene, targets.view, mouse, kPickRadius * m_pixelScale);
         }
     }
+    return targets;
+}
+
+void Application::drawInterface(const CursorTargets& targets, sf::Time dt) {
     // The pointing hand over what reacts to the mouse: the tips of î and ĵ,
     // and intersection markers, whose coordinates appear on hover.
-    const bool overMarker = highlight && highlight->kind == plot::CurvePoint::Kind::Intersection;
-    if (activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    const bool overMarker = targets.highlight && targets.highlight->kind == plot::CurvePoint::Kind::Intersection;
+    if (targets.activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
-    m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor, &m_scene);
+    m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, targets.cursor, &m_scene);
     m_themeSwitch.draw(dt.asSeconds(), sf::Vector2f(m_window.getSize()));
     m_parameters.sync(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
-    if (highlight) {
-        ui::drawHoverLabel(*highlight, ui::describePoint(highlight->coordinates, view.unitsPerPixel()));
+    if (targets.highlight) {
+        ui::drawHoverLabel(*targets.highlight,
+                           ui::describePoint(targets.highlight->coordinates, targets.view.unitsPerPixel()));
     }
+}
 
+void Application::drawPlot(const CursorTargets& targets, sf::Time dt) {
     m_window.clear(plot::canvasTheme(m_dark.value_or(false)).background);
     // The sidebar may have changed the basis, a formula or a parameter: draw
     // the latest.
     const plot::PlotTransform latest = transform();
     m_scene.update(m_graphs, latest);
-    m_renderer.draw(m_window, latest, m_graphs, m_scene, highlight,
-                    {.visible = m_showBasisVectors, .active = activeHandle});
-    ImGui::SFML::Render(m_window);
+    m_renderer.draw(m_window, latest, m_graphs, m_scene, targets.highlight,
+                    {.visible = m_showBasisVectors, .active = targets.activeHandle});
+    ImGui::SFML::Render(m_window);  // the interface on top of the plot
     m_themeTransition.draw(m_window, dt.asSeconds());
     if (m_capturePending) {
         m_capturePending = false;
         m_captureFailed = !m_themeTransition.capture(m_window);
     }
-    m_window.display();
-    m_busy = false;
 }
 
 }  // namespace gc
