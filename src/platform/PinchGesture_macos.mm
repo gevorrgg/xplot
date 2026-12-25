@@ -7,8 +7,8 @@
 //    ones current at the previous magnify event and at this one, as long
 //    as the same two fingers stayed down.
 
-#include "platform/PinchGesture.hpp"
 #include "platform/NativeWindow_macos.hpp"
+#include "platform/PinchGesture.hpp"
 
 #include <cstdio>
 #include <cstdlib>

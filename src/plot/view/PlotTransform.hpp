@@ -3,8 +3,8 @@
 /// @file PlotTransform.hpp
 /// @brief The full mapping from basis coordinates to screen pixels.
 
-#include "plot/view/Basis.hpp"
 #include "plot/geometry/Vec2.hpp"
+#include "plot/view/Basis.hpp"
 #include "plot/view/Viewport.hpp"
 
 #include <SFML/System/Vector2.hpp>

@@ -10,8 +10,8 @@
 #include <cmath>
 #include <format>
 #include <limits>
-#include <stdexcept>
 #include <numbers>
+#include <stdexcept>
 
 namespace gc::math {
 namespace {

@@ -1,8 +1,8 @@
 #include "plot/Scene.hpp"
 
 #include "plot/curves/CurveIntersections.hpp"
-#include "plot/curves/ImplicitCurve.hpp"
 #include "plot/curves/FunctionIntersections.hpp"
+#include "plot/curves/ImplicitCurve.hpp"
 
 #include <algorithm>
 #include <cmath>

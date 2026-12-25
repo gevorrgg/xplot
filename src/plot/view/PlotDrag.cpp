@@ -1,7 +1,7 @@
 #include "plot/view/PlotDrag.hpp"
 
-#include "plot/rendering/GridSpacing.hpp"
 #include "plot/Picking.hpp"
+#include "plot/rendering/GridSpacing.hpp"
 #include "plot/view/PlotTransform.hpp"
 
 #include <cmath>

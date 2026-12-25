@@ -1,5 +1,5 @@
-#include "plot/curves/CurveSampler.hpp"
 #include "plot/Picking.hpp"
+#include "plot/curves/CurveSampler.hpp"
 #include "plot/view/PlotTransform.hpp"
 
 #include <gtest/gtest.h>

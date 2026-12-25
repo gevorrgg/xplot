@@ -6,8 +6,8 @@
 
 #include "concurrency/ThreadPool.hpp"
 #include "plot/curves/CurveSampler.hpp"
-#include "plot/graphs/GraphList.hpp"
 #include "plot/geometry/Mat2.hpp"
+#include "plot/graphs/GraphList.hpp"
 #include "plot/view/PlotTransform.hpp"
 
 #include <SFML/Graphics/Rect.hpp>

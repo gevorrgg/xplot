@@ -1,9 +1,9 @@
 #include "plot/rendering/PlotRenderer.hpp"
 
-#include "plot/rendering/GridSpacing.hpp"
-#include "plot/geometry/LineClipping.hpp"
 #include "plot/Palette.hpp"
+#include "plot/geometry/LineClipping.hpp"
 #include "plot/geometry/Polyline.hpp"
+#include "plot/rendering/GridSpacing.hpp"
 
 #include <SFML/Graphics/CircleShape.hpp>
 #include <SFML/Graphics/ConvexShape.hpp>

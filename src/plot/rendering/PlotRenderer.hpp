@@ -3,12 +3,12 @@
 /// @file PlotRenderer.hpp
 /// @brief Draws the coordinate plane and all curves with SFML.
 
-#include "plot/view/Basis.hpp"
-#include "plot/graphs/GraphList.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
-#include "plot/view/PlotTransform.hpp"
 #include "plot/Scene.hpp"
+#include "plot/graphs/GraphList.hpp"
+#include "plot/view/Basis.hpp"
+#include "plot/view/PlotTransform.hpp"
 
 #include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>

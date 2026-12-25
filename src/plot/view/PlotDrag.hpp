@@ -3,9 +3,9 @@
 /// @file PlotDrag.hpp
 /// @brief Dragging on the plot: panning the view or moving a basis vector.
 
+#include "plot/geometry/Vec2.hpp"
 #include "plot/view/AnimatedBasis.hpp"
 #include "plot/view/Basis.hpp"
-#include "plot/geometry/Vec2.hpp"
 #include "plot/view/Viewport.hpp"
 
 #include <SFML/System/Vector2.hpp>

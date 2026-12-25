@@ -5,8 +5,8 @@
 /// and implicit curves, and the axes.
 
 #include "plot/curves/CurveSampler.hpp"
-#include "plot/view/PlotTransform.hpp"
 #include "plot/geometry/Vec2.hpp"
+#include "plot/view/PlotTransform.hpp"
 
 #include <cstddef>
 #include <functional>
