@@ -3,10 +3,10 @@
 /// @file Sidebar.hpp
 /// @brief The left panel: the list of functions, the basis, examples and help.
 
-#include "plot/AnimatedBasis.hpp"
-#include "plot/GraphList.hpp"
-#include "plot/Parameters.hpp"
-#include "plot/Viewport.hpp"
+#include "plot/view/AnimatedBasis.hpp"
+#include "plot/graphs/GraphList.hpp"
+#include "plot/graphs/Parameters.hpp"
+#include "plot/view/Viewport.hpp"
 #include "ui/PointText.hpp"
 #include "ui/sidebar/BasisEditor.hpp"
 #include "ui/sidebar/FunctionList.hpp"

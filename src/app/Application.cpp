@@ -8,7 +8,7 @@
 #include "platform/WindowVisibility.hpp"
 #include "plot/Palette.hpp"
 #include "plot/Picking.hpp"
-#include "plot/Zoom.hpp"
+#include "plot/view/Zoom.hpp"
 #include "ui/Cursor.hpp"
 #include "ui/Fonts.hpp"
 #include "ui/HoverLabel.hpp"

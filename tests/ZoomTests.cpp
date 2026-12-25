@@ -1,5 +1,5 @@
-#include "plot/Viewport.hpp"
-#include "plot/Zoom.hpp"
+#include "plot/view/Viewport.hpp"
+#include "plot/view/Zoom.hpp"
 
 #include <gtest/gtest.h>
 

@@ -1,5 +1,5 @@
-#include "plot/AnimatedBasis.hpp"
-#include "plot/Basis.hpp"
+#include "plot/view/AnimatedBasis.hpp"
+#include "plot/view/Basis.hpp"
 
 #include <gtest/gtest.h>
 

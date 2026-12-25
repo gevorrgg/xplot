@@ -1,5 +1,29 @@
 # Architecture
 
+## Where to start reading
+
+Follow one frame, from the window down to the pixels:
+
+1. `src/main.cpp` starts the application.
+2. `Application::run()` is the main loop.
+3. `Application::renderFrame()` shows everything that happens in one frame.
+4. `Graph::compile()` turns the typed text into a function or a curve.
+5. `Scene::update()` computes the curves and their intersections.
+6. `PlotRenderer::draw()` draws them.
+
+Everything else is a detail of one of these steps.
+
+| I want to change…            | Look in                      |
+|------------------------------|------------------------------|
+| formula syntax               | `src/math/`                  |
+| how curves are computed      | `src/plot/curves/`           |
+| zoom, panning, the basis     | `src/plot/view/`             |
+| how the plot looks           | `src/plot/rendering/`        |
+| the sidebar                  | `src/ui/sidebar/`            |
+| behavior of one OS           | `src/platform/`              |
+
+## Layers
+
 The code is split into layers. Each one depends only on the layers below it:
 
 ```
@@ -55,28 +79,55 @@ the parameter values are sized once before muparser sees them, and
 
 ## plot — model and rendering
 
+**`plot/` — what ties the others together**
+
+| File | Responsibility |
+|------|----------------|
+| `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
+| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adaptToBackground`). |
+
+**`plot/graphs/` — what the user typed**
+
 | File | Responsibility |
 |------|----------------|
 | `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compileOfXY`): source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
 | `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap()` keeps the slider and the sweep on min + k·step) and a play state. `sync()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
-| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adaptToBackground`). |
-| `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
+
+**`plot/curves/` — how curves are computed**
+
+| File | Responsibility |
+|------|----------------|
+| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined, crosses an asymptote or jumps. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is checked for a jump (see *Jumps* below). |
+| `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the sign of F at the cell's centre, sign changes across poles (where |F| grows) and across jumps of F (where halving does not bring the values together) skipped, segments chained into polylines and closed loops. Curves where F touches zero without changing sign are not found. |
+| `FunctionIntersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
+| `CurveIntersections`| Where curves of any kind meet — parametric and implicit curves, functions, the axes: crossings of their polylines, refined to full precision from the formulas. |
+
+**`plot/view/` — zoom, panning, the basis**
+
+| File | Responsibility |
+|------|----------------|
 | `Basis`        | A validated basis (î, ĵ) = matrix B. Converts basis coordinates ↔ standard coordinates; interpolation between bases. |
 | `AnimatedBasis`| The current basis and its motions: timed transitions (presets), exact rotations by an angle, and gliding after a dragged vector. |
 | `Viewport`     | The camera: centre in world (standard) coordinates plus a scale per axis, (sx, sy) pixels per unit. Converts world ↔ screen, pans, zooms smoothly around the cursor — uniformly or along one axis. Knows the canvas (where the plot is drawn) and its focus (the part no panel covers), and is anchored at the focus. |
 | `PlotDrag`     | One mouse drag on the plot, from press to release: pans the camera or moves a basis vector, which snaps to round coordinates. |
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
-| `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
-| `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels, with enough digits to tell neighbours apart. |
-| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined, crosses an asymptote or jumps. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is checked for a jump (see *Jumps* below). |
-| `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the sign of F at the cell's centre, sign changes across poles (where |F| grows) and across jumps of F (where halving does not bring the values together) skipped, segments chained into polylines and closed loops. Curves where F touches zero without changing sign are not found. |
-| `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
-| `CurveIntersections`| Where curves of any kind meet — parametric and implicit curves, functions, the axes: crossings of their polylines, refined to full precision from the formulas. |
-| `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
-| `Polyline`     | Builds triangles for a thick line with clean joins. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
+
+**`plot/rendering/` — how the plot looks**
+
+| File | Responsibility |
+|------|----------------|
 | `PlotRenderer` | Draws a frame: minor grid → major grid → axes → labels → curves → intersection markers → basis vectors → highlighted point. |
+| `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels, with enough digits to tell neighbours apart. |
+
+**`plot/geometry/` — vectors, matrices, lines**
+
+| File | Responsibility |
+|------|----------------|
+| `Vec2`, `Mat2` | 2D vectors and 2×2 matrices; the polar decomposition M = R(θ)·P. |
+| `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
+| `Polyline`     | Builds triangles for a thick line with clean joins. |
 
 **Coordinate systems.** There are three:
 
@@ -141,7 +192,7 @@ radians; switching the unit converts the typed angle, showing radians as
 fractions of π where it can.
 
 **Exponential zoom.** Every input (wheel notch, pinch step, key, button) is
-turned into an exponent in `plot/Zoom.hpp`, and the scale is multiplied by
+turned into an exponent in `plot/view/Zoom.hpp`, and the scale is multiplied by
 e^exponent. Equal inputs therefore always change the scale by the same ratio,
 at any zoom level, and zooming in and back out returns exactly to the start.
 

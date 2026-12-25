@@ -3,7 +3,7 @@
 /// @file Examples.hpp
 /// @brief The sidebar's example functions.
 
-#include "plot/GraphList.hpp"
+#include "plot/graphs/GraphList.hpp"
 
 namespace gc::ui {
 

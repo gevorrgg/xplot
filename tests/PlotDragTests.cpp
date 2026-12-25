@@ -1,4 +1,4 @@
-#include "plot/PlotDrag.hpp"
+#include "plot/view/PlotDrag.hpp"
 
 #include <gtest/gtest.h>
 

@@ -3,7 +3,7 @@
 /// @file Footer.hpp
 /// @brief The sidebar's bottom row: view buttons and the cursor position.
 
-#include "plot/Viewport.hpp"
+#include "plot/view/Viewport.hpp"
 #include "ui/PointText.hpp"
 
 #include <optional>

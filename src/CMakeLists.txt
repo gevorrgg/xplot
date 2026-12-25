@@ -28,26 +28,26 @@ gc_enable_warnings(gc_math)
 # gc_plot — the plot model (graphs, basis, viewport) and its SFML renderer.
 # ---------------------------------------------------------------------------
 add_library(gc_plot STATIC
-    plot/Mat2.cpp
+    plot/geometry/Mat2.cpp
     plot/Palette.cpp
-    plot/Basis.cpp
-    plot/AnimatedBasis.cpp
-    plot/Graph.cpp
-    plot/Parameters.cpp
-    plot/GraphList.cpp
-    plot/Viewport.cpp
-    plot/PlotDrag.cpp
-    plot/PlotTransform.cpp
-    plot/LineClipping.cpp
-    plot/GridSpacing.cpp
-    plot/CurveSampler.cpp
-    plot/ImplicitCurve.cpp
-    plot/Intersections.cpp
-    plot/CurveIntersections.cpp
+    plot/view/Basis.cpp
+    plot/view/AnimatedBasis.cpp
+    plot/graphs/Graph.cpp
+    plot/graphs/Parameters.cpp
+    plot/graphs/GraphList.cpp
+    plot/view/Viewport.cpp
+    plot/view/PlotDrag.cpp
+    plot/view/PlotTransform.cpp
+    plot/geometry/LineClipping.cpp
+    plot/rendering/GridSpacing.cpp
+    plot/curves/CurveSampler.cpp
+    plot/curves/ImplicitCurve.cpp
+    plot/curves/FunctionIntersections.cpp
+    plot/curves/CurveIntersections.cpp
     plot/Scene.cpp
     plot/Picking.cpp
-    plot/Polyline.cpp
-    plot/PlotRenderer.cpp
+    plot/geometry/Polyline.cpp
+    plot/rendering/PlotRenderer.cpp
 )
 target_include_directories(gc_plot PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gc_plot PUBLIC gc_math gc_concurrency SFML::Graphics)

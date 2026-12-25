@@ -1,4 +1,4 @@
-#include "plot/CurveSampler.hpp"
+#include "plot/curves/CurveSampler.hpp"
 #include "plot/Picking.hpp"
 #include "plot/Scene.hpp"
 

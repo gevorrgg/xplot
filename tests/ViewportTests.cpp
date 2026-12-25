@@ -1,4 +1,4 @@
-#include "plot/Viewport.hpp"
+#include "plot/view/Viewport.hpp"
 
 #include <gtest/gtest.h>
 

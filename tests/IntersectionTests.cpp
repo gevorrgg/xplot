@@ -1,4 +1,4 @@
-#include "plot/Intersections.hpp"
+#include "plot/curves/FunctionIntersections.hpp"
 
 #include <gtest/gtest.h>
 

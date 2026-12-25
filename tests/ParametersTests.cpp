@@ -1,4 +1,4 @@
-#include "plot/Parameters.hpp"
+#include "plot/graphs/Parameters.hpp"
 
 #include <gtest/gtest.h>
 

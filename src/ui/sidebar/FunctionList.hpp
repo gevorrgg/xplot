@@ -3,7 +3,7 @@
 /// @file FunctionList.hpp
 /// @brief The sidebar's list of functions, one card per graph.
 
-#include "plot/GraphList.hpp"
+#include "plot/graphs/GraphList.hpp"
 #include "plot/Scene.hpp"
 
 #include <cstddef>

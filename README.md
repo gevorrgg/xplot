@@ -376,7 +376,10 @@ xplot/
 │   ├── math/                   parsing, evaluation, pretty-printing (gc_math)
 │   ├── platform/               OS-specific code, one file per OS: display scale, window size and resizing,
 │   │                           pinch, dialogs, appearance (gc_platform)
-│   ├── plot/                   graph model, camera, grid, SFML renderer (gc_plot)
+│   ├── plot/                   the scene, picking and colors (gc_plot), and in folders:
+│   │                           graphs/ (what was typed), curves/ (sampling, tracing, intersections),
+│   │                           view/ (camera, basis, dragging), rendering/ (grid, renderer),
+│   │                           geometry/ (vectors, matrices, lines)
 │   └── ui/                     Dear ImGui interface (gc_ui): widgets/ (Button, Text, Style, Card…),
 │                               sidebar/ (its sections), theme, fonts
 ├── .github/workflows/          CI: builds the installers for all platforms

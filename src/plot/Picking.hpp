@@ -4,9 +4,9 @@
 /// @brief Finding what is under the mouse cursor: curve points and the
 /// handles of the basis vectors.
 
-#include "plot/Basis.hpp"
-#include "plot/GraphList.hpp"
-#include "plot/PlotTransform.hpp"
+#include "plot/view/Basis.hpp"
+#include "plot/graphs/GraphList.hpp"
+#include "plot/view/PlotTransform.hpp"
 #include "plot/Scene.hpp"
 
 #include <optional>

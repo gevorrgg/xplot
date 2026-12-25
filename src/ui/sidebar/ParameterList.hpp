@@ -3,7 +3,7 @@
 /// @file ParameterList.hpp
 /// @brief The sidebar's sliders for the parameters the formulas use.
 
-#include "plot/Parameters.hpp"
+#include "plot/graphs/Parameters.hpp"
 
 namespace gc::ui {
 

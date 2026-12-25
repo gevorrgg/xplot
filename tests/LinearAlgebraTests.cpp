@@ -1,5 +1,5 @@
-#include "plot/LineClipping.hpp"
-#include "plot/Mat2.hpp"
+#include "plot/geometry/LineClipping.hpp"
+#include "plot/geometry/Mat2.hpp"
 
 #include <gtest/gtest.h>
 

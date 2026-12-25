@@ -1,6 +1,6 @@
 #include "ui/sidebar/Footer.hpp"
 
-#include "plot/Zoom.hpp"
+#include "plot/view/Zoom.hpp"
 #include "ui/Theme.hpp"
 #include "ui/widgets/Widgets.hpp"
 

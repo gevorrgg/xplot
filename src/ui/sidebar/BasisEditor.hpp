@@ -3,7 +3,7 @@
 /// @file BasisEditor.hpp
 /// @brief The sidebar's "Coordinate basis" section.
 
-#include "plot/AnimatedBasis.hpp"
+#include "plot/view/AnimatedBasis.hpp"
 
 #include <optional>
 #include <string>

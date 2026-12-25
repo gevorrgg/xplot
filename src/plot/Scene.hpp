@@ -5,10 +5,10 @@
 /// curves and their intersections, built in parallel and cached.
 
 #include "concurrency/ThreadPool.hpp"
-#include "plot/CurveSampler.hpp"
-#include "plot/GraphList.hpp"
-#include "plot/Mat2.hpp"
-#include "plot/PlotTransform.hpp"
+#include "plot/curves/CurveSampler.hpp"
+#include "plot/graphs/GraphList.hpp"
+#include "plot/geometry/Mat2.hpp"
+#include "plot/view/PlotTransform.hpp"
 
 #include <SFML/Graphics/Rect.hpp>
 

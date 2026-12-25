@@ -1,4 +1,4 @@
-#include "plot/GridSpacing.hpp"
+#include "plot/rendering/GridSpacing.hpp"
 
 #include <gtest/gtest.h>
 

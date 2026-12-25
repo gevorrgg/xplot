@@ -4,7 +4,7 @@
 /// @brief The coordinates of a point as text, as precise as the zoom.
 
 #include "math/NumberFormat.hpp"
-#include "plot/Vec2.hpp"
+#include "plot/geometry/Vec2.hpp"
 
 #include <string>
 

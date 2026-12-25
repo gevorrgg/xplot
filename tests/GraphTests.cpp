@@ -1,5 +1,5 @@
-#include "plot/CurveSampler.hpp"
-#include "plot/GraphList.hpp"
+#include "plot/curves/CurveSampler.hpp"
+#include "plot/graphs/GraphList.hpp"
 #include "plot/Palette.hpp"
 
 #include <gtest/gtest.h>
