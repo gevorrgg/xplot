@@ -105,6 +105,16 @@ private:
         auto operator<=>(const SearchKey&) const = default;
     };
 
+    // The steps of update().
+    void resetIfTheViewChanged(const PlotTransform& transform);
+    [[nodiscard]] static std::vector<const Graph*> collectPlottedGraphs(const GraphList& graphs);
+    [[nodiscard]] std::vector<const Graph*> findStaleGraphs(std::span<const Graph* const> plotted) const;
+    void removeUnplottedCurves(std::span<const Graph* const> plotted);
+    /// Samples or traces the @p stale graphs anew, each kind its own way.
+    void resample(std::span<const Graph* const> stale, const PlotTransform& transform);
+    void updateIntersectionsIfGraphsChanged(std::span<const Graph* const> plotted, const PlotTransform& transform);
+    void refreshAxisMarkerColors(std::span<const Graph* const> plotted);
+
     void sampleCurves(std::span<const Graph* const> stale);
     void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
     void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);

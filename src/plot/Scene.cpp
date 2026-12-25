@@ -73,57 +73,82 @@ const SampledCurve* Scene::curve(GraphId id) const {
 }
 
 void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
+    resetIfTheViewChanged(transform);
+    const std::vector<const Graph*> plotted = collectPlottedGraphs(graphs);
+    const std::vector<const Graph*> stale = findStaleGraphs(plotted);
+    removeUnplottedCurves(plotted);
+    resample(stale, transform);
+    updateIntersectionsIfGraphsChanged(plotted, transform);
+    refreshAxisMarkerColors(plotted);
+}
+
+void Scene::resetIfTheViewChanged(const PlotTransform& transform) {
     // A different view invalidates every sample.
     const ViewKey view{transform.toScreenExact({0.0, 0.0}), transform.screenMatrix(),
                        transform.viewport().canvas()};
-    if (!m_view || !m_view->matches(view)) {
-        m_view = view;
-        m_grid = sampleGrid(transform);
-        m_curves.clear();
-        m_intersectionInputs.clear();
-        m_found.clear();
-    }
+    if (m_view && m_view->matches(view)) return;
+    m_view = view;
+    m_grid = sampleGrid(transform);
+    m_curves.clear();
+    m_intersectionInputs.clear();
+    m_found.clear();
+}
 
-    // Forget graphs that were removed, hidden or broken; find the ones that
-    // are new or edited.
+std::vector<const Graph*> Scene::collectPlottedGraphs(const GraphList& graphs) {
+    // Hidden and broken graphs are not plotted.
     std::vector<const Graph*> plotted;
-    std::vector<const Graph*> stale;
     for (const Graph& graph : graphs) {
-        if (!graph.isPlottable()) continue;
-        plotted.push_back(&graph);
-        const SampledCurve* existing = curve(graph.id());
-        if (existing == nullptr || existing->revision != graph.revision()) stale.push_back(&graph);
+        if (graph.isPlottable()) plotted.push_back(&graph);
     }
+    return plotted;
+}
+
+std::vector<const Graph*> Scene::findStaleGraphs(std::span<const Graph* const> plotted) const {
+    // New or edited since they were sampled.
+    std::vector<const Graph*> stale;
+    for (const Graph* graph : plotted) {
+        const SampledCurve* existing = curve(graph->id());
+        if (existing == nullptr || existing->revision != graph->revision()) stale.push_back(graph);
+    }
+    return stale;
+}
+
+void Scene::removeUnplottedCurves(std::span<const Graph* const> plotted) {
+    // Graphs that were removed, hidden or broken.
     std::erase_if(m_curves, [&](const auto& entry) {
         return std::ranges::none_of(plotted, [&](const Graph* g) { return g->id() == entry.first; });
     });
+}
 
-    if (!stale.empty()) {
-        std::vector<const Graph*> functions;
-        std::vector<const Graph*> parametric;
-        std::vector<const Graph*> implicit;
-        for (const Graph* graph : stale) {
-            switch (graph->kind()) {
-                case Graph::Kind::Function: functions.push_back(graph); break;
-                case Graph::Kind::Parametric: parametric.push_back(graph); break;
-                case Graph::Kind::Implicit: implicit.push_back(graph); break;
-            }
+void Scene::resample(std::span<const Graph* const> stale, const PlotTransform& transform) {
+    if (stale.empty()) return;
+    std::vector<const Graph*> functions;
+    std::vector<const Graph*> parametric;
+    std::vector<const Graph*> implicit;
+    for (const Graph* graph : stale) {
+        switch (graph->kind()) {
+            case Graph::Kind::Function: functions.push_back(graph); break;
+            case Graph::Kind::Parametric: parametric.push_back(graph); break;
+            case Graph::Kind::Implicit: implicit.push_back(graph); break;
         }
-        sampleCurves(functions);
-        buildPolylines(functions, transform);
-        traceParametric(parametric, transform);
-        traceImplicit(implicit, transform);
     }
+    sampleCurves(functions);
+    buildPolylines(functions, transform);
+    traceParametric(parametric, transform);
+    traceImplicit(implicit, transform);
+}
 
+void Scene::updateIntersectionsIfGraphsChanged(std::span<const Graph* const> plotted, const PlotTransform& transform) {
     m_searchesRun = 0;
     std::vector<Version> inputs;
     for (const Graph* graph : plotted) inputs.emplace_back(graph->id(), graph->revision());
-    if (inputs != m_intersectionInputs) {
-        updateIntersections(plotted, transform);
-        m_intersectionInputs = std::move(inputs);
-    }
+    if (inputs == m_intersectionInputs) return;
+    updateIntersections(plotted, transform);
+    m_intersectionInputs = std::move(inputs);
+}
 
-    // A color change does not change the revision: refresh the axis markers.
+void Scene::refreshAxisMarkerColors(std::span<const Graph* const> plotted) {
+    // A color change does not change the revision, so nothing above saw it.
     for (Intersection& point : m_intersections) {
         if (point.second) continue;
         const auto graph = std::ranges::find(plotted, point.first, &Graph::id);
