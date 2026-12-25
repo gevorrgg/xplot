@@ -249,11 +249,14 @@ not connected. That is why `tan(x)` and `1/x` have no false vertical lines.
 asymptote. Where neighbouring samples are more than 4 px apart on screen, the
 segment between them is halved, keeping the half that changes more. A continuous
 function, however steep, gets shorter with each halving and is connected once it
-is within 2 px; a jump keeps its height, and after 48 halvings the line is broken
-there, each side reaching up to the jump. Parametric curves do the same with a
-segment that stays longer than 3 px after their adaptive refinement, and implicit
-curves with every crossing they find (30 halvings of the interval around it). The
-extra evaluations for one function are capped at 16 per sample.
+is within 2 px; a jump keeps its height, and after 20 halvings the line is broken
+there, each side reaching up to the jump. 20 is enough to keep `atan(100000x)`,
+which rises 300 px within 1/100 px, in one piece. A check runs at most once per
+pair of neighbouring samples, so a function costs at most 20 evaluations per
+sample more, however many jumps it has (`JumpFinder`, `PolylineBuilder`).
+Parametric curves do the same with a segment that stays longer than 3 px after
+their adaptive refinement, and implicit curves with every crossing they find (30
+halvings of the interval around it).
 
 **Intersections.** All graphs are sampled on the same grid, so for a pair the
 difference d = f − g is known at every sample. `findIntersections` looks for

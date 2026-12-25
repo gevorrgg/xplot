@@ -1,6 +1,6 @@
-#include "plot/curves/CurveSampler.hpp"
 #include "plot/Picking.hpp"
 #include "plot/Scene.hpp"
+#include "plot/curves/CurveSampler.hpp"
 
 #include <gtest/gtest.h>
 
@@ -545,5 +545,34 @@ TEST_F(SceneTest, CurvesThatOnlyTouchZeroAreNotFound) {
         const auto* curve = local.curve(id);
         ASSERT_NE(curve, nullptr) << source;
         EXPECT_TRUE(curve->pieces.empty()) << source;
+    }
+}
+
+TEST_F(SceneTest, FrequentJumpsBreakAcrossTheWholeCanvas) {
+    // A saw: a jump of 0.1 (10 px) every 2 px across a wide canvas. Each
+    // jump costs evaluations, and all of them must fit, or the right part
+    // of the plot gets lines again.
+    viewport.setCanvas({{0.0f, 0.0f}, {1600.0f, 600.0f}});
+    const auto id = graphs.add("floor(50x)/10 - 5x").id();
+    scene.update(graphs, transform);
+    const auto& pieces = scene.curve(id)->pieces;
+    EXPECT_GT(pieces.size(), 790u);  // 16 units, 50 teeth each
+    for (const auto& piece : pieces) {
+        for (std::size_t i = 1; i < piece.size(); ++i) {
+            // Along a tooth v only falls (down the screen); a line joining
+            // two teeth would rise.
+            ASSERT_GT(piece[i].y - piece[i - 1].y, -0.5f) << "at x = " << piece[i].x;
+        }
+    }
+}
+
+TEST_F(SceneTest, VerySteepContinuousFunctionsStayConnected) {
+    // 314 px of rise within a hundredth of a pixel: still continuous.
+    for (const char* source : {"atan(100000x)", "atan(10000x) + atan(10000(x - 1))"}) {
+        GraphList list;
+        const auto id = list.add(source).id();
+        Scene local{threads};
+        local.update(list, transform);
+        EXPECT_EQ(local.curve(id)->pieces.size(), 1u) << source;
     }
 }
