@@ -82,83 +82,97 @@ public:
         for (std::size_t j = 0; j < m_lattice.ny; ++j) {
             for (std::size_t i = 0; i < m_lattice.nx; ++i) marchCell(i, j);
         }
-        return chain();
+        return chainIntoPolylines();
     }
 
 private:
     static constexpr int kUnknown = -2;
     static constexpr int kNone = -1;
 
-    double value(std::size_t i, std::size_t j) const { return m_values[m_lattice.corner(i, j)]; }
+    double cornerValue(std::size_t i, std::size_t j) const { return m_values[m_lattice.corner(i, j)]; }
 
     double evaluate(Vec2d ij) const {
-        const Vec2d c = m_lattice.coordinates(ij);
-        return m_f(c.x, c.y);
+        const Vec2d point = m_lattice.coordinates(ij);
+        return m_f(point.x, point.y);
     }
 
-    /// The crossing on the edge from corner @p a to corner @p b (in corner
-    /// units) whose values have opposite signs: its point's index, or kNone
-    /// if the sign changes across a pole.
-    int crossing(std::size_t edge, Vec2d a, Vec2d b, double fa, double fb) {
+    /// True if the sign change between two corners whose values are
+    /// @p valueAtStart and @p valueAtEnd is across a pole (or where F is
+    /// undefined), judging by @p valueFound, F where the root search ended:
+    /// at a root F is small; across a pole it is larger than at the ends.
+    static bool isPole(double valueFound, double valueAtStart, double valueAtEnd) {
+        return !std::isfinite(valueFound) || std::abs(valueFound) > std::max(std::abs(valueAtStart), std::abs(valueAtEnd));
+    }
+
+    /// The crossing on the edge from corner @p start to corner @p end (in
+    /// corner units) whose values have opposite signs: its point's index,
+    /// or kNone if the sign changes across a pole or a jump.
+    int findCrossing(std::size_t edge, Vec2d start, Vec2d end, double valueAtStart, double valueAtEnd) {
         int& known = m_pointOfEdge[edge];
         if (known != kUnknown) return known;
 
         // False position, Illinois variant: when the same end stays twice,
         // its value is halved, so it converges fast and cannot stall.
-        double lo = 0.0, hi = 1.0, flo = fa, fhi = fb;
-        double valueAtLo = fa, valueAtHi = fb;  // flo and fhi before Illinois halves them
-        double s = 0.5, fs = kNaN;
-        int kept = 0;  // +1: lo stayed last time, −1: hi stayed
+        double low = 0.0, high = 1.0;
+        double weightAtLow = valueAtStart, weightAtHigh = valueAtEnd;  // the values, as Illinois halves them
+        double valueAtLow = valueAtStart, valueAtHigh = valueAtEnd;
+        double position = 0.5, valueAtPosition = kNaN;
+        int stayed = 0;  // +1: low stayed last time, −1: high stayed
         for (int step = 0; step < kRefineSteps; ++step) {
-            s = lo + (hi - lo) * flo / (flo - fhi);
-            if (!(s > lo && s < hi)) s = 0.5 * (lo + hi);
-            fs = evaluate(a + s * (b - a));
-            if (!std::isfinite(fs) || fs == 0.0) break;
-            if ((fs > 0.0) == (flo > 0.0)) {
-                lo = s;
-                flo = valueAtLo = fs;
-                if (kept == -1) fhi /= 2.0;
-                kept = -1;
+            position = low + (high - low) * weightAtLow / (weightAtLow - weightAtHigh);
+            if (!(position > low && position < high)) position = 0.5 * (low + high);
+            valueAtPosition = evaluate(start + position * (end - start));
+            if (!std::isfinite(valueAtPosition) || valueAtPosition == 0.0) break;
+            if ((valueAtPosition > 0.0) == (weightAtLow > 0.0)) {
+                low = position;
+                weightAtLow = valueAtLow = valueAtPosition;
+                if (stayed == -1) weightAtHigh /= 2.0;
+                stayed = -1;
             } else {
-                hi = s;
-                fhi = valueAtHi = fs;
-                if (kept == 1) flo /= 2.0;
-                kept = 1;
+                high = position;
+                weightAtHigh = valueAtHigh = valueAtPosition;
+                if (stayed == 1) weightAtLow /= 2.0;
+                stayed = 1;
             }
         }
 
-        // At a root F is small; across a pole it is larger than at the ends.
-        if (!std::isfinite(fs) || std::abs(fs) > std::max(std::abs(fa), std::abs(fb))) return known = kNone;
-        if (fs != 0.0 && isJump(a, b, lo, hi, valueAtLo, valueAtHi, std::abs(fb - fa))) return known = kNone;
+        if (isPole(valueAtPosition, valueAtStart, valueAtEnd)) return known = kNone;
+        if (valueAtPosition != 0.0 &&
+            isJump(start, end, low, high, valueAtLow, valueAtHigh, std::abs(valueAtEnd - valueAtStart))) {
+            return known = kNone;
+        }
         known = static_cast<int>(m_points.size());
-        m_points.push_back(m_lattice.screen(a + s * (b - a)));
+        m_points.push_back(m_lattice.screen(start + position * (end - start)));
         m_links.push_back({kNone, kNone});
         return known;
     }
 
-    /// True if F jumps across zero inside [@p lo, @p hi] of the edge from
-    /// @p a to @p b, instead of passing through it: halving the interval,
-    /// the values at its ends stay apart. @p change is |F(b) − F(a)|.
-    bool isJump(Vec2d a, Vec2d b, double lo, double hi, double valueAtLo, double valueAtHi, double change) const {
+    /// True if F jumps across zero inside [@p low, @p high] of the edge from
+    /// @p start to @p end, instead of passing through it: halving the
+    /// interval, the values at its ends stay apart. @p change is
+    /// |F(end) − F(start)|.
+    bool isJump(Vec2d start, Vec2d end, double low, double high, double valueAtLow, double valueAtHigh,
+                double change) const {
         for (int step = 0; step < kJumpSteps; ++step) {
-            const double mid = lo + (hi - lo) / 2.0;
-            if (mid <= lo || mid >= hi) break;  // adjacent doubles
-            const double value = evaluate(a + mid * (b - a));
+            const double mid = low + (high - low) / 2.0;
+            if (mid <= low || mid >= high) break;  // adjacent doubles
+            const double value = evaluate(start + mid * (end - start));
             if (!std::isfinite(value)) return true;  // undefined inside: no root to draw
             if (value == 0.0) return false;
-            if ((value > 0.0) == (valueAtLo > 0.0)) {
-                lo = mid;
-                valueAtLo = value;
+            if ((value > 0.0) == (valueAtLow > 0.0)) {
+                low = mid;
+                valueAtLow = value;
             } else {
-                hi = mid;
-                valueAtHi = value;
+                high = mid;
+                valueAtHigh = value;
             }
         }
-        return std::abs(valueAtHi - valueAtLo) > kJumpFraction * change;
+        return std::abs(valueAtHigh - valueAtLow) > kJumpFraction * change;
     }
 
-    void link(int p, int q) {
-        if (p < 0 || q < 0) return;
+    /// Joins crossings @p first and @p second; nothing if either is kNone.
+    void link(int first, int second) {
+        if (first < 0 || second < 0) return;
         const auto attach = [](std::array<int, 2>& links, int other) {
             if (links[0] == kNone) {
                 links[0] = other;
@@ -166,37 +180,64 @@ private:
                 links[1] = other;
             }
         };
-        attach(m_links[static_cast<std::size_t>(p)], q);
-        attach(m_links[static_cast<std::size_t>(q)], p);
+        attach(m_links[static_cast<std::size_t>(first)], second);
+        attach(m_links[static_cast<std::size_t>(second)], first);
+    }
+
+    /// A cell whose opposite corners have the same sign and neighbouring
+    /// ones different signs: the curve crosses all four edges.
+    static bool isSaddle(bool isTopLeftPositive, bool isTopRightPositive, bool isBottomRightPositive,
+                         bool isBottomLeftPositive) {
+        return isTopLeftPositive == isBottomRightPositive && isTopRightPositive == isBottomLeftPositive;
     }
 
     void marchCell(std::size_t i, std::size_t j) {
-        // Corners clockwise on screen: a top left, b top right, c bottom
-        // right, d bottom left.
-        const double fa = value(i, j), fb = value(i + 1, j), fc = value(i + 1, j + 1), fd = value(i, j + 1);
-        if (!std::isfinite(fa) || !std::isfinite(fb) || !std::isfinite(fc) || !std::isfinite(fd)) return;
-        const bool sa = fa > 0.0, sb = fb > 0.0, sc = fc > 0.0, sd = fd > 0.0;
-        if (sa == sb && sb == sc && sc == sd) return;
+        const double topLeftValue = cornerValue(i, j), topRightValue = cornerValue(i + 1, j),
+                     bottomRightValue = cornerValue(i + 1, j + 1), bottomLeftValue = cornerValue(i, j + 1);
+        if (!std::isfinite(topLeftValue) || !std::isfinite(topRightValue) || !std::isfinite(bottomRightValue) ||
+            !std::isfinite(bottomLeftValue)) {
+            return;
+        }
+        const bool isTopLeftPositive = topLeftValue > 0.0, isTopRightPositive = topRightValue > 0.0,
+                   isBottomRightPositive = bottomRightValue > 0.0, isBottomLeftPositive = bottomLeftValue > 0.0;
+        const bool allSameSign = isTopLeftPositive == isTopRightPositive &&
+                                 isTopRightPositive == isBottomRightPositive &&
+                                 isBottomRightPositive == isBottomLeftPositive;
+        if (allSameSign) return;
 
         const auto x = static_cast<double>(i), y = static_cast<double>(j);
-        const Vec2d a{x, y}, b{x + 1.0, y}, c{x + 1.0, y + 1.0}, d{x, y + 1.0};
-        const int top = sa != sb ? crossing(m_lattice.horizontalEdge(i, j), a, b, fa, fb) : kNone;
-        const int right = sb != sc ? crossing(m_lattice.verticalEdge(i + 1, j), b, c, fb, fc) : kNone;
-        const int bottom = sd != sc ? crossing(m_lattice.horizontalEdge(i, j + 1), d, c, fd, fc) : kNone;
-        const int left = sa != sd ? crossing(m_lattice.verticalEdge(i, j), a, d, fa, fd) : kNone;
+        const Vec2d topLeft{x, y}, topRight{x + 1.0, y}, bottomRight{x + 1.0, y + 1.0}, bottomLeft{x, y + 1.0};
+        const int top = isTopLeftPositive != isTopRightPositive
+                            ? findCrossing(m_lattice.horizontalEdge(i, j), topLeft, topRight, topLeftValue, topRightValue)
+                            : kNone;
+        const int right = isTopRightPositive != isBottomRightPositive
+                              ? findCrossing(m_lattice.verticalEdge(i + 1, j), topRight, bottomRight, topRightValue,
+                                             bottomRightValue)
+                              : kNone;
+        const int bottom = isBottomLeftPositive != isBottomRightPositive
+                               ? findCrossing(m_lattice.horizontalEdge(i, j + 1), bottomLeft, bottomRight,
+                                              bottomLeftValue, bottomRightValue)
+                               : kNone;
+        const int left = isTopLeftPositive != isBottomLeftPositive
+                             ? findCrossing(m_lattice.verticalEdge(i, j), topLeft, bottomLeft, topLeftValue,
+                                            bottomLeftValue)
+                             : kNone;
 
-        if (sa == sc && sb == sd) {
-            // A saddle: four crossings. The sign of F at the centre says
-            // which pair of opposite corners is joined through the middle.
-            // (Where F is undefined there, the corners' mean decides.)
+        if (isSaddle(isTopLeftPositive, isTopRightPositive, isBottomRightPositive, isBottomLeftPositive)) {
+            // Four crossings. The sign of F at the centre says which pair of
+            // opposite corners is joined through the middle. (Where F is
+            // undefined there, the corners' mean decides.)
             const double atCentre = evaluate({x + 0.5, y + 0.5});
-            const bool centre = std::isfinite(atCentre) ? atCentre > 0.0 : (fa + fb + fc + fd) / 4.0 > 0.0;
-            if (centre == sa) {
-                link(top, right);  // around b
-                link(bottom, left);  // around d
+            const bool isCentrePositive =
+                std::isfinite(atCentre)
+                    ? atCentre > 0.0
+                    : (topLeftValue + topRightValue + bottomRightValue + bottomLeftValue) / 4.0 > 0.0;
+            if (isCentrePositive == isTopLeftPositive) {
+                link(top, right);    // around the top right corner
+                link(bottom, left);  // around the bottom left corner
             } else {
-                link(left, top);  // around a
-                link(right, bottom);  // around c
+                link(left, top);      // around the top left corner
+                link(right, bottom);  // around the bottom right corner
             }
             return;
         }
@@ -204,7 +245,10 @@ private:
         // Exactly two edges change sign.
         std::array<int, 2> ends{kNone, kNone};
         std::size_t found = 0;
-        const std::array<std::pair<bool, int>, 4> sides{{{sa != sb, top}, {sb != sc, right}, {sd != sc, bottom}, {sa != sd, left}}};
+        const std::array<std::pair<bool, int>, 4> sides{{{isTopLeftPositive != isTopRightPositive, top},
+                                                         {isTopRightPositive != isBottomRightPositive, right},
+                                                         {isBottomLeftPositive != isBottomRightPositive, bottom},
+                                                         {isTopLeftPositive != isBottomLeftPositive, left}}};
         for (const auto& [crosses, point] : sides) {
             if (crosses && found < 2) ends[found++] = point;
         }
@@ -213,7 +257,7 @@ private:
 
     /// Follows the links into polylines: open ones from their ends first,
     /// then the closed loops that remain.
-    std::vector<ScreenPolyline> chain() const {
+    std::vector<ScreenPolyline> chainIntoPolylines() const {
         std::vector<ScreenPolyline> lines;
         std::vector<bool> visited(m_points.size(), false);
         const auto degree = [&](std::size_t p) {
