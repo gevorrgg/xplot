@@ -83,6 +83,10 @@ private:
 /// message if it does not compile, depends on x, or is not finite.
 [[nodiscard]] std::expected<double, std::string> evaluateConstant(std::string_view source);
 
+/// How many `=` signs @p source has, not counting those of `<=`, `>=`,
+/// `==` and `!=`. An equation has exactly one.
+[[nodiscard]] std::size_t countEqualsSigns(std::string_view source);
+
 /// If @p source is an equation `a = b` — one `=` that is not part of `<=`,
 /// `>=`, `==` or `!=` — returns its two sides; otherwise std::nullopt.
 [[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source);

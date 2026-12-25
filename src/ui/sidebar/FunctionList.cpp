@@ -66,9 +66,17 @@ void drawColorSwatch(plot::Graph& graph) {
     ImGui::EndPopup();
 }
 
+/// True if @p graph is an implicit curve that was traced and found nowhere
+/// in view.
+bool isImplicitCurveNotFound(const plot::Graph& graph, const plot::Scene* scene) {
+    if (scene == nullptr || graph.kind() != plot::Graph::Kind::Implicit || !graph.isPlottable()) return false;
+    const plot::SampledCurve* curve = scene->curve(graph.id());
+    return curve != nullptr && curve->pieces.empty();
+}
+
 /// The formula typeset as math under the field, or why it cannot be read;
 /// for a parametric curve also the range of t.
-void drawFormulaPreview(plot::Graph& graph) {
+void drawFormulaPreview(plot::Graph& graph, const plot::Scene* scene) {
     if (graph.isBlank()) return;
 
     // Under the field, past the color dot.
@@ -86,6 +94,12 @@ void drawFormulaPreview(plot::Graph& graph) {
         .math()
         .color(graph.isVisible() ? colors().text : colors().textMuted)
         .wrapped();
+    if (!graph.notice().empty()) Text(graph.notice()).muted().wrapped();
+    if (isImplicitCurveNotFound(graph, scene)) {
+        Text("No curve found in view. A curve where both sides only touch, like x^2 + y^2 = 0, is not drawn.")
+            .muted()
+            .wrapped();
+    }
     if (!graph.isParametric()) return;
 
     // Row: 𝑡 ∈ [from] [to]
@@ -98,9 +112,9 @@ void drawFormulaPreview(plot::Graph& graph) {
 
 }  // namespace
 
-void FunctionList::draw(plot::GraphList& graphs) {
+void FunctionList::draw(plot::GraphList& graphs, const plot::Scene* scene) {
     PendingEdits edits;
-    for (std::size_t i = 0; i < graphs.size(); ++i) drawCard(graphs[i], i, edits);
+    for (std::size_t i = 0; i < graphs.size(); ++i) drawCard(graphs[i], i, edits, scene);
 
     if (Button("+   Add function").fullWidth().font(fonts().bold).textColor(colors().accent)) {
         edits.addEmpty = true;
@@ -110,7 +124,7 @@ void FunctionList::draw(plot::GraphList& graphs) {
     if (edits.addEmpty) m_focusRequest = graphs.add().id();
 }
 
-void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits) {
+void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits, const plot::Scene* scene) {
     const IdScope id(static_cast<int>(graph.id()));
     const Card card("##card", {.accent = displayColor(graph.color()), .accentAlpha = graph.isVisible() ? 1.0f : 0.3f});
 
@@ -143,7 +157,7 @@ void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits&
         edits.removeIndex = index;
     }
 
-    drawFormulaPreview(graph);
+    drawFormulaPreview(graph, scene);
 }
 
 }  // namespace gc::ui

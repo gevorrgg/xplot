@@ -113,8 +113,10 @@ public:
     /// @param basis            the coordinate basis, for its editor and presets.
     /// @param showBasisVectors whether î and ĵ are drawn on the plot.
     /// @param cursor           the point under the mouse in basis coordinates, if any.
+    /// @param scene            the computed curves, for hints about them; may be null.
     void draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
-              plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor);
+              plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor,
+              const plot::Scene* scene = nullptr);
 
 private:
     void drawHeader();

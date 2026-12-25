@@ -4,6 +4,7 @@
 /// @brief The sidebar's list of functions, one card per graph.
 
 #include "plot/GraphList.hpp"
+#include "plot/Scene.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -17,7 +18,8 @@ namespace gc::ui {
 class FunctionList {
 public:
     /// Draws the cards and the "Add function" button, and applies the edits.
-    void draw(plot::GraphList& graphs);
+    /// @p scene, if given, tells which implicit curves were not found in view.
+    void draw(plot::GraphList& graphs, const plot::Scene* scene = nullptr);
 
 private:
     /// Edits that change the list, applied after the loop over it.
@@ -26,7 +28,7 @@ private:
         bool addEmpty = false;
     };
 
-    void drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits);
+    void drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits, const plot::Scene* scene);
 
     /// The new function whose field gets the keyboard cursor next frame.
     std::optional<plot::GraphId> m_focusRequest;

@@ -131,7 +131,7 @@ struct Candidate {
     pairs.erase(last, end);
 
     std::vector<Candidate> candidates;
-    for (const auto [i, j] : pairs) {
+    for (const auto& [i, j] : pairs) {
         const Vec2d p = screenPoint(a, segmentsA[i]);
         const Vec2d r = screenPoint(a, segmentsA[i], 1) - p;
         const Vec2d q = screenPoint(b, segmentsB[j]);

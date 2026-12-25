@@ -69,8 +69,8 @@ the parameter values are sized once before muparser sees them, and
 | `PlotTransform`| Basis ∘ Viewport: basis coordinates ↔ screen. The only mapping the grid, the curves and picking use. |
 | `LineClipping` | Clips an infinite line to a rectangle (Liang–Barsky), for slanted grid lines. |
 | `GridSpacing`  | Chooses the grid step (1–2–5 × 10ⁿ) and formats axis labels, with enough digits to tell neighbours apart. |
-| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined or crosses an asymptote. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is a jump and breaks the curve. |
-| `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the centre, sign changes across poles (where |F| grows) skipped, segments chained into polylines and closed loops. |
+| `CurveSampler` | The sample grid (one u per pixel along the u axis, shared by all graphs) and the polylines, split where the function is undefined, crosses an asymptote or jumps. Parametric curves are traced adaptively: t is sampled evenly, then every segment longer than 3 px on screen is halved (up to 10 times); a segment that stays long is checked for a jump (see *Jumps* below). |
+| `ImplicitCurve`| Traces F(u, v) = 0 by marching squares on a 6 px grid over the canvas: F at every corner (rows in parallel), crossings on cell edges refined by false position (Illinois), saddles decided by the sign of F at the cell's centre, sign changes across poles (where |F| grows) and across jumps of F (where halving does not bring the values together) skipped, segments chained into polylines and closed loops. Curves where F touches zero without changing sign are not found. |
 | `Intersections`| Where two sampled functions meet: crossings, tangent points and meetings on a domain edge, refined to full precision. |
 | `CurveIntersections`| Where curves of any kind meet — parametric and implicit curves, functions, the axes: crossings of their polylines, refined to full precision from the formulas. |
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
@@ -105,7 +105,8 @@ basis is. The visible k come from the canvas corners (u and v are linear, so
 their extremes over the canvas are at corners), and each line is clipped to the
 canvas. Tick labels sit where their line crosses the axis and slide along the
 line when the axis scrolls off screen — with the standard basis this is exactly
-the familiar behaviour.
+the familiar behaviour. A label an intersection marker would cover moves to the
+other side of its axis, unless a marker covers it there too.
 
 **Animating between bases.** Blending matrices entry by entry can pass through
 a singular matrix (halfway from +90° to −90° rotation is the zero matrix).
@@ -192,6 +193,16 @@ cursor stays put.
 **Asymptotes.** If the value jumps from above the visible range of v to below it
 (or back) between two neighbouring samples, it is treated as a discontinuity and the line is
 not connected. That is why `tan(x)` and `1/x` have no false vertical lines.
+
+**Jumps.** A jump inside the visible range (`floor(x)`, `sign(x)`) is no
+asymptote. Where neighbouring samples are more than 4 px apart on screen, the
+segment between them is halved, keeping the half that changes more. A continuous
+function, however steep, gets shorter with each halving and is connected once it
+is within 2 px; a jump keeps its height, and after 48 halvings the line is broken
+there, each side reaching up to the jump. Parametric curves do the same with a
+segment that stays longer than 3 px after their adaptive refinement, and implicit
+curves with every crossing they find (30 halvings of the interval around it). The
+extra evaluations for one function are capped at 16 per sample.
 
 **Intersections.** All graphs are sampled on the same grid, so for a pair the
 difference d = f − g is known at every sample. `findIntersections` looks for

@@ -167,7 +167,8 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
 }
 
 void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
-                   plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor) {
+                   plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor,
+                   const plot::Scene* scene) {
     advanceReveal(ImGui::GetIO().DeltaTime);
     const ImGuiViewport* screen = ImGui::GetMainViewport();
     // Before the panel: ImGui puts such fixed windows below those already
@@ -194,7 +195,7 @@ void Sidebar::draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::
     const float footerHeight = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().ItemSpacing.y + 1.0f;
     {
         const ScrollArea list("##scroll", m_scroll, -footerHeight);
-        m_functions.draw(graphs);
+        m_functions.draw(graphs, scene);
         verticalSpace(8.0f);
         if (!parameters.used().empty()) {
             drawParameterList(parameters);

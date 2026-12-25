@@ -436,3 +436,114 @@ TEST_F(SceneTest, KeptIntersectionsEqualThoseFoundAnew) {
     viewport.zoomImmediately({400.0f, 300.0f}, 1.3);
     check("zoomed");
 }
+
+namespace {
+
+/// The longest step of the polylines along world y (@p axis 1) or x (@p axis 0).
+double longestStep(const std::vector<gc::plot::ScreenPolyline>& pieces, const Viewport& viewport, int axis) {
+    double longest = 0.0;
+    for (const auto& piece : pieces) {
+        for (std::size_t i = 1; i < piece.size(); ++i) {
+            const Vec2d step = viewport.toWorld(piece[i]) - viewport.toWorld(piece[i - 1]);
+            longest = std::max(longest, std::abs(axis == 0 ? step.x : step.y));
+        }
+    }
+    return longest;
+}
+
+}  // namespace
+
+TEST_F(SceneTest, FunctionsBreakAtJumps) {
+    // Each jumps by 1 (100 px): no line may join the steps.
+    for (const char* source : {"floor(x)", "sign(x)", "round(x)", "ceil(x/2) + 0.3"}) {
+        GraphList list;
+        const auto id = list.add(source).id();
+        Scene local{threads};
+        local.update(list, transform);
+        const auto* curve = local.curve(id);
+        ASSERT_NE(curve, nullptr) << source;
+        EXPECT_GT(curve->pieces.size(), 1u) << source;
+        EXPECT_LT(longestStep(curve->pieces, viewport, 1), 0.05) << source;
+        EXPECT_EQ(curve->pieces, gc::plot::sampleCurve(list[0], transform)) << source;
+    }
+}
+
+TEST_F(SceneTest, StepsReachUpToTheJump) {
+    const auto id = graphs.add("floor(x)").id();
+    scene.update(graphs, transform);
+    // The step [0, 1) ends right before x = 1, not a pixel earlier.
+    bool found = false;
+    for (const auto& piece : scene.curve(id)->pieces) {
+        const Vec2d first = viewport.toWorld(piece.front());
+        const Vec2d last = viewport.toWorld(piece.back());
+        if (std::abs(first.y) > 1e-3) continue;
+        found = true;
+        EXPECT_NEAR(first.x, 0.0, 1e-3);
+        EXPECT_NEAR(last.x, 1.0, 1e-3);
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST_F(SceneTest, SteepContinuousFunctionsStayConnected) {
+    // As steep as a jump on screen, but continuous: one piece each.
+    for (const char* source : {"atan(1000x)", "cbrt(x)", "50x"}) {
+        GraphList list;
+        const auto id = list.add(source).id();
+        Scene local{threads};
+        local.update(list, transform);
+        EXPECT_EQ(local.curve(id)->pieces.size(), 1u) << source;
+    }
+}
+
+TEST_F(SceneTest, ParametricCurvesBreakAtJumps) {
+    // Jumps of 50 px: short next to the canvas, but jumps all the same.
+    auto& curve = graphs.add("(floor(t)/2, t)");
+    curve.setRange({-2.5, 2.5});
+    scene.update(graphs, transform);
+    const auto& pieces = scene.curve(curve.id())->pieces;
+    EXPECT_EQ(pieces.size(), 6u);  // floor(t) = −3, −2, …, 2
+    EXPECT_LT(longestStep(pieces, viewport, 0), 0.05);
+}
+
+TEST_F(SceneTest, ImplicitCurvesSkipJumps) {
+    const auto id = graphs.add("floor(x) = y").id();
+    scene.update(graphs, transform);
+    const auto* curve = scene.curve(id);
+    ASSERT_NE(curve, nullptr);
+    ASSERT_FALSE(curve->pieces.empty());
+    // Every point lies on a step: no lines join them at x = n.
+    for (const auto& piece : curve->pieces) {
+        for (const sf::Vector2f point : piece) {
+            const Vec2d world = viewport.toWorld(point);
+            const double offStep =
+                std::min(std::abs(world.y - std::floor(world.x - 0.05)), std::abs(world.y - std::floor(world.x + 0.05)));
+            EXPECT_LT(offStep, 0.02) << world.x << ", " << world.y;
+        }
+    }
+}
+
+TEST_F(SceneTest, EquationsInXAloneAreSolved) {
+    // sin(x) = 0.5 is the vertical lines x = π/6 + 2πk and 5π/6 + 2πk.
+    const auto id = graphs.add("sin(x) = 0.5").id();
+    scene.update(graphs, transform);
+    const auto* curve = scene.curve(id);
+    ASSERT_NE(curve, nullptr);
+    ASSERT_FALSE(curve->pieces.empty());
+    for (const auto& piece : curve->pieces) {
+        for (const sf::Vector2f point : piece) EXPECT_NEAR(std::sin(viewport.toWorld(point).x), 0.5, 1e-2);
+    }
+}
+
+TEST_F(SceneTest, CurvesThatOnlyTouchZeroAreNotFound) {
+    // Both sides meet without crossing: no sign change to find. The
+    // function list says so (FunctionList), the curve is empty.
+    for (const char* source : {"(x - y)^2 = 0", "x^2 + y^2 = 0"}) {
+        GraphList list;
+        const auto id = list.add(source).id();
+        Scene local{threads};
+        local.update(list, transform);
+        const auto* curve = local.curve(id);
+        ASSERT_NE(curve, nullptr) << source;
+        EXPECT_TRUE(curve->pieces.empty()) << source;
+    }
+}

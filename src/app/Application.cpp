@@ -386,7 +386,7 @@ void Application::renderFrame() {
     const bool overMarker = highlight && highlight->kind == plot::CurvePoint::Kind::Intersection;
     if (activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
-    m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor);
+    m_sidebar.draw(m_graphs, m_parameters, m_viewport, m_basis, m_showBasisVectors, cursor, &m_scene);
     m_themeSwitch.draw(dt.asSeconds(), sf::Vector2f(m_window.getSize()));
     m_parameters.sync(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out

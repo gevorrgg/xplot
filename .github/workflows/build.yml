@@ -1,7 +1,9 @@
 # Builds the installers for Windows, macOS and Linux on GitHub's machines.
 #
-#   * Every push and pull request: run the tests, build all installers and
-#     attach them to the run (Actions tab -> the run -> "Artifacts").
+#   * Every push and pull request: run the tests (on every system, and on
+#     Linux again under ThreadSanitizer and AddressSanitizer + UBSan), build
+#     all installers and attach them to the run (Actions tab -> the run ->
+#     "Artifacts").
 #   * A tag like v2.3.4: additionally publish them as a GitHub Release.
 #   * "Run workflow" button in the Actions tab: build on demand.
 #
@@ -39,6 +41,16 @@ jobs:
               -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
             choco install nsis --yes --no-progress
           }
+
+      # In a build directory of their own: the installer is built without tests.
+      - name: Run the tests
+        shell: pwsh
+        run: |
+          cmake -S . -B build-tests -DGC_BUILD_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-tests --config Release --target gc_tests --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build-tests -C Release --output-on-failure --parallel 4
 
       - name: Build the installer
         shell: pwsh
@@ -90,6 +102,34 @@ jobs:
           name: linux
           path: build/packages/*.*
           if-no-files-found: error
+
+  sanitizers:
+    name: Tests with ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ThreadSanitizer
+            sanitize: thread
+          - name: AddressSanitizer and UBSan
+            sanitize: address,undefined
+    env:
+      GC_SANITIZE: ${{ matrix.sanitize }}
+      BUILD_TYPE: RelWithDebInfo
+      TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+
+      # ThreadSanitizer cannot map its shadow memory with the runner's
+      # default address-space randomisation.
+      - name: Allow ThreadSanitizer's memory layout
+        if: matrix.sanitize == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Run the tests
+        run: ./scripts/test.sh
 
   release:
     name: Publish release

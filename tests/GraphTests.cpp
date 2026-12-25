@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <numbers>
+#include <string>
+#include <vector>
 
 using gc::plot::Graph;
 using gc::plot::GraphList;
@@ -158,4 +160,33 @@ TEST(Palette, DarkBackgroundLiftsDarkColors) {
 
     // Colors light enough already are left alone.
     EXPECT_EQ(adaptToBackground(sf::Color(250, 200, 120), true), sf::Color(250, 200, 120));
+}
+
+TEST(Graph, EquationsWithABuiltInFunctionOnTheLeftAreNotDefinitions) {
+    // f(x) = … defines a function, but sin(x) = … is an equation in x.
+    for (const char* source : {"sin(x) = 0.5", "ln(x) = 1", "abs(x) = 0", "x(x) = 2", "pi(x) = 1"}) {
+        EXPECT_EQ(Graph(1, source, sf::Color::Red).kind(), Graph::Kind::Implicit) << source;
+    }
+    EXPECT_EQ(Graph(2, "g(x) = 0.5", sf::Color::Red).kind(), Graph::Kind::Function);
+    EXPECT_EQ(Graph(3, "y(x) = x^2", sf::Color::Red).kind(), Graph::Kind::Function);
+}
+
+TEST(Graph, ErrorMessagesNameTheActualProblem) {
+    EXPECT_EQ(Graph(1, "x!", sf::Color::Red).error(), "Factorial '!' is not supported");
+    EXPECT_EQ(Graph(2, "x^2+y^2=1=2", sf::Color::Red).error(), "Only one '=' is allowed");
+    EXPECT_EQ(Graph(3, "sinx + 1", sf::Color::Red).error(), "Unknown name 'sinx'");
+    EXPECT_EQ(Graph(4, "x $ 2", sf::Color::Red).error(), "Unexpected symbol '$'");
+    // Comparisons are no second '='.
+    EXPECT_TRUE(Graph(5, "y = (x <= 1)", sf::Color::Red).error().empty());
+}
+
+TEST(Graph, AVariableWithAnIndexIsPointedOut) {
+    const Graph product(1, "2x3", sf::Color::Red);
+    EXPECT_TRUE(product.isPlottable());
+    EXPECT_EQ(product.parameters(), std::vector<std::string>{"x3"});
+    EXPECT_NE(product.notice().find("x3"), std::string::npos);
+
+    EXPECT_TRUE(Graph(2, "a1 x + k_2", sf::Color::Red).notice().empty());
+    EXPECT_TRUE(Graph(3, "x^3", sf::Color::Red).notice().empty());
+    EXPECT_FALSE(Graph(4, "(t1, t)", sf::Color::Red).notice().empty());
 }

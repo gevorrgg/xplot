@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 #include <limits>
 
 namespace gc::plot {
@@ -77,6 +78,17 @@ bool isFunctionDefinition(std::string_view source, std::string_view rhs) {
     });
 }
 
+/// True if the parameter @p name is a variable with a numeric index,
+/// `x3` or `y2` (or `t1` for a parametric curve): most likely the product
+/// `x·3` mistyped.
+bool looksLikeVariableTimesNumber(std::string_view name, std::string_view variable) {
+    if (name.size() < 2 || !std::ranges::all_of(name.substr(1), [](unsigned char c) { return std::isdigit(c) != 0; })) {
+        return false;
+    }
+    const std::string_view letter = name.substr(0, 1);
+    return letter == "x" || letter == "y" || letter == variable;
+}
+
 bool isBlankText(std::string_view text) {
     return std::ranges::all_of(text, [](unsigned char c) { return std::isspace(c) != 0; });
 }
@@ -88,10 +100,15 @@ void Graph::compile() {
     m_parts.clear();
     m_parameters.clear();
     m_error.clear();
+    m_notice.clear();
     m_kind = Kind::Function;
     m_prettyText = math::toPrettyMath(m_source);
 
     if (isBlank()) return;
+    if (math::countEqualsSigns(m_source) > 1) {
+        m_error = "Only one '=' is allowed";
+        return;
+    }
 
     // (f(t), g(t)) is a parametric curve; an equation in x and y an implicit
     // curve; anything else — `y = …` included — a function of x.
@@ -129,6 +146,16 @@ void Graph::compile() {
         for (const std::string& name : part.expression.parameters()) {
             if (std::ranges::find(m_parameters, name) == m_parameters.end()) m_parameters.push_back(name);
         }
+    }
+
+    // `2x3` reads as 2·x₃: a new parameter, not what was meant, most likely.
+    const auto variableWithIndex = std::ranges::find_if(m_parameters, [&](const std::string& name) {
+        return looksLikeVariableTimesNumber(name, variable);
+    });
+    if (variableWithIndex != m_parameters.end()) {
+        const std::string& name = *variableWithIndex;
+        m_notice = std::format("'{}' is read as a parameter, {} with index {}. For a product, write {}*{}.", name,
+                               name.substr(0, 1), name.substr(1), name.substr(0, 1), name.substr(1));
     }
 }
 

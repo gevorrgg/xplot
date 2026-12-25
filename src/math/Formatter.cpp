@@ -215,7 +215,7 @@ private:
     void op(std::string_view text) {
         const bool unary = m_last != Last::Operand;
 
-        if (text == "^" && trySuperscript()) return;
+        if (text == "^" && !isInPowerChain() && trySuperscript()) return;
 
         if (unary && (text == "-" || text == "+")) {
             emit(text == "-" ? kMinus : "+", Last::Operator);
@@ -229,6 +229,35 @@ private:
         }
 
         emit(binaryOperatorGlyph(text), Last::Operator);
+    }
+
+    /// Index of the last token of the exponent after the `^` at @p caret:
+    /// a group `(…)`, a call `sin(…)`, a signed atom `-2` or one token.
+    std::optional<std::size_t> exponentEnd(std::size_t caret) const {
+        const std::size_t first = caret + 1;
+        if (!has(first)) return std::nullopt;
+        if (at(first).kind == TokenKind::LeftParen) return matchingParen(m_tokens, first);
+        if (at(first).text == "-" || at(first).text == "+") return has(first + 1) ? std::optional(first + 1) : std::nullopt;
+        if (at(first).kind == TokenKind::Identifier && has(first + 1) && at(first + 1).kind == TokenKind::LeftParen) {
+            return matchingParen(m_tokens, first + 1);
+        }
+        return first;
+    }
+
+    /// True if the `^` at m_pos is one of a chain `a^b^c`, which is
+    /// a^(b^c). Printed as superscripts, `x^2^3` would read x²³ — x to the
+    /// 23rd — so every `^` of the chain is printed as typed.
+    bool isInPowerChain() {
+        if (m_plainCaretsUntil && m_pos <= *m_plainCaretsUntil) return true;
+        std::size_t caret = m_pos;
+        bool chained = false;
+        while (const auto end = exponentEnd(caret)) {
+            if (!has(*end + 1) || at(*end + 1).text != "^") break;
+            caret = *end + 1;
+            chained = true;
+        }
+        if (chained) m_plainCaretsUntil = caret;
+        return chained;
     }
 
     /// Handles the exponent after `^` at m_pos. On success prints it as
@@ -274,6 +303,7 @@ private:
     std::string m_out;
     std::vector<std::string> m_closers;  ///< what each open "(" prints when closed
     Last m_last = Last::Nothing;
+    std::optional<std::size_t> m_plainCaretsUntil;  ///< the last `^` of a chain being printed as typed
 };
 
 }  // namespace

@@ -16,6 +16,7 @@
 #   BUILD_DIR   build directory          (default: <project>/build)
 #   BUILD_TYPE  CMake build type         (default: Release)
 #   CXX, CC     compilers to use         (default: auto-detected)
+#   GC_SANITIZE sanitizers to build with (default: none), e.g. thread
 
 set -euo pipefail
 
@@ -305,7 +306,8 @@ build_target() {
     local target="$1"
 
     log "Configuring (the first run downloads SFML, ImGui, muparser and GoogleTest)"
-    "$CMAKE" -S "$PROJECT_ROOT" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DGC_BUILD_TESTS=ON
+    "$CMAKE" -S "$PROJECT_ROOT" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DGC_BUILD_TESTS=ON \
+        -DGC_SANITIZE="${GC_SANITIZE:-}"
 
     log "Building $target (the first build takes a few minutes)"
     "$CMAKE" --build "$BUILD_DIR" --target "$target" --parallel "$(cpu_count)"

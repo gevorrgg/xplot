@@ -12,6 +12,15 @@ namespace {
 /// False-position steps that place a crossing on its cell edge.
 constexpr int kRefineSteps = 8;
 
+/// A crossing is checked for a jump by this many more halvings of the
+/// interval around it...
+constexpr int kJumpSteps = 30;
+/// ...after which F at its ends must differ by less than this fraction of
+/// its change along the whole edge: so it is a root, not a jump of F
+/// (`floor(x) = y`). A continuous F, even one as steep as cbrt, differs by
+/// far less there.
+constexpr double kJumpFraction = 1e-2;
+
 /// Points of a polyline closer than this (in pixels) to the previous one are
 /// dropped. Where the curve passes near a cell corner the crossings on the two
 /// edges there nearly coincide, and a tiny or backward step would turn into a
@@ -97,6 +106,7 @@ private:
         // False position, Illinois variant: when the same end stays twice,
         // its value is halved, so it converges fast and cannot stall.
         double lo = 0.0, hi = 1.0, flo = fa, fhi = fb;
+        double valueAtLo = fa, valueAtHi = fb;  // flo and fhi before Illinois halves them
         double s = 0.5, fs = kNaN;
         int kept = 0;  // +1: lo stayed last time, −1: hi stayed
         for (int step = 0; step < kRefineSteps; ++step) {
@@ -106,12 +116,12 @@ private:
             if (!std::isfinite(fs) || fs == 0.0) break;
             if ((fs > 0.0) == (flo > 0.0)) {
                 lo = s;
-                flo = fs;
+                flo = valueAtLo = fs;
                 if (kept == -1) fhi /= 2.0;
                 kept = -1;
             } else {
                 hi = s;
-                fhi = fs;
+                fhi = valueAtHi = fs;
                 if (kept == 1) flo /= 2.0;
                 kept = 1;
             }
@@ -119,10 +129,32 @@ private:
 
         // At a root F is small; across a pole it is larger than at the ends.
         if (!std::isfinite(fs) || std::abs(fs) > std::max(std::abs(fa), std::abs(fb))) return known = kNone;
+        if (fs != 0.0 && isJump(a, b, lo, hi, valueAtLo, valueAtHi, std::abs(fb - fa))) return known = kNone;
         known = static_cast<int>(m_points.size());
         m_points.push_back(m_lattice.screen(a + s * (b - a)));
         m_links.push_back({kNone, kNone});
         return known;
+    }
+
+    /// True if F jumps across zero inside [@p lo, @p hi] of the edge from
+    /// @p a to @p b, instead of passing through it: halving the interval,
+    /// the values at its ends stay apart. @p change is |F(b) − F(a)|.
+    bool isJump(Vec2d a, Vec2d b, double lo, double hi, double valueAtLo, double valueAtHi, double change) const {
+        for (int step = 0; step < kJumpSteps; ++step) {
+            const double mid = lo + (hi - lo) / 2.0;
+            if (mid <= lo || mid >= hi) break;  // adjacent doubles
+            const double value = evaluate(a + mid * (b - a));
+            if (!std::isfinite(value)) return true;  // undefined inside: no root to draw
+            if (value == 0.0) return false;
+            if ((value > 0.0) == (valueAtLo > 0.0)) {
+                lo = mid;
+                valueAtLo = value;
+            } else {
+                hi = mid;
+                valueAtHi = value;
+            }
+        }
+        return std::abs(valueAtHi - valueAtLo) > kJumpFraction * change;
     }
 
     void link(int p, int q) {
@@ -154,9 +186,11 @@ private:
         const int left = sa != sd ? crossing(m_lattice.verticalEdge(i, j), a, d, fa, fd) : kNone;
 
         if (sa == sc && sb == sd) {
-            // A saddle: four crossings. The centre's sign says which pair of
-            // opposite corners is joined through the middle.
-            const bool centre = (fa + fb + fc + fd) / 4.0 > 0.0;
+            // A saddle: four crossings. The sign of F at the centre says
+            // which pair of opposite corners is joined through the middle.
+            // (Where F is undefined there, the corners' mean decides.)
+            const double atCentre = evaluate({x + 0.5, y + 0.5});
+            const bool centre = std::isfinite(atCentre) ? atCentre > 0.0 : (fa + fb + fc + fd) / 4.0 > 0.0;
             if (centre == sa) {
                 link(top, right);  // around b
                 link(bottom, left);  // around d

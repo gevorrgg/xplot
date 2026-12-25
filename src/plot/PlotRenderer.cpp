@@ -106,9 +106,9 @@ void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform
     drawGridLines(target, transform, Axis::U, uSpacing.major, m_theme->majorGrid);
     drawGridLines(target, transform, Axis::V, vSpacing.major, m_theme->majorGrid);
     drawAxes(target, transform);
-    drawTickLabels(target, transform, Axis::U, uSpacing.major);
-    drawTickLabels(target, transform, Axis::V, vSpacing.major);
-    drawOriginLabel(target, transform);
+    drawTickLabels(target, transform, Axis::U, uSpacing.major, scene);
+    drawTickLabels(target, transform, Axis::V, vSpacing.major, scene);
+    drawOriginLabel(target, transform, scene);
     drawCurves(target, graphs, scene);
     drawIntersections(target, scene);
 
@@ -177,8 +177,28 @@ void PlotRenderer::placeLabel(sf::Text& label, Vec2d anchor, Vec2d away,
     label.setPosition(sf::Vector2f(center - half) - box.position);
 }
 
+bool PlotRenderer::isCoveredByMarker(const sf::Text& label, const Scene& scene) const {
+    // The label's box with its halo, against the marker's ring.
+    const sf::FloatRect box = inset(label.getGlobalBounds(), -px(kLabelHalo));
+    const float reach = px(kIntersectionRadius + kIntersectionRing);
+    return std::ranges::any_of(scene.intersections(), [&](const Intersection& point) {
+        const sf::Vector2f nearest{std::clamp(point.screen.x, box.position.x, box.position.x + box.size.x),
+                                   std::clamp(point.screen.y, box.position.y, box.position.y + box.size.y)};
+        return (point.screen - nearest).length() < reach;
+    });
+}
+
+void PlotRenderer::placeLabelClearOfMarkers(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas,
+                                            const Scene& scene) const {
+    placeLabel(label, anchor, away, canvas);
+    if (!isCoveredByMarker(label, scene)) return;
+    const sf::Vector2f first = label.getPosition();
+    placeLabel(label, anchor, -away, canvas);
+    if (isCoveredByMarker(label, scene)) label.setPosition(first);  // covered either way: keep the usual side
+}
+
 void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform,
-                                  Axis axis, double step) const {
+                                  Axis axis, double step, const Scene& scene) const {
     // Labels stay in the focus: when an axis scrolls away they slide to the
     // edge the user can see, not under a floating sidebar.
     const sf::FloatRect& focus = transform.viewport().focus();
@@ -216,12 +236,13 @@ void PlotRenderer::drawTickLabels(sf::RenderTarget& target, const PlotTransform&
         const double t = std::clamp(0.0, visible->from, visible->to);
 
         sf::Text label = makeLabel(formatTickLabel(value, step), m_theme->label, kLabelSize);
-        placeLabel(label, line.point + line.direction * t, away, focus);
+        placeLabelClearOfMarkers(label, line.point + line.direction * t, away, focus, scene);
         target.draw(label);
     }
 }
 
-void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform) const {
+void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform,
+                                   const Scene& scene) const {
     const sf::FloatRect area = inset(transform.viewport().focus(), px(kLabelMargin));
     Vec2d origin = transform.toScreenExact({0.0, 0.0});
     origin.x = std::clamp<double>(origin.x, area.position.x, area.position.x + area.size.x);
@@ -232,7 +253,7 @@ void PlotRenderer::drawOriginLabel(sf::RenderTarget& target, const PlotTransform
                                   normalized(-transform.screenDelta({0.0, 1.0})));
 
     sf::Text zero = makeLabel("0", m_theme->label, kLabelSize);
-    placeLabel(zero, origin, away, transform.viewport().focus());
+    placeLabelClearOfMarkers(zero, origin, away, transform.viewport().focus(), scene);
     target.draw(zero);
 }
 

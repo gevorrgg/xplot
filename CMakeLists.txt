@@ -27,6 +27,8 @@ endif()
 option(GC_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(GC_BUILD_DOCS "Add a 'docs' target that runs Doxygen (if installed)" ON)
 option(GC_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+set(GC_SANITIZE "" CACHE STRING
+    "Build everything with these sanitizers (GCC/Clang), e.g. 'thread' or 'address,undefined'")
 
 # Names of the application on each platform.
 set(GC_APP_NAME "XPlot")
@@ -40,6 +42,16 @@ else()
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+# Sanitizers apply to the libraries too: ThreadSanitizer needs every memory
+# access instrumented, or it reports races that are not there.
+if(GC_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "GC_SANITIZE is for GCC and Clang")
+    endif()
+    add_compile_options(-fsanitize=${GC_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=${GC_SANITIZE})
+endif()
 
 include(CompilerWarnings)
 include(Dependencies)

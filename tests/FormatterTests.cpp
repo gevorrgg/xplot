@@ -21,6 +21,14 @@ TEST(Formatter, ComplexExponentsFallBackToCaret) {
     EXPECT_EQ(toPrettyMath("2^(x/2)"), "2^(\U0001D465/2)");
 }
 
+TEST(Formatter, ChainedPowersKeepTheCaret) {
+    // x^2^3 is x^(2^3); as superscripts, x²³, it would read x^23.
+    EXPECT_EQ(toPrettyMath("x^2^3"), "\U0001D465^2^3");
+    EXPECT_EQ(toPrettyMath("x^(1+1)^3"), "\U0001D465^(1 + 1)^3");
+    EXPECT_EQ(toPrettyMath("2^x^2 + x^2"), "2^\U0001D465^2 + \U0001D465²");
+    EXPECT_EQ(toPrettyMath("(x^2)^3"), "(\U0001D465²)³");
+}
+
 TEST(Formatter, BinaryMinusIsSpacedUnaryMinusIsNot) {
     EXPECT_EQ(toPrettyMath("x-1"), "\U0001D465 − 1");
     EXPECT_EQ(toPrettyMath("-x"), "−\U0001D465");

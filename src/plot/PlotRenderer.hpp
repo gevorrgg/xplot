@@ -64,8 +64,8 @@ private:
                        double step, sf::Color color) const;
     void drawAxes(sf::RenderTarget& target, const PlotTransform& transform) const;
     void drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
-                        double step) const;
-    void drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform) const;
+                        double step, const Scene& scene) const;
+    void drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform, const Scene& scene) const;
     void drawCurves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
     void drawIntersections(sf::RenderTarget& target, const Scene& scene) const;
     void drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
@@ -75,6 +75,14 @@ private:
     /// Places @p label next to @p anchor, pushed away from it along the unit
     /// vector @p away, and keeps it inside the canvas.
     void placeLabel(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas) const;
+
+    /// placeLabel(), but on the other side of @p anchor if an intersection
+    /// marker of @p scene would cover the label on the first — unless one
+    /// covers it there too.
+    void placeLabelClearOfMarkers(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas,
+                                  const Scene& scene) const;
+    /// True if an intersection marker of @p scene overlaps @p label.
+    [[nodiscard]] bool isCoveredByMarker(const sf::Text& label, const Scene& scene) const;
 
     /// Converts a size in logical points to physical pixels.
     [[nodiscard]] float px(float points) const { return points * m_pixelScale; }

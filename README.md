@@ -80,7 +80,9 @@
       An equation in x and y — <code>x^2 + y^2 = 4</code>, <code>y^2 = x^3 - x</code>,
       <code>sin(x) = cos(y)</code> — draws every point where both sides are equal, closed
       loops and separate branches included. <code>y = …</code> without y on the right stays
-      an ordinary function.
+      an ordinary function. A curve is found where the two sides cross, so one where they
+      only touch — <code>x^2 + y^2 = 0</code>, <code>(x - y)^2 = 0</code> — is not drawn;
+      the sidebar then says that no curve was found.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/basis.png" alt="The plane drawn in a skewed basis">
@@ -277,6 +279,14 @@ ctest --test-dir build --output-on-failure
 ./build/tests/gc_tests --gtest_filter='Formatter.*'
 ```
 
+The code is multithreaded, so CI also runs the tests under ThreadSanitizer and
+under AddressSanitizer with UBSan. To do the same locally (GCC or Clang):
+
+```bash
+BUILD_DIR=build-tsan GC_SANITIZE=thread ./scripts/test.sh
+BUILD_DIR=build-asan GC_SANITIZE=address,undefined ./scripts/test.sh
+```
+
 ### Documentation
 
 `./scripts/docs.sh` generates one HTML site with this README, the
@@ -337,10 +347,11 @@ that has no comment, so a run that prints no warnings means the reference is com
 | Variadic           | `min(a, b, …)`, `max(…)`, `sum(…)`, `avg(…)`                    |
 | Constants          | `pi`, `e`, `tau`                                                |
 | Comparisons        | `<  >  <=  >=  ==  !=`, logic `&&  \|\|`, conditional `cond ? a : b` |
-| Left-hand side     | `y = …` or `f(x) = …` is allowed                                |
-| Parameters         | any other letter, maybe with a subscript: `a`, `k2`, `a_1`; each gets a slider |
+| Left-hand side     | `y = …` or `f(x) = …` is allowed; `sin(x) = 0.5` (a built-in function on the left) is an equation |
+| Parameters         | any other letter, maybe with a subscript: `a`, `k2`, `a_1`; each gets a slider. `2x3` is 2·x₃, a parameter; the sidebar points it out |
+| Powers             | `x^2^3` is `x^(2^3)`; a chain of powers is shown with carets, not superscripts |
 | Parametric curves  | `(f(t), g(t))`, e.g. `(cos(t), sin(t))`; t runs from 0 to 2π unless changed |
-| Implicit curves    | an equation in x and y: `x^2 + y^2 = 1`, `x y = 1`, `x = 2`      |
+| Implicit curves    | an equation in x and y: `x^2 + y^2 = 1`, `x y = 1`, `x = 2`; one `=` only |
 
 Examples: `x^3 - 3x`, `e^(-x^2)`, `sqrt(abs(x))`, `x > 0 ? ln(x) : 0`, `y = 3cos(2x)/x`,
 `a x^2 + b x + c`, `(t cos(t), t sin(t))`.

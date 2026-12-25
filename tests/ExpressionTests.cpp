@@ -77,6 +77,18 @@ TEST(Expression, ReadmeExamplesWork) {
     EXPECT_NEAR(eval("y = 3cos(2x)/x", std::numbers::pi), 3.0 / std::numbers::pi, kTolerance);
 }
 
+TEST(Expression, ChainedPowersAreEvaluatedFromTheRight) {
+    // x^2^3 = x^(2^3) = x⁸, as in written math.
+    EXPECT_NEAR(eval("x^2^3", 2.0), 256.0, kTolerance);
+}
+
+TEST(StripDefinitionPrefix, KeepsEquationsWithBuiltInsOnTheLeft) {
+    using gc::math::stripDefinitionPrefix;
+    EXPECT_EQ(stripDefinitionPrefix("f(x) = 2x"), " 2x");
+    EXPECT_EQ(stripDefinitionPrefix("sin(x) = 0.5"), "sin(x) = 0.5");
+    EXPECT_EQ(stripDefinitionPrefix("x(x) = 2"), "x(x) = 2");
+}
+
 TEST(Expression, UndefinedPointsGiveNanOrInfinityNotExceptions) {
     EXPECT_TRUE(std::isnan(eval("sqrt(x)", -1.0)));
     EXPECT_FALSE(std::isfinite(eval("1/x", 0.0)));

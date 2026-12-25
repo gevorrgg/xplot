@@ -40,12 +40,24 @@ void registerExtensions(mu::Parser& parser) {
     parser.DefineFun("round", round);
 }
 
+/// The message for a token muparser does not know. It reports the rest
+/// of the expression from there on (`! ` for `x!`), so only its first
+/// token is named.
+std::string describeUnknown(const std::string& rest) {
+    const std::vector<Token> tokens = tokenize(rest);
+    if (tokens.empty()) return std::format("Unknown name '{}'", rest);
+    const Token& token = tokens.front();
+    if (token.text == "!") return "Factorial '!' is not supported";
+    if (token.kind == TokenKind::Identifier) return std::format("Unknown name '{}'", token.text);
+    return std::format("Unexpected symbol '{}'", token.text);
+}
+
 /// Translates a muparser error into a short message for the user.
 std::string describe(const mu::Parser::exception_type& error) {
     switch (error.GetCode()) {
         case mu::ecUNASSIGNABLE_TOKEN:
         case mu::ecUNEXPECTED_VAR:
-            return std::format("Unknown name '{}'", error.GetToken());
+            return describeUnknown(error.GetToken());
         case mu::ecUNEXPECTED_EOF:
             return "Unexpected end of expression";
         case mu::ecMISSING_PARENS:
@@ -206,19 +218,30 @@ std::expected<double, std::string> evaluateConstant(std::string_view source) {
 
 // --- Source preprocessing ---------------------------------------------------
 
-std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
-    std::optional<std::size_t> equals;
+namespace {
+
+/// Positions of the `=` signs of @p source that are not part of `<=`,
+/// `>=`, `==` or `!=`.
+std::vector<std::size_t> equalsSigns(std::string_view source) {
+    std::vector<std::size_t> signs;
     for (std::size_t i = 0; i < source.size(); ++i) {
         if (source[i] != '=') continue;
         const bool partOfOperator =
             (i > 0 && std::string_view("<>=!").find(source[i - 1]) != std::string_view::npos) ||
             (i + 1 < source.size() && source[i + 1] == '=');
-        if (partOfOperator) continue;
-        if (equals) return std::nullopt;  // a = b = c
-        equals = i;
+        if (!partOfOperator) signs.push_back(i);
     }
-    if (!equals) return std::nullopt;
-    return std::pair{source.substr(0, *equals), source.substr(*equals + 1)};
+    return signs;
+}
+
+}  // namespace
+
+std::size_t countEqualsSigns(std::string_view source) { return equalsSigns(source).size(); }
+
+std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
+    const std::vector<std::size_t> signs = equalsSigns(source);
+    if (signs.size() != 1) return std::nullopt;  // none, or a = b = c
+    return std::pair{source.substr(0, signs[0]), source.substr(signs[0] + 1)};
 }
 
 std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source) {
@@ -256,7 +279,13 @@ std::string_view stripDefinitionPrefix(std::string_view source) {
 
     const std::vector<Token> lhs = tokenize(source.substr(0, eq));
     const bool isY = lhs.size() == 1 && lhs[0].text == "y";
-    const bool isFofX = lhs.size() == 4 && lhs[0].kind == TokenKind::Identifier &&
+    // `f(x) =` (or `y(x) =`) names a new function; `sin(x) =`, `abs(x) =`,
+    // `x(x) =` or `pi(x) =` are already something, so the text is an
+    // equation in x.
+    const auto namesNewFunction = [](const std::string& name) {
+        return !isFunctionName(name) && !isValueName(name);
+    };
+    const bool isFofX = lhs.size() == 4 && lhs[0].kind == TokenKind::Identifier && namesNewFunction(lhs[0].text) &&
                         lhs[1].kind == TokenKind::LeftParen && lhs[2].text == "x" &&
                         lhs[3].kind == TokenKind::RightParen;
 

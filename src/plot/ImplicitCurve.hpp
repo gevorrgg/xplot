@@ -28,8 +28,11 @@ inline constexpr double kImplicitCellPixels = 6.0;
 ///
 /// A sign change across a pole (`x y = 1` near an asymptote of the form
 /// 1/(x − a)) is not a crossing: there |F| grows instead of vanishing, and
-/// such edges are skipped. Curves narrower than a cell, or touching zero
-/// without a sign change (`x^2 + y^2 = 0`), are not seen.
+/// such edges are skipped. Nor is a sign change across a jump of F
+/// (`floor(x) = y` between the steps): halving the interval around it, the
+/// values at its ends stay apart. Curves narrower than a cell, or touching
+/// zero without a sign change (`x^2 + y^2 = 0`, `(x - y)^2 = 0`), are not
+/// seen: the result is then empty.
 [[nodiscard]] std::vector<ScreenPolyline> traceImplicit(const math::ExpressionPool& f,
                                                         const PlotTransform& transform,
                                                         concurrency::ThreadPool* threads = nullptr);

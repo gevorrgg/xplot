@@ -156,7 +156,8 @@ void Scene::sampleCurves(std::span<const Graph* const> stale) {
 void Scene::buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform) {
     m_pool->parallelFor(stale.size(), [&](std::size_t i) {
         SampledCurve& curve = m_curves.at(stale[i]->id());
-        curve.pieces = plot::buildPolylines(m_grid, curve.values, transform);
+        const auto f = stale[i]->evaluators()->acquire();
+        curve.pieces = plot::buildPolylines(m_grid, curve.values, transform, [&f](double u) { return f(u); });
     });
 }
 

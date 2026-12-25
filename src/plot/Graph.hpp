@@ -69,6 +69,10 @@ public:
     /// Why compilation failed; empty when it succeeded or the input is blank.
     [[nodiscard]] const std::string& error() const { return m_error; }
 
+    /// Something about a formula that compiled but may not mean what the
+    /// user meant, such as `2x3` read as 2·x₃; empty if there is nothing.
+    [[nodiscard]] const std::string& notice() const { return m_notice; }
+
     /// True if the input is only whitespace.
     [[nodiscard]] bool isBlank() const;
 
@@ -129,6 +133,7 @@ private:
     Kind m_kind = Kind::Function;
     std::string m_prettyText;
     std::string m_error;
+    std::string m_notice;
     std::vector<Part> m_parts;  ///< empty when it does not compile
     std::vector<std::string> m_parameters;
     TRange m_range;

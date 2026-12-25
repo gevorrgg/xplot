@@ -42,10 +42,15 @@ struct SampleGrid {
 ///
 /// The curve is split into separate pieces where the function is undefined
 /// (`sqrt(x)` for x < 0) and across vertical asymptotes (`tan(x)`), so no
-/// false connecting lines are drawn.
+/// false connecting lines are drawn. Given @p f, which evaluates the
+/// function exactly, it is also split at jumps (`floor(x)`, `sign(x)`):
+/// where neighbouring points are a few pixels apart, the segment between
+/// them is halved, keeping the half that changes more, and if that does not
+/// bring the points together the function jumps there.
 [[nodiscard]] std::vector<ScreenPolyline> buildPolylines(const SampleGrid& grid,
                                                          std::span<const double> values,
-                                                         const PlotTransform& transform);
+                                                         const PlotTransform& transform,
+                                                         const std::function<double(double)>& f = {});
 
 /// Traces the parametric curve t ↦ @p point(t), t ∈ @p range, given in
 /// basis coordinates, as screen polylines.
