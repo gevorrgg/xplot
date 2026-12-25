@@ -3,9 +3,9 @@
 /// @file Sidebar.hpp
 /// @brief The left panel: the list of functions, the basis, examples and help.
 
-#include "plot/view/AnimatedBasis.hpp"
 #include "plot/graphs/GraphList.hpp"
 #include "plot/graphs/Parameters.hpp"
+#include "plot/view/AnimatedBasis.hpp"
 #include "plot/view/Viewport.hpp"
 #include "ui/PointText.hpp"
 #include "ui/sidebar/BasisEditor.hpp"
@@ -106,17 +106,19 @@ public:
     /// margins around it — scaled down as it slides out.
     [[nodiscard]] float reservedWidth(float windowWidth) const;
 
-    /// Draws the panel and applies the user's edits.
-    /// @param graphs           the functions, edited in place.
-    /// @param parameters       the values of the formulas' parameters.
-    /// @param viewport         the camera, for the zoom buttons and Reset.
-    /// @param basis            the coordinate basis, for its editor and presets.
-    /// @param showBasisVectors whether î and ĵ are drawn on the plot.
-    /// @param cursor           the point under the mouse in basis coordinates, if any.
-    /// @param scene            the computed curves, for hints about them; may be null.
-    void draw(plot::GraphList& graphs, plot::Parameters& parameters, plot::Viewport& viewport,
-              plot::AnimatedBasis& basis, bool& showBasisVectors, const std::optional<PointText>& cursor,
-              const plot::Scene* scene = nullptr);
+    /// What the panel shows and edits in one frame.
+    struct Model {
+        plot::GraphList& graphs;             ///< the functions, edited in place
+        plot::Parameters& parameters;        ///< the values of the formulas' parameters
+        plot::Viewport& viewport;            ///< the camera, for the zoom buttons and Reset
+        plot::AnimatedBasis& basis;          ///< the coordinate basis, for its editor and presets
+        bool& showBasisVectors;              ///< whether î and ĵ are drawn on the plot
+        std::optional<PointText> cursor = std::nullopt;  ///< the point under the mouse in basis coordinates, if any
+        const plot::Scene* scene = nullptr;  ///< the computed curves, for hints about them; may be null
+    };
+
+    /// Draws the panel and applies the user's edits to @p model.
+    void draw(const Model& model);
 
 private:
     void drawHeader();

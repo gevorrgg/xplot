@@ -10,14 +10,14 @@
 #include "platform/Appearance.hpp"
 #include "platform/LiveResize.hpp"
 #include "platform/PinchGesture.hpp"
-#include "plot/view/AnimatedBasis.hpp"
+#include "plot/Picking.hpp"
+#include "plot/Scene.hpp"
 #include "plot/graphs/GraphList.hpp"
 #include "plot/graphs/Parameters.hpp"
-#include "plot/Picking.hpp"
-#include "plot/view/PlotDrag.hpp"
 #include "plot/rendering/PlotRenderer.hpp"
+#include "plot/view/AnimatedBasis.hpp"
+#include "plot/view/PlotDrag.hpp"
 #include "plot/view/PlotTransform.hpp"
-#include "plot/Scene.hpp"
 #include "plot/view/Viewport.hpp"
 #include "ui/ImGuiSession.hpp"
 #include "ui/PointText.hpp"
@@ -70,9 +70,9 @@ private:
     /// What the mouse is over in this frame, and the view it was found in.
     struct CursorTargets {
         plot::PlotTransform view;
-        std::optional<ui::PointText> cursor;               ///< the point under the mouse, if on the plot
-        std::optional<plot::BasisVector> activeHandle;     ///< the tip being dragged or pointed at
-        std::optional<plot::CurvePoint> highlight;         ///< the curve point or marker pointed at
+        std::optional<ui::PointText> cursor = std::nullopt;            ///< the point under the mouse, if on the plot
+        std::optional<plot::BasisVector> activeHandle = std::nullopt;  ///< the tip being dragged or pointed at
+        std::optional<plot::CurvePoint> highlight = std::nullopt;      ///< the curve point or marker pointed at
     };
 
     // The steps of renderFrame().

@@ -246,7 +246,11 @@ protected:
     void draw(int frames = 2) {
         for (; frames > 0; --frames) {
             ImGui::NewFrame();
-            sidebar.draw(graphs, parameters, viewport, basis, showVectors, std::nullopt);
+            sidebar.draw({.graphs = graphs,
+                          .parameters = parameters,
+                          .viewport = viewport,
+                          .basis = basis,
+                          .showBasisVectors = showVectors});
             cursor = ImGui::GetMouseCursor();
             ImGui::Render();
         }
