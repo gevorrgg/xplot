@@ -5,8 +5,9 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <windows.h>  // first: the other Windows headers need it
+
 #include <dwmapi.h>
-#include <windows.h>
 
 namespace gc::platform {
 namespace {
