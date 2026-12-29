@@ -5,9 +5,9 @@
 namespace gc::ui {
 namespace {
 
-constexpr ImVec4 rgb(int r, int g, int b, float a = 1.0f) {
-    return {static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f,
-            static_cast<float>(b) / 255.0f, a};
+constexpr ImVec4 make_color(int red, int green, int blue, float alpha = 1.0f) {
+    return {static_cast<float>(red) / 255.0f, static_cast<float>(green) / 255.0f,
+            static_cast<float>(blue) / 255.0f, alpha};
 }
 
 ImVec4 withAlpha(ImVec4 color, float alpha) {
@@ -81,54 +81,70 @@ void applyTheme(float pixelScale) {
 
 void setDarkTheme(bool is_dark) {
     g_colors = is_dark ? &kDark : &kLight;
-    const UiColors& ui = *g_colors;
+    const UiColors& ui_colors = *g_colors;
     // Light value, dark value.
-    const auto pick = [is_dark](ImVec4 light, ImVec4 darkValue) {
-        return is_dark ? darkValue : light;
+    const auto choose_for_theme = [is_dark](ImVec4 light_color, ImVec4 dark_color) {
+        return is_dark ? dark_color : light_color;
     };
 
-    ImVec4* c = ImGui::GetStyle().Colors;
-    c[ImGuiCol_Text] = ui.text;
-    c[ImGuiCol_TextDisabled] = ui.textMuted;
-    c[ImGuiCol_WindowBg] = pick(rgb(255, 255, 255), rgb(30, 31, 36));
-    c[ImGuiCol_ChildBg] = pick(rgb(248, 249, 251), rgb(37, 38, 44));
-    c[ImGuiCol_PopupBg] = pick(rgb(255, 255, 255), rgb(34, 35, 41));
-    c[ImGuiCol_Border] = ui.border;
-    c[ImGuiCol_BorderShadow] = rgb(0, 0, 0, 0.0f);
+    ImVec4* style_colors = ImGui::GetStyle().Colors;
+    style_colors[ImGuiCol_Text] = ui_colors.text;
+    style_colors[ImGuiCol_TextDisabled] = ui_colors.textMuted;
+    style_colors[ImGuiCol_WindowBg] =
+        choose_for_theme(make_color(255, 255, 255), make_color(30, 31, 36));
+    style_colors[ImGuiCol_ChildBg] =
+        choose_for_theme(make_color(248, 249, 251), make_color(37, 38, 44));
+    style_colors[ImGuiCol_PopupBg] =
+        choose_for_theme(make_color(255, 255, 255), make_color(34, 35, 41));
+    style_colors[ImGuiCol_Border] = ui_colors.border;
+    style_colors[ImGuiCol_BorderShadow] = make_color(0, 0, 0, 0.0f);
 
-    c[ImGuiCol_FrameBg] = pick(rgb(255, 255, 255), rgb(24, 25, 30));
-    c[ImGuiCol_FrameBgHovered] = pick(rgb(250, 250, 253), rgb(28, 29, 35));
-    c[ImGuiCol_FrameBgActive] = pick(rgb(255, 255, 255), rgb(24, 25, 30));
+    style_colors[ImGuiCol_FrameBg] =
+        choose_for_theme(make_color(255, 255, 255), make_color(24, 25, 30));
+    style_colors[ImGuiCol_FrameBgHovered] =
+        choose_for_theme(make_color(250, 250, 253), make_color(28, 29, 35));
+    style_colors[ImGuiCol_FrameBgActive] =
+        choose_for_theme(make_color(255, 255, 255), make_color(24, 25, 30));
 
-    c[ImGuiCol_Button] = pick(rgb(240, 241, 246), rgb(48, 50, 58));
-    c[ImGuiCol_ButtonHovered] = pick(rgb(228, 230, 240), rgb(58, 60, 70));
-    c[ImGuiCol_ButtonActive] = pick(rgb(214, 218, 232), rgb(68, 71, 82));
+    style_colors[ImGuiCol_Button] =
+        choose_for_theme(make_color(240, 241, 246), make_color(48, 50, 58));
+    style_colors[ImGuiCol_ButtonHovered] =
+        choose_for_theme(make_color(228, 230, 240), make_color(58, 60, 70));
+    style_colors[ImGuiCol_ButtonActive] =
+        choose_for_theme(make_color(214, 218, 232), make_color(68, 71, 82));
 
-    c[ImGuiCol_Header] = pick(rgb(240, 241, 246), rgb(48, 50, 58));
-    c[ImGuiCol_HeaderHovered] = pick(rgb(230, 232, 242), rgb(56, 58, 68));
-    c[ImGuiCol_HeaderActive] = pick(rgb(220, 223, 236), rgb(64, 67, 78));
+    style_colors[ImGuiCol_Header] =
+        choose_for_theme(make_color(240, 241, 246), make_color(48, 50, 58));
+    style_colors[ImGuiCol_HeaderHovered] =
+        choose_for_theme(make_color(230, 232, 242), make_color(56, 58, 68));
+    style_colors[ImGuiCol_HeaderActive] =
+        choose_for_theme(make_color(220, 223, 236), make_color(64, 67, 78));
 
-    c[ImGuiCol_Separator] = ui.border;
-    c[ImGuiCol_SeparatorHovered] = withAlpha(ui.accent, 0.6f);
-    c[ImGuiCol_SeparatorActive] = ui.accent;
+    style_colors[ImGuiCol_Separator] = ui_colors.border;
+    style_colors[ImGuiCol_SeparatorHovered] = withAlpha(ui_colors.accent, 0.6f);
+    style_colors[ImGuiCol_SeparatorActive] = ui_colors.accent;
 
-    c[ImGuiCol_ScrollbarBg] = rgb(0, 0, 0, 0.0f);
-    c[ImGuiCol_ScrollbarGrab] = pick(rgb(210, 213, 222), rgb(70, 73, 84));
-    c[ImGuiCol_ScrollbarGrabHovered] = pick(rgb(190, 194, 206), rgb(90, 93, 106));
-    c[ImGuiCol_ScrollbarGrabActive] = pick(rgb(170, 175, 190), rgb(110, 114, 128));
+    style_colors[ImGuiCol_ScrollbarBg] = make_color(0, 0, 0, 0.0f);
+    style_colors[ImGuiCol_ScrollbarGrab] =
+        choose_for_theme(make_color(210, 213, 222), make_color(70, 73, 84));
+    style_colors[ImGuiCol_ScrollbarGrabHovered] =
+        choose_for_theme(make_color(190, 194, 206), make_color(90, 93, 106));
+    style_colors[ImGuiCol_ScrollbarGrabActive] =
+        choose_for_theme(make_color(170, 175, 190), make_color(110, 114, 128));
 
-    c[ImGuiCol_CheckMark] = ui.accent;
-    c[ImGuiCol_SliderGrab] = ui.accent;
-    c[ImGuiCol_SliderGrabActive] = ui.accent;
-    c[ImGuiCol_TextSelectedBg] = withAlpha(ui.accent, is_dark ? 0.35f : 0.22f);
-    c[ImGuiCol_NavCursor] = ui.accent;
-    c[ImGuiCol_ResizeGrip] = rgb(0, 0, 0, 0.0f);
-    c[ImGuiCol_ResizeGripHovered] = rgb(0, 0, 0, 0.0f);
-    c[ImGuiCol_ResizeGripActive] = rgb(0, 0, 0, 0.0f);
+    style_colors[ImGuiCol_CheckMark] = ui_colors.accent;
+    style_colors[ImGuiCol_SliderGrab] = ui_colors.accent;
+    style_colors[ImGuiCol_SliderGrabActive] = ui_colors.accent;
+    style_colors[ImGuiCol_TextSelectedBg] = withAlpha(ui_colors.accent, is_dark ? 0.35f : 0.22f);
+    style_colors[ImGuiCol_NavCursor] = ui_colors.accent;
+    style_colors[ImGuiCol_ResizeGrip] = make_color(0, 0, 0, 0.0f);
+    style_colors[ImGuiCol_ResizeGripHovered] = make_color(0, 0, 0, 0.0f);
+    style_colors[ImGuiCol_ResizeGripActive] = make_color(0, 0, 0, 0.0f);
 
-    c[ImGuiCol_TableHeaderBg] = pick(rgb(240, 241, 246), rgb(48, 50, 58));
-    c[ImGuiCol_TableBorderLight] = ui.border;
-    c[ImGuiCol_TableBorderStrong] = ui.border;
+    style_colors[ImGuiCol_TableHeaderBg] =
+        choose_for_theme(make_color(240, 241, 246), make_color(48, 50, 58));
+    style_colors[ImGuiCol_TableBorderLight] = ui_colors.border;
+    style_colors[ImGuiCol_TableBorderStrong] = ui_colors.border;
 }
 
 ImU32 toImU32(sf::Color color, float alpha) {
@@ -136,11 +152,13 @@ ImU32 toImU32(sf::Color color, float alpha) {
 }
 
 ImVec4 toImVec4(sf::Color color) {
-    return rgb(color.r, color.g, color.b, static_cast<float>(color.a) / 255.0f);
+    return make_color(color.r, color.g, color.b, static_cast<float>(color.a) / 255.0f);
 }
 
 sf::Color toSfColor(const ImVec4& color) {
-    const auto channel = [](float v) { return static_cast<std::uint8_t>(v * 255.0f + 0.5f); };
+    const auto channel = [](float intensity) {
+        return static_cast<std::uint8_t>(intensity * 255.0f + 0.5f);
+    };
     return {channel(color.x), channel(color.y), channel(color.z), channel(color.w)};
 }
 

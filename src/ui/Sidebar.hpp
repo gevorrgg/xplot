@@ -80,12 +80,14 @@ public:
     void setWindowButtons(std::optional<sf::FloatRect> buttons) { m_windowButtons = buttons; }
 
     /// Hides the panel if it is shown and shows it if hidden, animated.
-    void toggle() { m_shown = !m_shown; }
+    void toggle() { m_is_shown = !m_is_shown; }
     /// True if the panel is shown or sliding in; false once it starts to hide.
-    [[nodiscard]] bool isShown() const { return m_shown; }
+    [[nodiscard]] bool isShown() const { return m_is_shown; }
 
     /// True while the panel is sliding in or out.
-    [[nodiscard]] bool isAnimating() const { return m_shown ? m_reveal < 1.0 : m_reveal > 0.0; }
+    [[nodiscard]] bool isAnimating() const {
+        return m_is_shown ? m_reveal_progress < 1.0 : m_reveal_progress > 0.0;
+    }
 
     /// Width of the panel in a window @p windowWidth wide, both in physical
     /// pixels: the width the user chose, or less while the window is too
@@ -131,7 +133,7 @@ private:
     void advanceReveal(double elapsed_seconds);
 
     /// How far the panel is shown, eased: 0 hidden … 1 fully shown.
-    [[nodiscard]] float revealed() const;
+    [[nodiscard]] float revealed_fraction() const;
 
     /// The button that shows the hidden panel.
     [[nodiscard]] sf::FloatRect showButtonBounds() const;
@@ -140,12 +142,12 @@ private:
     std::string m_toggleShortcut;
 
     std::optional<sf::FloatRect> m_windowButtons;  ///< in pixels, when drawn over the app
-    bool m_shown = true;    ///< where the panel is heading
-    double m_reveal = 1.0;  ///< animation progress, 0 hidden … 1 shown (linear in time)
+    bool m_is_shown = true;                        ///< where the panel is heading
+    double m_reveal_progress = 1.0;  ///< animation progress, 0 hidden … 1 shown (linear in time)
 
     float m_width = kDefaultWidth;  ///< chosen by the user, in logical points
     std::optional<float> m_edgeGrab;  ///< while resizing: from the panel's right edge to the mouse
-    double m_edgeHovered = 0.0;       ///< seconds the mouse has been on the edge
+    double m_edge_hover_seconds = 0.0;  ///< seconds the mouse has been on the edge
     float m_edgeGlow = 0.0f;          ///< the edge's highlight, 0 hidden … 1 shown
 
     ScrollState m_scroll;

@@ -13,11 +13,12 @@ std::string formatDegrees(double degrees) {
 }
 
 std::string formatRadians(double radians) {
-    const double turns = radians / std::numbers::pi;
+    const double half_turns = radians / std::numbers::pi;
     for (int denominator = 1; denominator <= 12; ++denominator) {
-        const double scaled = turns * denominator;
-        const double numerator = std::round(scaled);
-        if (std::abs(scaled - numerator) > 1e-9 * std::max(1.0, std::abs(scaled))) continue;
+        const double exact_numerator = half_turns * denominator;
+        const double numerator = std::round(exact_numerator);
+        if (std::abs(exact_numerator - numerator) > 1e-9 * std::max(1.0, std::abs(exact_numerator)))
+            continue;
         if (numerator == 0.0) return "0";
         std::string text = numerator < 0.0 ? "-" : "";
         if (std::abs(numerator) != 1.0) text += std::format("{:.0f}", std::abs(numerator));

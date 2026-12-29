@@ -37,14 +37,14 @@ constexpr ImWchar kMathRanges[] = {
 ImFont* addFont(const std::filesystem::path& file, float size, const ImWchar* ranges) {
     // Large (high-DPI) sizes are already sharp; oversampling only pays off
     // for small glyphs and would make the atlas needlessly big.
-    const bool small = size < 20.0f;
+    const bool is_small = size < 20.0f;
     if (!std::filesystem::exists(file)) {
         throw std::runtime_error("Font not found: " + file.string());
     }
 
     ImFontConfig config;
-    config.OversampleH = small ? 3 : 1;
-    config.OversampleV = small ? 2 : 1;
+    config.OversampleH = is_small ? 3 : 1;
+    config.OversampleV = is_small ? 2 : 1;
 
     ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file.string().c_str(), size, &config, ranges);
     if (font == nullptr) {
@@ -55,20 +55,20 @@ ImFont* addFont(const std::filesystem::path& file, float size, const ImWchar* ra
 
 }  // namespace
 
-Fonts loadFonts(const std::filesystem::path& fontDirectory, float pixelScale) {
-    const auto regular = fontDirectory / "Inter-Regular.ttf";
-    const auto semibold = fontDirectory / "Inter-SemiBold.ttf";
-    const auto math = fontDirectory / "STIXTwoMath-Regular.ttf";
+Fonts loadFonts(const std::filesystem::path& fontDirectory, float pixel_scale) {
+    const auto regular_font = fontDirectory / "Inter-Regular.ttf";
+    const auto semibold_font = fontDirectory / "Inter-SemiBold.ttf";
+    const auto math_font = fontDirectory / "STIXTwoMath-Regular.ttf";
 
     ImGui::GetIO().Fonts->Clear();
 
     Fonts fonts;
-    const float s = pixelScale;
-    fonts.body = addFont(regular, 16.0f * s, kTextRanges);  // first font = ImGui default
-    fonts.bold = addFont(semibold, 16.0f * s, kTextRanges);
-    fonts.title = addFont(semibold, 22.0f * s, kTextRanges);
-    fonts.math = addFont(math, 24.0f * s, kMathRanges);
-    fonts.mathSmall = addFont(math, 19.0f * s, kMathRanges);
+    fonts.body =
+        addFont(regular_font, 16.0f * pixel_scale, kTextRanges);  // first font = ImGui default
+    fonts.bold = addFont(semibold_font, 16.0f * pixel_scale, kTextRanges);
+    fonts.title = addFont(semibold_font, 22.0f * pixel_scale, kTextRanges);
+    fonts.math = addFont(math_font, 24.0f * pixel_scale, kMathRanges);
+    fonts.mathSmall = addFont(math_font, 19.0f * pixel_scale, kMathRanges);
 
     if (!ImGui::SFML::UpdateFontTexture()) {
         throw std::runtime_error("Cannot upload the font atlas to the GPU");
