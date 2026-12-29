@@ -57,7 +57,7 @@ constexpr double kHiddenPollSeconds = 0.05;
 
 /// How often a still window checks the system's theme, the title bar and the
 /// display's scale, in seconds.
-constexpr double kLookSeconds = 0.25;
+constexpr double surroundings_check_seconds = 0.25;
 
 /// Seconds on a clock that never jumps.
 double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -78,8 +78,9 @@ sf::RenderWindow createWindow() {
 /// physical key counts, so it works in any layout (in a Russian one, B
 /// types "и").
 bool isSidebarShortcut(const sf::Event::KeyPressed& key) {
-    const bool keyB = key.scancode == sf::Keyboard::Scancode::B || key.code == sf::Keyboard::Key::B;
-    return keyB && (key.system || key.control);
+    const bool is_key_b =
+        key.scancode == sf::Keyboard::Scancode::B || key.code == sf::Keyboard::Key::B;
+    return is_key_b && (key.system || key.control);
 }
 
 }  // namespace
@@ -89,7 +90,7 @@ Application::Application()
       m_window(createWindow()),
       m_pixelScale(platform::displayScale(m_window)),
       m_imgui(m_window),
-      m_pinch(m_window),
+      m_pinch_source(m_window),
       m_sidebar(platform::prefersFloatingSidebar() ? ui::Sidebar::Placement::Floating
                                                    : ui::Sidebar::Placement::Docked,
                 std::string(platform::shortcutModifierName()) + "+B"),
@@ -117,42 +118,45 @@ int Application::run() {
         if (!m_window.isOpen()) return 0;
         setVerticalSync(true);  // off while the window was being resized
 
-        const bool visible = platform::isWindowVisible(m_window);
-        if (visible && (!wasVisible || surroundingsChanged())) m_scheduler.wake(now());
-        wasVisible = visible;
-        if (!visible) {
+        const bool is_visible = platform::isWindowVisible(m_window);
+        if (is_visible && (!wasVisible || have_surroundings_changed())) m_scheduler.wake(now());
+        wasVisible = is_visible;
+        if (!is_visible) {
             m_scheduler.pause();
             sf::sleep(sf::seconds(static_cast<float>(kHiddenPollSeconds)));
             continue;
         }
 
         const double time = now();
-        const double wait = m_scheduler.untilNextFrame(time, pace(time));
-        if (wait <= 0.0) {
+        const double seconds_to_wait = m_scheduler.untilNextFrame(time, choose_pace(time));
+        if (seconds_to_wait <= 0.0) {
             renderFrame();
         } else {
-            sf::sleep(sf::seconds(static_cast<float>(std::min(wait, kEventPollSeconds))));
+            sf::sleep(
+                sf::seconds(static_cast<float>(std::min(seconds_to_wait, kEventPollSeconds))));
         }
     }
 }
 
-FrameScheduler::Pace Application::pace(double time) const {
+FrameScheduler::Pace Application::choose_pace(double time) const {
     // A button held down repeats (zoom), though the mouse does not move.
-    const bool focused = m_window.hasFocus();
-    const bool holding = focused && ImGui::IsAnyItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
-    const bool animating = m_viewport.isAnimating() || m_basis.isAnimating() || m_parameters.isAnimating() ||
-                           m_sidebar.isAnimating() || m_themeSwitch.isAnimating() || m_themeTransition.isRunning();
-    const bool blinking = focused && ImGui::GetIO().WantTextInput;
-    return m_scheduler.pace(time, animating || holding, blinking);
+    const bool is_focused = m_window.hasFocus();
+    const bool is_holding =
+        is_focused && ImGui::IsAnyItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    const bool is_animating = m_viewport.isAnimating() || m_basis.isAnimating() ||
+                              m_parameters.isAnimating() || m_sidebar.isAnimating() ||
+                              m_themeSwitch.isAnimating() || m_themeTransition.isRunning();
+    const bool is_blinking = is_focused && ImGui::GetIO().WantTextInput;
+    return m_scheduler.choose_pace(time, is_animating || is_holding, is_blinking);
 }
 
-bool Application::surroundingsChanged() {
+bool Application::have_surroundings_changed() {
     if (m_window.getSize() != m_drawnSize) return true;
     const double time = now();
-    if (time < m_nextLook) return false;
-    m_nextLook = time + kLookSeconds;
-    const bool scaled = followDisplayScale();
-    return scaled || platform::systemPrefersDark() != m_systemDark ||
+    if (time < m_next_surroundings_check) return false;
+    m_next_surroundings_check = time + surroundings_check_seconds;
+    const bool has_scale_changed = followDisplayScale();
+    return has_scale_changed || platform::systemPrefersDark() != m_is_system_dark ||
            platform::measure_title_bar(m_window) != m_titleBar;
 }
 
@@ -164,12 +168,12 @@ void Application::applyPixelScale() {
 }
 
 bool Application::followDisplayScale() {
-    const float scale = platform::displayScale(m_window);
-    if (scale == m_pixelScale) return false;
-    const float previous = std::exchange(m_pixelScale, scale);
+    const float new_scale = platform::displayScale(m_window);
+    if (new_scale == m_pixelScale) return false;
+    const float old_scale = std::exchange(m_pixelScale, new_scale);
     m_drag.end();  // its positions are in the old pixels
     applyPixelScale();
-    platform::adaptToScale(m_window, kMinimumSize, previous, scale);
+    platform::adaptToScale(m_window, kMinimumSize, old_scale, new_scale);
     updateTitleBar();
     onResize(m_window.getSize());
     return true;
@@ -195,7 +199,7 @@ void Application::processEvents() {
     }
 
     // Pinch gestures are gathered natively while the events above are polled.
-    for (const platform::Pinch& pinch : m_pinch.takePending()) {
+    for (const platform::Pinch& pinch : m_pinch_source.takePending()) {
         m_scheduler.wake(now());
         handlePinch(pinch);
     }
@@ -299,14 +303,16 @@ void Application::onResize(sf::Vector2u size) {
 }
 
 void Application::updateCanvas(plot::Viewport::Keep keep) {
-    const sf::Vector2f window(m_window.getSize());
+    const sf::Vector2f window_size(m_window.getSize());
     // The focus — what the panel leaves uncovered — is right of it. A
     // docked panel takes its strip from the plot; under a floating one the
     // plot goes on, so the canvas is the whole window.
-    const float reserved = std::min(m_sidebar.reservedWidth(window.x), window.x - 1.0f);
-    const sf::FloatRect focus{{reserved, 0.0f}, {std::max(1.0f, window.x - reserved), window.y}};
+    const float sidebar_width =
+        std::min(m_sidebar.reservedWidth(window_size.x), window_size.x - 1.0f);
+    const sf::FloatRect focus{{sidebar_width, 0.0f},
+                              {std::max(1.0f, window_size.x - sidebar_width), window_size.y}};
     if (m_sidebar.placement() == ui::Sidebar::Placement::Floating) {
-        m_viewport.setCanvas({{0.0f, 0.0f}, window}, focus, keep);
+        m_viewport.setCanvas({{0.0f, 0.0f}, window_size}, focus, keep);
     } else {
         m_viewport.setCanvas(focus, keep);
     }
@@ -317,46 +323,49 @@ bool Application::isOnPlot(sf::Vector2f position) const {
     // ImGui-SFML only learns the cursor position from mouse-move events
     // received while the window has focus, so until then it believes the
     // cursor is at (0, 0) — over the sidebar — and claims every event.
-    const sf::Vector2f window(m_window.getSize());
-    return m_viewport.contains(position) && !m_sidebar.covers(position, window) &&
-           !m_themeSwitch.covers(position, window) && !isImGuiPopupOpen();
+    const sf::Vector2f window_size(m_window.getSize());
+    return m_viewport.contains(position) && !m_sidebar.covers(position, window_size) &&
+           !m_themeSwitch.covers(position, window_size) && !isImGuiPopupOpen();
 }
 
 void Application::updateTitleBar() {
     // Asked every frame: the window buttons may move as the window enters or
     // leaves full screen, and the sidebar and the corner buttons follow them.
     m_titleBar = platform::measure_title_bar(m_window);
-    const bool buttons = m_titleBar.windowButtons.size.x > 0.0f;
-    m_sidebar.setWindowButtons(buttons ? std::optional(m_titleBar.windowButtons) : std::nullopt);
-    m_themeSwitch.setRow(buttons ? std::optional(m_titleBar.windowButtons.getCenter().y) : std::nullopt);
+    const bool has_window_buttons = m_titleBar.windowButtons.size.x > 0.0f;
+    m_sidebar.setWindowButtons(has_window_buttons ? std::optional(m_titleBar.windowButtons)
+                                                  : std::nullopt);
+    m_themeSwitch.setRow(has_window_buttons ? std::optional(m_titleBar.windowButtons.getCenter().y)
+                                            : std::nullopt);
 }
 
 void Application::updateTheme() {
-    m_systemDark = platform::systemPrefersDark();
-    m_themeSwitch.followSystem(m_systemDark);
-    const bool dark = m_themeSwitch.isDark();
-    if (m_dark == dark) {
-        m_capturePending = false;  // switched back before it changed
+    m_is_system_dark = platform::systemPrefersDark();
+    m_themeSwitch.followSystem(m_is_system_dark);
+    const bool is_dark = m_themeSwitch.isDark();
+    if (m_is_dark == is_dark) {
+        m_is_capture_pending = false;  // switched back before it changed
         return;
     }
-    if (m_dark && !m_themeTransition.isReady() && !m_captureFailed) {
-        m_capturePending = true;  // first this frame, in the old theme, is captured
+    if (m_is_dark && !m_themeTransition.isReady() && !m_has_capture_failed) {
+        m_is_capture_pending = true;  // first this frame, in the old theme, is captured
         return;
     }
-    m_dark = dark;
-    m_captureFailed = false;
-    ui::setDarkTheme(dark);
-    m_renderer.setTheme(plot::canvasTheme(dark));
-    platform::setDarkTitleBar(m_window, dark);
-    const sf::Vector2f window(m_window.getSize());
+    m_is_dark = is_dark;
+    m_has_capture_failed = false;
+    ui::setDarkTheme(is_dark);
+    m_renderer.setTheme(plot::canvasTheme(is_dark));
+    platform::setDarkTitleBar(m_window, is_dark);
+    const sf::Vector2f window_size(m_window.getSize());
     // Dark spreads out from the button; light pulls the dark back into it.
-    m_themeTransition.start(m_themeSwitch.center(window), window,
-                            dark ? ThemeTransition::Direction::Outward : ThemeTransition::Direction::Inward,
-                            kTransitionShadow * m_pixelScale);
+    m_themeTransition.start(
+        m_themeSwitch.center(window_size), window_size,
+        is_dark ? ThemeTransition::Direction::Outward : ThemeTransition::Direction::Inward,
+        kTransitionShadow * m_pixelScale);
 }
 
 void Application::renderWhileResizing() noexcept {
-    if (m_busy || !m_window.isOpen()) return;
+    if (m_is_busy || !m_window.isOpen()) return;
     // The window's edge waits for this frame: waiting for the screen's refresh
     // too would make it lag behind a fast mouse.
     setVerticalSync(false);
@@ -365,28 +374,28 @@ void Application::renderWhileResizing() noexcept {
 }
 
 void Application::setVerticalSync(bool enabled) {
-    if (m_verticalSync == enabled) return;
-    m_verticalSync = enabled;
+    if (m_is_vertical_sync_on == enabled) return;
+    m_is_vertical_sync_on = enabled;
     m_window.setVerticalSyncEnabled(enabled);
 }
 
 void Application::renderFrame() {
-    m_busy = true;
-    const sf::Time dt = advanceFrameClock();
+    m_is_busy = true;
+    const sf::Time elapsed = advanceFrameClock();
     updateAppearance();  // before any widget, so the whole frame has one theme
-    ImGui::SFML::Update(m_window, dt);  // starts the interface's frame
-    advanceAnimations(dt);
+    ImGui::SFML::Update(m_window, elapsed);  // starts the interface's frame
+    advanceAnimations(elapsed);
     const CursorTargets targets = findCursorTargets();
-    drawInterface(targets, dt);
-    drawPlot(targets, dt);
+    drawInterface(targets, elapsed);
+    drawPlot(targets, elapsed);
     m_window.display();
-    m_busy = false;
+    m_is_busy = false;
 }
 
 sf::Time Application::advanceFrameClock() {
     const double time = now();
-    if (m_scheduler.beginFrame(time, pace(time))) m_frameTimer.resume();
-    return sf::seconds(static_cast<float>(m_frameTimer.next(m_frameClock.restart().asSeconds())));
+    if (m_scheduler.beginFrame(time, choose_pace(time))) m_frameTimer.resume();
+    return sf::seconds(static_cast<float>(m_frameTimer.smooth(m_frameClock.restart().asSeconds())));
 }
 
 void Application::updateAppearance() {
@@ -397,10 +406,10 @@ void Application::updateAppearance() {
     if (m_window.getSize() != m_drawnSize) onResize(m_window.getSize());
 }
 
-void Application::advanceAnimations(sf::Time dt) {
-    m_viewport.update(dt.asSeconds());
-    m_basis.update(dt.asSeconds());
-    m_parameters.animate(dt.asSeconds());
+void Application::advanceAnimations(sf::Time elapsed) {
+    m_viewport.update(elapsed.asSeconds());
+    m_basis.update(elapsed.asSeconds());
+    m_parameters.animate(elapsed.asSeconds());
     m_parameters.sync_with_graphs(m_graphs);
     if (!m_showBasisVectors && m_drag.vector()) m_drag.end();
 }
@@ -408,29 +417,32 @@ void Application::advanceAnimations(sf::Time dt) {
 Application::CursorTargets Application::findCursorTargets() {
     // What is under the mouse: a point of the plane in basis coordinates
     // and, maybe, a basis vector's tip or a curve point.
-    CursorTargets targets{.view = transform(), .activeHandle = m_drag.vector()};
+    CursorTargets targets{.transform = transform(), .activeHandle = m_drag.vector()};
     const sf::Vector2f mouse(sf::Mouse::getPosition(m_window));
-    const bool mouseOnPlot = m_window.hasFocus() && isOnPlot(mouse);
+    const bool is_mouse_on_plot = m_window.hasFocus() && isOnPlot(mouse);
 
     // Curves and intersections for this view; cached, so a still frame
     // costs nothing.
-    m_scene.update(m_graphs, targets.view);
+    m_scene.update(m_graphs, targets.transform);
 
-    if (mouseOnPlot) {
-        targets.cursor = ui::describePoint(targets.view.toCoordinates(mouse), targets.view.unitsPerPixel());
+    if (is_mouse_on_plot) {
+        targets.cursor = ui::describePoint(targets.transform.toCoordinates(mouse),
+                                           targets.transform.unitsPerPixel());
         if (!m_drag.isPanning() && !targets.activeHandle) targets.activeHandle = basisHandleAt(mouse);
         if (!m_drag.isPanning() && !targets.activeHandle) {
-            targets.highlight = plot::findPointNear(m_graphs, m_scene, targets.view, mouse, kPickRadius * m_pixelScale);
+            targets.highlight = plot::findPointNear(m_graphs, m_scene, targets.transform, mouse,
+                                                    kPickRadius * m_pixelScale);
         }
     }
     return targets;
 }
 
-void Application::drawInterface(const CursorTargets& targets, sf::Time dt) {
+void Application::drawInterface(const CursorTargets& targets, sf::Time elapsed) {
     // The pointing hand over what reacts to the mouse: the tips of î and ĵ,
     // and intersection markers, whose coordinates appear on hover.
-    const bool overMarker = targets.highlight && targets.highlight->kind == plot::CurvePoint::Kind::Intersection;
-    if (targets.activeHandle || overMarker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    const bool is_over_marker =
+        targets.highlight && targets.highlight->kind == plot::CurvePoint::Kind::Intersection;
+    if (targets.activeHandle || is_over_marker) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
     m_sidebar.draw({.graphs = m_graphs,
                     .parameters = m_parameters,
@@ -439,30 +451,31 @@ void Application::drawInterface(const CursorTargets& targets, sf::Time dt) {
                     .showBasisVectors = m_showBasisVectors,
                     .cursor = targets.cursor,
                     .scene = &m_scene});
-    m_themeSwitch.draw(dt.asSeconds(), sf::Vector2f(m_window.getSize()));
+    m_themeSwitch.draw(elapsed.asSeconds(), sf::Vector2f(m_window.getSize()));
     m_parameters.sync_with_graphs(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
     if (targets.highlight) {
-        ui::drawHoverLabel(*targets.highlight,
-                           ui::describePoint(targets.highlight->coordinates, targets.view.unitsPerPixel()));
+        ui::drawHoverLabel(
+            *targets.highlight,
+            ui::describePoint(targets.highlight->coordinates, targets.transform.unitsPerPixel()));
     }
 }
 
-void Application::drawPlot(const CursorTargets& targets, sf::Time dt) {
-    m_window.clear(plot::canvasTheme(m_dark.value_or(false)).background);
+void Application::drawPlot(const CursorTargets& targets, sf::Time elapsed) {
+    m_window.clear(plot::canvasTheme(m_is_dark.value_or(false)).background);
     // The sidebar may have changed the basis, a formula or a parameter: draw
     // the latest.
-    const plot::PlotTransform latest = transform();
-    m_scene.update(m_graphs, latest);
+    const plot::PlotTransform latest_transform = transform();
+    m_scene.update(m_graphs, latest_transform);
     m_renderer.draw(
-        m_window, latest, m_graphs, m_scene, targets.highlight,
+        m_window, latest_transform, m_graphs, m_scene, targets.highlight,
         {.are_vectors_visible = m_showBasisVectors, .active_vector = targets.activeHandle});
     ImGui::SFML::Render(m_window);  // the interface on top of the plot
-    m_themeTransition.draw(m_window, dt.asSeconds());
-    if (m_capturePending) {
-        m_capturePending = false;
-        m_captureFailed = !m_themeTransition.capture(m_window);
+    m_themeTransition.draw(m_window, elapsed.asSeconds());
+    if (m_is_capture_pending) {
+        m_is_capture_pending = false;
+        m_has_capture_failed = !m_themeTransition.capture(m_window);
     }
 }
 

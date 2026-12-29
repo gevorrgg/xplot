@@ -25,7 +25,7 @@ namespace gc {
 class ThemeTransition {
 public:
     /// Duration of the reveal, in seconds; it eases in and out.
-    static constexpr double kSeconds = 0.7;
+    static constexpr double duration_seconds = 0.7;
 
     /// Which of the two pictures is inside the circle.
     enum class Direction {
@@ -38,7 +38,7 @@ public:
     [[nodiscard]] bool capture(const sf::RenderWindow& window);
 
     /// True after capture() and until start().
-    [[nodiscard]] bool isReady() const { return m_ready; }
+    [[nodiscard]] bool isReady() const { return m_is_ready; }
 
     /// Starts revealing around @p center (pixels, from the top left) in a
     /// window of @p size pixels. The circle casts a shadow @p shadowWidth
@@ -48,7 +48,7 @@ public:
 
     /// Stops at once — the window was resized and the picture no longer fits.
     void cancel() {
-        m_ready = false;
+        m_is_ready = false;
         m_progress.reset();
     }
 
@@ -61,16 +61,16 @@ public:
 
     /// The circle's radius at @p progress (0 … 1, linear in time) when the
     /// farthest corner is @p finalRadius away: eased in and out, from 0 to it.
-    [[nodiscard]] static float radiusAt(double progress, float finalRadius);
+    [[nodiscard]] static float compute_radius(double progress, float finalRadius);
 
 private:
     /// Loads the shader on first use; false if shaders are not available.
     [[nodiscard]] bool ensureShader();
 
     std::optional<sf::Shader> m_shader;
-    bool m_shaderFailed = false;
+    bool m_has_shader_failed = false;
     std::optional<sf::Texture> m_snapshot;  ///< made on the first capture: a texture needs a GL context
-    bool m_ready = false;
+    bool m_is_ready = false;
     std::optional<double> m_progress;  ///< 0 … 1 while revealing
     Direction m_direction = Direction::Outward;
     float m_shadowWidth = 28.0f;

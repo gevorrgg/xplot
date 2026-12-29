@@ -489,7 +489,7 @@ second, so that clicks settle and fades and tooltips finish; whatever reports
 `isAnimating()` keeps them coming; a text cursor blinks at 10 frames a second.
 The rate is at most 60 a second — in the app itself, as macOS may ignore vsync.
 While the window cannot be seen nothing is drawn. Anything new that moves
-without input for longer than a second must be added to `Application::pace()`.
+without input for longer than a second must be added to `Application::choose_pace()`.
 
 One frame:
 
@@ -580,7 +580,7 @@ them individually.
 - **A new constant** — the same places plus `math::is_constant()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
 - **An animation** — a state advanced by the frame's dt and an `isAnimating()`,
-  added to `Application::pace()`; otherwise it stops a second after the last input.
+  added to `Application::choose_pace()`; otherwise it stops a second after the last input.
 - **Something sized in pixels** — in the interface, `to_pixels()` is enough. Anything
   that stores the scale gets a `setPixelScale()` called from
   `Application::applyPixelScale()`.

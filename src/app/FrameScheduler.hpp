@@ -41,19 +41,21 @@ public:
     /// Something changed at @p now: input, the window's size, the theme…
     void wake(double now) { m_awakeUntil = now + kSettleSeconds; }
 
-    /// How often to draw at @p now. @p animating: something moves by itself;
-    /// @p blinking: a text cursor is on screen.
-    [[nodiscard]] Pace pace(double now, bool animating, bool blinking) const {
-        if (animating || now < m_awakeUntil) return Pace::Full;
-        return blinking ? Pace::Blink : Pace::Rest;
+    /// How often to draw at @p now. @p is_animating: something moves by itself;
+    /// @p is_blinking: a text cursor is on screen.
+    [[nodiscard]] Pace choose_pace(double now, bool is_animating, bool is_blinking) const {
+        if (is_animating || now < m_awakeUntil) return Pace::Full;
+        return is_blinking ? Pace::Blink : Pace::Rest;
     }
 
     /// Seconds to wait before drawing at @p pace; 0 if a frame is due,
     /// infinity if none is needed.
     [[nodiscard]] double untilNextFrame(double now, Pace pace) const {
         if (pace == Pace::Rest) return std::numeric_limits<double>::infinity();
-        const double next = pace == Pace::Full ? m_next : m_next - kFrameSeconds + kBlinkSeconds;
-        return now >= next - kSlackSeconds ? 0.0 : next - now;
+        const double next_frame_time = pace == Pace::Full
+                                           ? m_next_frame_time
+                                           : m_next_frame_time - kFrameSeconds + kBlinkSeconds;
+        return now >= next_frame_time - kSlackSeconds ? 0.0 : next_frame_time - now;
     }
 
     /// Call when a frame starts. True if it is the first at the full rate
@@ -63,21 +65,23 @@ public:
         // Counted from when the frame was due, so that small delays do not
         // add up and lower the rate; from now after a pause, or for a frame
         // drawn ahead of time.
-        const bool onTime = now >= m_next - kSlackSeconds && now < m_next + kFrameSeconds;
-        m_next = (onTime ? m_next : now) + kFrameSeconds;
+        const bool is_on_time =
+            now >= m_next_frame_time - kSlackSeconds && now < m_next_frame_time + kFrameSeconds;
+        m_next_frame_time = (is_on_time ? m_next_frame_time : now) + kFrameSeconds;
 
-        const bool resumed = pace == Pace::Full && !m_running;
-        m_running = pace == Pace::Full;
-        return resumed;
+        const bool has_resumed = pace == Pace::Full && !m_is_running;
+        m_is_running = pace == Pace::Full;
+        return has_resumed;
     }
 
     /// No frames for a while, whatever the pace: the window cannot be seen.
-    void pause() { m_running = false; }
+    void pause() { m_is_running = false; }
 
 private:
     double m_awakeUntil = -std::numeric_limits<double>::infinity();
-    double m_next = -std::numeric_limits<double>::infinity();  ///< when a frame is due at the full rate
-    bool m_running = false;                                    ///< the last frame was at the full rate
+    double m_next_frame_time =
+        -std::numeric_limits<double>::infinity();  ///< when a frame is due at the full rate
+    bool m_is_running = false;                     ///< the last frame was at the full rate
 };
 
 }  // namespace gc

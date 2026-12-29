@@ -69,7 +69,7 @@ private:
 
     /// What the mouse is over in this frame, and the view it was found in.
     struct CursorTargets {
-        plot::PlotTransform view;
+        plot::PlotTransform transform;
         std::optional<ui::PointText> cursor = std::nullopt;            ///< the point under the mouse, if on the plot
         std::optional<plot::BasisVector> activeHandle = std::nullopt;  ///< the tip being dragged or pointed at
         std::optional<plot::CurvePoint> highlight = std::nullopt;      ///< the curve point or marker pointed at
@@ -80,21 +80,21 @@ private:
     sf::Time advanceFrameClock();
     /// The theme, the title bar and the size of the drawing area.
     void updateAppearance();
-    void advanceAnimations(sf::Time dt);
+    void advanceAnimations(sf::Time elapsed);
     /// Brings the scene up to date for the current view and finds what the
     /// mouse is over.
     [[nodiscard]] CursorTargets findCursorTargets();
-    void drawInterface(const CursorTargets& targets, sf::Time dt);
+    void drawInterface(const CursorTargets& targets, sf::Time elapsed);
     /// Draws the latest scene with the interface over it, ready to present.
-    void drawPlot(const CursorTargets& targets, sf::Time dt);
+    void drawPlot(const CursorTargets& targets, sf::Time elapsed);
 
     /// Looks for what changes without an event: the system's theme, the
     /// window's size, its title bar and the scale of its display. True if
     /// there is something new to draw.
-    [[nodiscard]] bool surroundingsChanged();
+    [[nodiscard]] bool have_surroundings_changed();
 
     /// How often to draw now.
-    [[nodiscard]] FrameScheduler::Pace pace(double now) const;
+    [[nodiscard]] FrameScheduler::Pace choose_pace(double now) const;
 
     /// Hands m_pixelScale to everything sized in pixels, rebuilding the fonts:
     /// the only list of what depends on it. Call between frames.
@@ -141,14 +141,16 @@ private:
     platform::TitleBar m_titleBar;  ///< the title bar drawn under (macOS); empty elsewhere
     sf::Vector2u m_drawnSize;       ///< the size the view and the canvas were last set for
     ui::ImGuiSession m_imgui;  // must be created after the window, destroyed before it
-    platform::PinchGestureSource m_pinch;
+    platform::PinchGestureSource m_pinch_source;
     ui::Sidebar m_sidebar;
     ui::ThemeSwitch m_themeSwitch;
-    bool m_systemDark = false;   ///< the system's appearance in the last frame
-    std::optional<bool> m_dark;  ///< the theme everything is drawn in; none before the first frame
+    bool m_is_system_dark = false;  ///< the system's appearance in the last frame
+    std::optional<bool>
+        m_is_dark;  ///< the theme everything is drawn in; none before the first frame
     ThemeTransition m_themeTransition;
-    bool m_capturePending = false;  ///< take a picture of this frame: the theme changes next
-    bool m_captureFailed = false;   ///< the picture could not be taken: switch without a transition
+    bool m_is_capture_pending = false;  ///< take a picture of this frame: the theme changes next
+    bool m_has_capture_failed =
+        false;  ///< the picture could not be taken: switch without a transition
     plot::PlotRenderer m_renderer;
     concurrency::ThreadPool m_threads;
 
@@ -161,11 +163,13 @@ private:
 
     plot::PlotDrag m_drag{m_viewport, m_basis};
     FrameScheduler m_scheduler;
-    double m_nextLook = 0.0;  ///< when surroundingsChanged() asks the system again
+    double m_next_surroundings_check =
+        0.0;  ///< when have_surroundings_changed() asks the system again
     sf::Clock m_frameClock;
     FrameTimer m_frameTimer;  ///< steadies the time animations advance by
-    bool m_verticalSync = false;
-    bool m_busy = true;  ///< starting up or inside renderFrame(): not the time to draw another frame
+    bool m_is_vertical_sync_on = false;
+    bool m_is_busy =
+        true;  ///< starting up or inside renderFrame(): not the time to draw another frame
     platform::LiveResize m_liveResize;  // last: it draws with everything above
 };
 

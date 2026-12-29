@@ -56,10 +56,10 @@ constexpr float kShadowStrength = 0.38f;
 
 bool ThemeTransition::ensureShader() {
     if (m_shader) return true;
-    if (m_shaderFailed || !sf::Shader::isAvailable()) return false;
+    if (m_has_shader_failed || !sf::Shader::isAvailable()) return false;
     sf::Shader shader;
     if (!shader.loadFromMemory(kFragmentShader, sf::Shader::Type::Fragment)) {
-        m_shaderFailed = true;
+        m_has_shader_failed = true;
         return false;
     }
     m_shader.emplace(std::move(shader));
@@ -67,20 +67,20 @@ bool ThemeTransition::ensureShader() {
 }
 
 bool ThemeTransition::capture(const sf::RenderWindow& window) {
-    m_ready = false;
+    m_is_ready = false;
     if (!ensureShader()) return false;
     const sf::Vector2u size = window.getSize();
     if (size.x == 0 || size.y == 0) return false;
     if (!m_snapshot) m_snapshot.emplace();
     if (m_snapshot->getSize() != size && !m_snapshot->resize(size)) return false;
     m_snapshot->update(window);
-    m_ready = true;
+    m_is_ready = true;
     return true;
 }
 
 void ThemeTransition::start(sf::Vector2f center, sf::Vector2f size, Direction direction, float shadowWidth) {
-    if (!m_ready) return;
-    m_ready = false;
+    if (!m_is_ready) return;
+    m_is_ready = false;
     m_direction = direction;
     m_shadowWidth = std::max(1.0f, shadowWidth);
     m_center = center;
@@ -93,16 +93,18 @@ void ThemeTransition::start(sf::Vector2f center, sf::Vector2f size, Direction di
     m_progress = 0.0;
 }
 
-float ThemeTransition::radiusAt(double progress, float finalRadius) {
+float ThemeTransition::compute_radius(double progress, float finalRadius) {
     // Cubic ease-in-out, as the sidebar: a gentle start and a gentle finish.
-    const double t = std::clamp(progress, 0.0, 1.0);
-    const double eased = t < 0.5 ? 4.0 * t * t * t : 1.0 - std::pow(2.0 - 2.0 * t, 3.0) / 2.0;
-    return static_cast<float>(eased) * finalRadius;
+    const double clamped_progress = std::clamp(progress, 0.0, 1.0);
+    const double eased_progress = clamped_progress < 0.5
+                                      ? 4.0 * clamped_progress * clamped_progress * clamped_progress
+                                      : 1.0 - std::pow(2.0 - 2.0 * clamped_progress, 3.0) / 2.0;
+    return static_cast<float>(eased_progress) * finalRadius;
 }
 
 void ThemeTransition::draw(sf::RenderTarget& target, double elapsed_seconds) {
     if (!m_progress || !m_shader || !m_snapshot) return;
-    *m_progress += std::clamp(elapsed_seconds, 0.0, 0.1) / kSeconds;
+    *m_progress += std::clamp(elapsed_seconds, 0.0, 0.1) / duration_seconds;
     if (*m_progress >= 1.0) {
         m_progress.reset();
         return;
@@ -112,22 +114,22 @@ void ThemeTransition::draw(sf::RenderTarget& target, double elapsed_seconds) {
     m_shader->setUniform("center", sf::Glsl::Vec2{m_center.x, m_windowHeight - m_center.y});
     // Outward the circle of the new theme grows from 0; inward the circle of
     // the old one shrinks to 0, the same motion played backwards.
-    const bool inward = m_direction == Direction::Inward;
-    const float radius = radiusAt(inward ? 1.0 - *m_progress : *m_progress, m_finalRadius);
+    const bool is_inward = m_direction == Direction::Inward;
+    const float radius = compute_radius(is_inward ? 1.0 - *m_progress : *m_progress, m_finalRadius);
     m_shader->setUniform("radius", radius);
-    m_shader->setUniform("inward", inward ? 1.0f : 0.0f);
+    m_shader->setUniform("inward", is_inward ? 1.0f : 0.0f);
     m_shader->setUniform("shadowWidth", m_shadowWidth);
     // A small circle casts a small shadow: it grows in from nothing and,
     // inward, shrinks away with the circle.
     m_shader->setUniform("shadowStrength", kShadowStrength * std::clamp(radius / m_shadowWidth, 0.0f, 1.0f));
 
     // The picture fills the window pixel for pixel, whatever the view.
-    const sf::View previous = target.getView();
+    const sf::View previous_view = target.getView();
     const sf::Vector2f size(m_snapshot->getSize());
     target.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, size)));
     sf::Sprite picture(*m_snapshot);
     target.draw(picture, &*m_shader);
-    target.setView(previous);
+    target.setView(previous_view);
 }
 
 }  // namespace gc

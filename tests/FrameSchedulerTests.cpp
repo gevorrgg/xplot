@@ -15,7 +15,7 @@ int countFrames(FrameScheduler& scheduler, double start, double seconds, double 
     int frames = 0;
     for (int i = 0; i * tick < seconds; ++i) {
         const double now = start + i * tick;
-        const Pace pace = scheduler.pace(now, animating, blinking);
+        const Pace pace = scheduler.choose_pace(now, animating, blinking);
         if (scheduler.untilNextFrame(now, pace) > 0.0) continue;
         scheduler.beginFrame(now, pace);
         ++frames;
@@ -34,7 +34,7 @@ TEST(FrameScheduler, DrawsNothingWhileNothingChanges) {
 TEST(FrameScheduler, InputIsDrawnAtOnceAndForAMomentAfter) {
     FrameScheduler scheduler;
     scheduler.wake(5.0);
-    const Pace pace = scheduler.pace(5.0, false, false);
+    const Pace pace = scheduler.choose_pace(5.0, false, false);
     EXPECT_EQ(pace, Pace::Full);
     EXPECT_EQ(scheduler.untilNextFrame(5.0, pace), 0.0);
     EXPECT_NEAR(countFrames(scheduler, 5.0, 10.0, 0.001, false, false), 60.0 * FrameScheduler::kSettleSeconds, 2);
