@@ -12,11 +12,6 @@ namespace {
 /// Set on the pool's own threads, to run nested loops inline.
 thread_local bool t_is_worker_thread = false;
 
-unsigned choose_worker_count() {
-    const unsigned hardware_threads = std::thread::hardware_concurrency();
-    return hardware_threads > 1 ? std::min(hardware_threads - 1, 15u) : 1u;
-}
-
 /// The state shared by the threads running one parallel_for().
 struct ParallelLoop {
     ParallelLoop(std::size_t index_count, const std::function<void(std::size_t)>& loop_body,
@@ -44,6 +39,8 @@ struct ParallelLoop {
     std::exception_ptr first_error;
 };
 
+unsigned choose_worker_count();
+
 }  // namespace
 
 ThreadPool::ThreadPool(unsigned workers) {
@@ -58,21 +55,6 @@ ThreadPool::~ThreadPool() {
     for (std::jthread& worker : m_workers) worker.request_stop();
     m_task_added.notify_all();
     m_workers.clear();  // joins
-}
-
-void ThreadPool::worker_loop(std::stop_token stop) {
-    t_is_worker_thread = true;
-    for (;;) {
-        std::function<void()> task;
-        {
-            std::unique_lock lock(m_mutex);
-            if (!m_task_added.wait(lock, stop, [this] { return !m_tasks.empty(); }))
-                return;  // stopping
-            task = std::move(m_tasks.front());
-            m_tasks.pop();
-        }
-        task();
-    }
 }
 
 void ThreadPool::parallel_for(std::size_t iteration_count,
@@ -105,4 +87,27 @@ void ThreadPool::parallel_for(std::size_t iteration_count,
     if (loop.first_error) std::rethrow_exception(loop.first_error);
 }
 
+void ThreadPool::worker_loop(std::stop_token stop) {
+    t_is_worker_thread = true;
+    for (;;) {
+        std::function<void()> task;
+        {
+            std::unique_lock lock(m_mutex);
+            if (!m_task_added.wait(lock, stop, [this] { return !m_tasks.empty(); }))
+                return;  // stopping
+            task = std::move(m_tasks.front());
+            m_tasks.pop();
+        }
+        task();
+    }
+}
+
+namespace {
+
+unsigned choose_worker_count() {
+    const unsigned hardware_threads = std::thread::hardware_concurrency();
+    return hardware_threads > 1 ? std::min(hardware_threads - 1, 15u) : 1u;
+}
+
+}  // namespace
 }  // namespace gc::concurrency

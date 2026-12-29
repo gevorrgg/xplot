@@ -15,49 +15,11 @@ namespace {
 
 constexpr ImVec4 transparent{0.0f, 0.0f, 0.0f, 0.0f};
 
-/// "label##id": ImGui shows the part before ## and identifies by the whole.
-std::string label_with_id(std::string_view label, std::string_view id) {
-    std::string text(label);
-    if (!id.empty()) {
-        text += "##";
-        text += id;
-    }
-    return text;
-}
-
-ImVec2 find_item_center() {
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
-}
-
-bool is_enter_pressed() {
-    return ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
-}
+std::string label_with_id(std::string_view label, std::string_view id);
+ImVec2 find_item_center();
+bool is_enter_pressed();
 
 }  // namespace
-
-std::string wrap_at_spaces(std::string text, float width) {
-    std::size_t line_start = 0;
-    std::optional<std::size_t> last_space;
-    for (std::size_t i = 0; i <= text.size(); ++i) {
-        if (i < text.size() && text[i] == '\n') {
-            line_start = i + 1;
-            last_space.reset();
-            continue;
-        }
-        if (i < text.size() && text[i] != ' ') continue;
-
-        // A word ends at i: does the line still fit with it?
-        const float line_width = ImGui::CalcTextSize(text.data() + line_start, text.data() + i).x;
-        if (line_width > width && last_space) {
-            text[*last_space] = '\n';
-            line_start = *last_space + 1;
-        }
-        last_space = i < text.size() ? std::optional(i) : std::nullopt;
-    }
-    return text;
-}
 
 void tooltip(std::string_view text) {
     if (text.empty() || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
@@ -98,6 +60,28 @@ void tooltip(std::string_view text) {
 
 void vertical_space(float points) {
     ImGui::Dummy({0.0f, to_pixels(points)});
+}
+
+std::string wrap_at_spaces(std::string text, float width) {
+    std::size_t line_start = 0;
+    std::optional<std::size_t> last_space;
+    for (std::size_t i = 0; i <= text.size(); ++i) {
+        if (i < text.size() && text[i] == '\n') {
+            line_start = i + 1;
+            last_space.reset();
+            continue;
+        }
+        if (i < text.size() && text[i] != ' ') continue;
+
+        // A word ends at i: does the line still fit with it?
+        const float line_width = ImGui::CalcTextSize(text.data() + line_start, text.data() + i).x;
+        if (line_width > width && last_space) {
+            text[*last_space] = '\n';
+            line_start = *last_space + 1;
+        }
+        last_space = i < text.size() ? std::optional(i) : std::nullopt;
+    }
+    return text;
 }
 
 // --- Text --------------------------------------------------------------------
@@ -486,4 +470,27 @@ void FlowRow::place_next_button(std::string_view label) {
     place_next(text_width + 2.0f * ImGui::GetStyle().FramePadding.x);
 }
 
+namespace {
+
+/// "label##id": ImGui shows the part before ## and identifies by the whole.
+std::string label_with_id(std::string_view label, std::string_view id) {
+    std::string text(label);
+    if (!id.empty()) {
+        text += "##";
+        text += id;
+    }
+    return text;
+}
+
+ImVec2 find_item_center() {
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
+}
+
+bool is_enter_pressed() {
+    return ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
+}
+
+}  // namespace
 }  // namespace gc::ui

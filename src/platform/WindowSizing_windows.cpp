@@ -12,13 +12,7 @@
 namespace gc::platform::detail {
 namespace {
 
-/// The monitor's area without the taskbar; empty if it cannot be read.
-RECT work_area(HWND window) {
-    MONITORINFO monitor_info{};
-    monitor_info.cbSize = sizeof(monitor_info);
-    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor_info);
-    return monitor_info.rcWork;
-}
+RECT work_area(HWND window);
 
 }  // namespace
 
@@ -62,4 +56,15 @@ void enlarge_window(sf::WindowBase& window, float factor) {
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+namespace {
+
+/// The monitor's area without the taskbar; empty if it cannot be read.
+RECT work_area(HWND window) {
+    MONITORINFO monitor_info{};
+    monitor_info.cbSize = sizeof(monitor_info);
+    GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor_info);
+    return monitor_info.rcWork;
+}
+
+}  // namespace
 }  // namespace gc::platform::detail

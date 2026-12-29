@@ -107,118 +107,6 @@ private:
     static constexpr int unknown = -2;
     static constexpr int no_point = -1;
 
-    double corner_value(std::size_t column, std::size_t row) const {
-        return m_corner_values[m_lattice.corner_index(column, row)];
-    }
-
-    double evaluate(Vec2d lattice_point) const {
-        const Vec2d point = m_lattice.to_coordinates(lattice_point);
-        return m_expression(point.x, point.y);
-    }
-
-    /// True if the sign change between two corners whose values are
-    /// @p value_at_start and @p value_at_end is across a pole (or where F is
-    /// undefined), judging by @p value_at_root, F where the root search ended:
-    /// at a root F is small; across a pole it is larger than at the ends.
-    static bool is_pole(double value_at_root, double value_at_start, double value_at_end) {
-        return !std::isfinite(value_at_root) ||
-               std::abs(value_at_root) > std::max(std::abs(value_at_start), std::abs(value_at_end));
-    }
-
-    /// The crossing on the edge from corner @p start to corner @p end (in
-    /// corner units) whose values have opposite signs: its point's index,
-    /// or no_point if the sign changes across a pole or a jump.
-    int find_crossing(std::size_t edge, Vec2d start, Vec2d end, double value_at_start,
-                      double value_at_end) {
-        int& crossing = m_point_of_edge[edge];
-        if (crossing != unknown) return crossing;
-
-        // False position, Illinois variant: when the same end stays twice,
-        // its value is halved, so it converges fast and cannot stall.
-        // (find_bracketed_root in CurveIntersections.cpp is the same method,
-        // kept apart: it runs to full precision instead of a few steps per
-        // edge, judges poles differently and computes the secant another
-        // way, so a shared one would change the curves.)
-        double low = 0.0, high = 1.0;
-        double weight_at_low = value_at_start,
-               weight_at_high = value_at_end;  // the values, as Illinois halves them
-        double value_at_low = value_at_start, value_at_high = value_at_end;
-        double position = 0.5, value_at_position = not_a_number;
-        int last_stayed_side = 0;  // +1: low stayed last time, −1: high stayed
-        for (int step = 0; step < refine_steps; ++step) {
-            position = low + (high - low) * weight_at_low / (weight_at_low - weight_at_high);
-            if (!(position > low && position < high)) position = 0.5 * (low + high);
-            value_at_position = evaluate(start + position * (end - start));
-            if (!std::isfinite(value_at_position) || value_at_position == 0.0) break;
-            if ((value_at_position > 0.0) == (weight_at_low > 0.0)) {
-                low = position;
-                weight_at_low = value_at_low = value_at_position;
-                if (last_stayed_side == -1) weight_at_high /= 2.0;
-                last_stayed_side = -1;
-            } else {
-                high = position;
-                weight_at_high = value_at_high = value_at_position;
-                if (last_stayed_side == 1) weight_at_low /= 2.0;
-                last_stayed_side = 1;
-            }
-        }
-
-        if (is_pole(value_at_position, value_at_start, value_at_end)) return crossing = no_point;
-        if (value_at_position != 0.0 && is_jump(start, end, low, high, value_at_low, value_at_high,
-                                                std::abs(value_at_end - value_at_start))) {
-            return crossing = no_point;
-        }
-        crossing = static_cast<int>(m_points.size());
-        m_points.push_back(m_lattice.to_screen(start + position * (end - start)));
-        m_links.push_back({no_point, no_point});
-        return crossing;
-    }
-
-    /// True if F jumps across zero inside [@p low, @p high] of the edge from
-    /// @p start to @p end, instead of passing through it: halving the
-    /// interval, the values at its ends stay apart. @p total_change is
-    /// |F(end) − F(start)|.
-    bool is_jump(Vec2d start, Vec2d end, double low, double high, double value_at_low,
-                 double value_at_high, double total_change) const {
-        for (int step = 0; step < jump_steps; ++step) {
-            const double middle = low + (high - low) / 2.0;
-            if (middle <= low || middle >= high) break;  // adjacent doubles
-            const double value_at_middle = evaluate(start + middle * (end - start));
-            if (!std::isfinite(value_at_middle)) return true;  // undefined inside: no root to draw
-            if (value_at_middle == 0.0) return false;
-            if ((value_at_middle > 0.0) == (value_at_low > 0.0)) {
-                low = middle;
-                value_at_low = value_at_middle;
-            } else {
-                high = middle;
-                value_at_high = value_at_middle;
-            }
-        }
-        return std::abs(value_at_high - value_at_low) > jump_fraction * total_change;
-    }
-
-    /// Joins crossings @p first and @p second; nothing if either is no_point.
-    void link_points(int first, int second) {
-        if (first < 0 || second < 0) return;
-        const auto attach = [](std::array<int, 2>& links, int other) {
-            if (links[0] == no_point) {
-                links[0] = other;
-            } else if (links[1] == no_point) {
-                links[1] = other;
-            }
-        };
-        attach(m_links[static_cast<std::size_t>(first)], second);
-        attach(m_links[static_cast<std::size_t>(second)], first);
-    }
-
-    /// A cell whose opposite corners have the same sign and neighbouring
-    /// ones different signs: the curve crosses all four edges.
-    static bool is_saddle(bool is_top_left_positive, bool is_top_right_positive,
-                          bool is_bottom_right_positive, bool is_bottom_left_positive) {
-        return is_top_left_positive == is_bottom_right_positive &&
-               is_top_right_positive == is_bottom_left_positive;
-    }
-
     void march_cell(std::size_t column, std::size_t row) {
         const double top_left_value = corner_value(column, row),
                      top_right_value = corner_value(column + 1, row),
@@ -339,6 +227,118 @@ private:
             if (!visited[point_index] && count_links(point_index) == 2) follow_chain(point_index);
         }
         return lines;
+    }
+
+    double corner_value(std::size_t column, std::size_t row) const {
+        return m_corner_values[m_lattice.corner_index(column, row)];
+    }
+
+    /// The crossing on the edge from corner @p start to corner @p end (in
+    /// corner units) whose values have opposite signs: its point's index,
+    /// or no_point if the sign changes across a pole or a jump.
+    int find_crossing(std::size_t edge, Vec2d start, Vec2d end, double value_at_start,
+                      double value_at_end) {
+        int& crossing = m_point_of_edge[edge];
+        if (crossing != unknown) return crossing;
+
+        // False position, Illinois variant: when the same end stays twice,
+        // its value is halved, so it converges fast and cannot stall.
+        // (find_bracketed_root in CurveIntersections.cpp is the same method,
+        // kept apart: it runs to full precision instead of a few steps per
+        // edge, judges poles differently and computes the secant another
+        // way, so a shared one would change the curves.)
+        double low = 0.0, high = 1.0;
+        double weight_at_low = value_at_start,
+               weight_at_high = value_at_end;  // the values, as Illinois halves them
+        double value_at_low = value_at_start, value_at_high = value_at_end;
+        double position = 0.5, value_at_position = not_a_number;
+        int last_stayed_side = 0;  // +1: low stayed last time, −1: high stayed
+        for (int step = 0; step < refine_steps; ++step) {
+            position = low + (high - low) * weight_at_low / (weight_at_low - weight_at_high);
+            if (!(position > low && position < high)) position = 0.5 * (low + high);
+            value_at_position = evaluate(start + position * (end - start));
+            if (!std::isfinite(value_at_position) || value_at_position == 0.0) break;
+            if ((value_at_position > 0.0) == (weight_at_low > 0.0)) {
+                low = position;
+                weight_at_low = value_at_low = value_at_position;
+                if (last_stayed_side == -1) weight_at_high /= 2.0;
+                last_stayed_side = -1;
+            } else {
+                high = position;
+                weight_at_high = value_at_high = value_at_position;
+                if (last_stayed_side == 1) weight_at_low /= 2.0;
+                last_stayed_side = 1;
+            }
+        }
+
+        if (is_pole(value_at_position, value_at_start, value_at_end)) return crossing = no_point;
+        if (value_at_position != 0.0 && is_jump(start, end, low, high, value_at_low, value_at_high,
+                                                std::abs(value_at_end - value_at_start))) {
+            return crossing = no_point;
+        }
+        crossing = static_cast<int>(m_points.size());
+        m_points.push_back(m_lattice.to_screen(start + position * (end - start)));
+        m_links.push_back({no_point, no_point});
+        return crossing;
+    }
+
+    /// A cell whose opposite corners have the same sign and neighbouring
+    /// ones different signs: the curve crosses all four edges.
+    static bool is_saddle(bool is_top_left_positive, bool is_top_right_positive,
+                          bool is_bottom_right_positive, bool is_bottom_left_positive) {
+        return is_top_left_positive == is_bottom_right_positive &&
+               is_top_right_positive == is_bottom_left_positive;
+    }
+
+    double evaluate(Vec2d lattice_point) const {
+        const Vec2d point = m_lattice.to_coordinates(lattice_point);
+        return m_expression(point.x, point.y);
+    }
+
+    /// Joins crossings @p first and @p second; nothing if either is no_point.
+    void link_points(int first, int second) {
+        if (first < 0 || second < 0) return;
+        const auto attach = [](std::array<int, 2>& links, int other) {
+            if (links[0] == no_point) {
+                links[0] = other;
+            } else if (links[1] == no_point) {
+                links[1] = other;
+            }
+        };
+        attach(m_links[static_cast<std::size_t>(first)], second);
+        attach(m_links[static_cast<std::size_t>(second)], first);
+    }
+
+    /// True if the sign change between two corners whose values are
+    /// @p value_at_start and @p value_at_end is across a pole (or where F is
+    /// undefined), judging by @p value_at_root, F where the root search ended:
+    /// at a root F is small; across a pole it is larger than at the ends.
+    static bool is_pole(double value_at_root, double value_at_start, double value_at_end) {
+        return !std::isfinite(value_at_root) ||
+               std::abs(value_at_root) > std::max(std::abs(value_at_start), std::abs(value_at_end));
+    }
+
+    /// True if F jumps across zero inside [@p low, @p high] of the edge from
+    /// @p start to @p end, instead of passing through it: halving the
+    /// interval, the values at its ends stay apart. @p total_change is
+    /// |F(end) − F(start)|.
+    bool is_jump(Vec2d start, Vec2d end, double low, double high, double value_at_low,
+                 double value_at_high, double total_change) const {
+        for (int step = 0; step < jump_steps; ++step) {
+            const double middle = low + (high - low) / 2.0;
+            if (middle <= low || middle >= high) break;  // adjacent doubles
+            const double value_at_middle = evaluate(start + middle * (end - start));
+            if (!std::isfinite(value_at_middle)) return true;  // undefined inside: no root to draw
+            if (value_at_middle == 0.0) return false;
+            if ((value_at_middle > 0.0) == (value_at_low > 0.0)) {
+                low = middle;
+                value_at_low = value_at_middle;
+            } else {
+                high = middle;
+                value_at_high = value_at_middle;
+            }
+        }
+        return std::abs(value_at_high - value_at_low) > jump_fraction * total_change;
     }
 
     const Lattice& m_lattice;

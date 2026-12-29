@@ -10,11 +10,6 @@ constexpr ImVec4 make_color(int red, int green, int blue, float alpha = 1.0f) {
             static_cast<float>(blue) / 255.0f, alpha};
 }
 
-ImVec4 with_alpha(ImVec4 color, float alpha) {
-    color.w = alpha;
-    return color;
-}
-
 constexpr UiColors light{
     .is_dark = false,
     .text = {0.13f, 0.14f, 0.18f, 1.0f},
@@ -41,13 +36,9 @@ constexpr UiColors dark{
 
 const UiColors* g_colors = &light;
 
+ImVec4 with_alpha(ImVec4 color, float alpha);
+
 }  // namespace
-
-const UiColors& colors() { return *g_colors; }
-
-sf::Color display_color(sf::Color graph_color) {
-    return plot::adapt_to_background(graph_color, g_colors->is_dark);
-}
 
 void apply_theme(float pixel_scale) {
     ImGuiStyle& style = ImGui::GetStyle();
@@ -162,4 +153,20 @@ sf::Color to_sf_color(const ImVec4& color) {
     return {channel(color.x), channel(color.y), channel(color.z), channel(color.w)};
 }
 
+const UiColors& colors() {
+    return *g_colors;
+}
+
+sf::Color display_color(sf::Color graph_color) {
+    return plot::adapt_to_background(graph_color, g_colors->is_dark);
+}
+
+namespace {
+
+ImVec4 with_alpha(ImVec4 color, float alpha) {
+    color.w = alpha;
+    return color;
+}
+
+}  // namespace
 }  // namespace gc::ui

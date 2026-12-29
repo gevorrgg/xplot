@@ -24,10 +24,19 @@ constexpr float bound_width = 52.0f;
 /// which would turn every value into NaN.
 constexpr double largest_value = 1e15;
 
-/// @p number as a number the slider can work with: finite and not huge.
-double clamp_to_finite(double number) {
-    return std::isfinite(number) ? std::clamp(number, -largest_value, largest_value) : 0.0;
+void draw_parameter(plot::Parameter& parameter);
+double clamp_to_finite(double number);
+
+}  // namespace
+
+void draw_parameter_list(plot::Parameters& parameters) {
+    if (parameters.used().empty()) return;
+
+    Text("Parameters").bold();
+    for (plot::Parameter& parameter : parameters.used()) draw_parameter(parameter);
 }
+
+namespace {
 
 void draw_parameter(plot::Parameter& parameter) {
     const IdScope id(parameter.name);
@@ -86,13 +95,10 @@ void draw_parameter(plot::Parameter& parameter) {
     }
 }
 
-}  // namespace
-
-void draw_parameter_list(plot::Parameters& parameters) {
-    if (parameters.used().empty()) return;
-
-    Text("Parameters").bold();
-    for (plot::Parameter& parameter : parameters.used()) draw_parameter(parameter);
+/// @p number as a number the slider can work with: finite and not huge.
+double clamp_to_finite(double number) {
+    return std::isfinite(number) ? std::clamp(number, -largest_value, largest_value) : 0.0;
 }
 
+}  // namespace
 }  // namespace gc::ui

@@ -12,10 +12,7 @@
 namespace gc {
 namespace {
 
-bool contains_fonts(const std::filesystem::path& directory) {
-    std::error_code error;
-    return std::filesystem::exists(directory / "fonts" / "Inter-Regular.ttf", error);
-}
+bool contains_fonts(const std::filesystem::path& directory);
 
 }  // namespace
 
@@ -38,4 +35,12 @@ std::filesystem::path find_assets_directory() {
                              "Please reinstall the application.");
 }
 
+namespace {
+
+bool contains_fonts(const std::filesystem::path& directory) {
+    std::error_code error;
+    return std::filesystem::exists(directory / "fonts" / "Inter-Regular.ttf", error);
+}
+
+}  // namespace
 }  // namespace gc

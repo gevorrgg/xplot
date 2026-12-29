@@ -7,16 +7,8 @@
 namespace gc::platform {
 namespace {
 
-sf::Vector2u to_pixels(sf::Vector2u points, float scale) {
-    return sf::Vector2u(sf::Vector2f(points) * scale);
-}
-
-void limit_size(sf::WindowBase& window, sf::Vector2u minimum, float scale) {
-    // On a small screen the limit gives way, or the window could not fit.
-    detail::set_minimum_size(
-        window, fit_to_screen(to_pixels(minimum, scale), detail::usable_screen_size(window)),
-        scale);
-}
+sf::Vector2u to_pixels(sf::Vector2u points, float scale);
+void limit_size(sf::WindowBase& window, sf::Vector2u minimum, float scale);
 
 }  // namespace
 
@@ -43,4 +35,18 @@ sf::Vector2u fit_to_screen(sf::Vector2u size, sf::Vector2u usable_screen) {
     return {std::min(size.x, largest_size.x), std::min(size.y, largest_size.y)};
 }
 
+namespace {
+
+sf::Vector2u to_pixels(sf::Vector2u points, float scale) {
+    return sf::Vector2u(sf::Vector2f(points) * scale);
+}
+
+void limit_size(sf::WindowBase& window, sf::Vector2u minimum, float scale) {
+    // On a small screen the limit gives way, or the window could not fit.
+    detail::set_minimum_size(
+        window, fit_to_screen(to_pixels(minimum, scale), detail::usable_screen_size(window)),
+        scale);
+}
+
+}  // namespace
 }  // namespace gc::platform

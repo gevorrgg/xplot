@@ -11,6 +11,43 @@ namespace {
 /// Line width of every icon, in logical points.
 constexpr float stroke = 1.25f;
 
+void draw_sidebar_glyph(ImDrawList* draw_list, ImVec2 center, ImU32 color);
+void draw_eye(ImDrawList* draw_list, ImVec2 center, bool is_open, ImU32 color);
+void draw_play(ImDrawList* draw_list, ImVec2 center, ImU32 color);
+void draw_pause(ImDrawList* draw_list, ImVec2 center, ImU32 color);
+void draw_moon(ImDrawList* draw_list, ImVec2 center, ImU32 color);
+void draw_sun(ImDrawList* draw_list, ImVec2 center, ImU32 color);
+
+}  // namespace
+
+void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 center, ImU32 color) {
+    switch (icon) {
+        case Icon::Sidebar:
+            draw_sidebar_glyph(draw_list, center, color);
+            break;
+        case Icon::Eye:
+            draw_eye(draw_list, center, true, color);
+            break;
+        case Icon::EyeClosed:
+            draw_eye(draw_list, center, false, color);
+            break;
+        case Icon::Play:
+            draw_play(draw_list, center, color);
+            break;
+        case Icon::Pause:
+            draw_pause(draw_list, center, color);
+            break;
+        case Icon::Moon:
+            draw_moon(draw_list, center, color);
+            break;
+        case Icon::Sun:
+            draw_sun(draw_list, center, color);
+            break;
+    }
+}
+
+namespace {
+
 void draw_sidebar_glyph(ImDrawList* draw_list, ImVec2 center, ImU32 color) {
     const float width = to_pixels(16.0f), height = to_pixels(13.0f), thickness = to_pixels(stroke);
     const ImVec2 min{center.x - width / 2.0f, center.y - height / 2.0f};
@@ -100,31 +137,4 @@ void draw_sun(ImDrawList* draw_list, ImVec2 center, ImU32 color) {
 }
 
 }  // namespace
-
-void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 center, ImU32 color) {
-    switch (icon) {
-        case Icon::Sidebar:
-            draw_sidebar_glyph(draw_list, center, color);
-            break;
-        case Icon::Eye:
-            draw_eye(draw_list, center, true, color);
-            break;
-        case Icon::EyeClosed:
-            draw_eye(draw_list, center, false, color);
-            break;
-        case Icon::Play:
-            draw_play(draw_list, center, color);
-            break;
-        case Icon::Pause:
-            draw_pause(draw_list, center, color);
-            break;
-        case Icon::Moon:
-            draw_moon(draw_list, center, color);
-            break;
-        case Icon::Sun:
-            draw_sun(draw_list, center, color);
-            break;
-    }
-}
-
 }  // namespace gc::ui

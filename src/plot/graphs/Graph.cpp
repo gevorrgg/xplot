@@ -11,11 +11,9 @@
 namespace gc::plot {
 namespace {
 
-/// True if @p text is empty or only whitespace.
-bool is_blank_text(std::string_view text) {
-    return std::ranges::all_of(
-        text, [](unsigned char character) { return std::isspace(character) != 0; });
-}
+bool is_blank_text(std::string_view text);
+bool is_function_definition(std::string_view source, std::string_view right_side);
+bool looks_like_variable_times_number(std::string_view name, std::string_view variable);
 
 }  // namespace
 
@@ -77,32 +75,6 @@ void Graph::set_parameters(const std::function<double(const std::string&)>& find
     }
     if (has_changed) ++m_revision;
 }
-
-namespace {
-
-/// True if @p source is `y = …` or `f(x) = …` with no y on the right: an
-/// explicit function, not an equation in x and y.
-bool is_function_definition(std::string_view source, std::string_view right_side) {
-    if (math::strip_definition_prefix(source).size() == source.size()) return false;
-    return std::ranges::none_of(math::tokenize(right_side), [](const math::Token& token) {
-        return token.kind == math::TokenKind::Identifier && token.text == "y";
-    });
-}
-
-/// True if the parameter @p name is a variable with a numeric index,
-/// `x3` or `y2` (or `t1` for a parametric curve): most likely the product
-/// `x·3` mistyped.
-bool looks_like_variable_times_number(std::string_view name, std::string_view variable) {
-    if (name.size() < 2 || !std::ranges::all_of(name.substr(1), [](unsigned char character) {
-            return std::isdigit(character) != 0;
-        })) {
-        return false;
-    }
-    const std::string_view letter = name.substr(0, 1);
-    return letter == "x" || letter == "y" || letter == variable;
-}
-
-}  // namespace
 
 void Graph::compile() {
     ++m_revision;
@@ -168,5 +140,37 @@ void Graph::compile() {
                                name.substr(0, 1), name.substr(1), name.substr(0, 1), name.substr(1));
     }
 }
+
+namespace {
+
+/// True if @p text is empty or only whitespace.
+bool is_blank_text(std::string_view text) {
+    return std::ranges::all_of(
+        text, [](unsigned char character) { return std::isspace(character) != 0; });
+}
+
+/// True if @p source is `y = …` or `f(x) = …` with no y on the right: an
+/// explicit function, not an equation in x and y.
+bool is_function_definition(std::string_view source, std::string_view right_side) {
+    if (math::strip_definition_prefix(source).size() == source.size()) return false;
+    return std::ranges::none_of(math::tokenize(right_side), [](const math::Token& token) {
+        return token.kind == math::TokenKind::Identifier && token.text == "y";
+    });
+}
+
+/// True if the parameter @p name is a variable with a numeric index,
+/// `x3` or `y2` (or `t1` for a parametric curve): most likely the product
+/// `x·3` mistyped.
+bool looks_like_variable_times_number(std::string_view name, std::string_view variable) {
+    if (name.size() < 2 || !std::ranges::all_of(name.substr(1), [](unsigned char character) {
+            return std::isdigit(character) != 0;
+        })) {
+        return false;
+    }
+    const std::string_view letter = name.substr(0, 1);
+    return letter == "x" || letter == "y" || letter == variable;
+}
+
+}  // namespace
 
 }  // namespace gc::plot

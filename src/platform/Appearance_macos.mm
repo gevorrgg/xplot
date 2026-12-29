@@ -9,36 +9,9 @@
 namespace gc::platform {
 namespace {
 
-/// Makes the OpenGL surface follow its view after the view changed size
-/// without a resize (SFML draws through NSOpenGLContext, deprecated in
-/// favour of Metal but still the only OpenGL path).
-void update_open_gl_surface() {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    [[NSOpenGLContext currentContext] update];
-#pragma clang diagnostic pop
-}
-
-/// The window's close, minimise and zoom buttons.
-NSArray<NSButton*>* window_buttons(NSWindow* window) {
-    NSMutableArray<NSButton*>* buttons = [NSMutableArray array];
-    for (const NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
-        NSButton* button = [window standardWindowButton:kind];
-        if (button != nil) [buttons addObject:button];
-    }
-    return buttons;
-}
-
-/// Leaves nothing of the title bar but the window buttons. A transparent title
-/// bar gets its background back in full screen, where it would be an opaque
-/// strip over the top of the app. The system does that by unhiding the view,
-/// the same one all along, so it is made clear once rather than hidden.
-void clear_title_bar_background(NSWindow* window) {
-    NSArray<NSButton*>* buttons = window_buttons(window);
-    for (NSView* view in buttons.firstObject.superview.subviews) {
-        if (![buttons containsObject:(NSButton*)view]) view.alphaValue = 0.0;
-    }
-}
+void clear_title_bar_background(NSWindow* window);
+void update_open_gl_surface();
+NSArray<NSButton*>* window_buttons(NSWindow* window);
 
 }  // namespace
 
@@ -172,4 +145,39 @@ void drag_window(sf::WindowBase& window) {
     }
 }
 
+namespace {
+
+/// Leaves nothing of the title bar but the window buttons. A transparent title
+/// bar gets its background back in full screen, where it would be an opaque
+/// strip over the top of the app. The system does that by unhiding the view,
+/// the same one all along, so it is made clear once rather than hidden.
+void clear_title_bar_background(NSWindow* window) {
+    NSArray<NSButton*>* buttons = window_buttons(window);
+    for (NSView* view in buttons.firstObject.superview.subviews) {
+        if (![buttons containsObject:(NSButton*)view]) view.alphaValue = 0.0;
+    }
+}
+
+/// Makes the OpenGL surface follow its view after the view changed size
+/// without a resize (SFML draws through NSOpenGLContext, deprecated in
+/// favour of Metal but still the only OpenGL path).
+void update_open_gl_surface() {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    [[NSOpenGLContext currentContext] update];
+#pragma clang diagnostic pop
+}
+
+/// The window's close, minimise and zoom buttons.
+NSArray<NSButton*>* window_buttons(NSWindow* window) {
+    NSMutableArray<NSButton*>* buttons = [NSMutableArray array];
+    for (const NSWindowButton kind :
+         {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
+        NSButton* button = [window standardWindowButton:kind];
+        if (button != nil) [buttons addObject:button];
+    }
+    return buttons;
+}
+
+}  // namespace
 }  // namespace gc::platform

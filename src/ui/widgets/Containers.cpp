@@ -38,21 +38,7 @@ constexpr float scrollbar_fade_seconds = 0.15f;
 constexpr float scrollbar_gap = 6.0f;
 constexpr float scrollbar_outset = 12.0f;
 
-/// A soft drop shadow: rounded rectangles growing outwards, each fainter.
-/// Drawn on ImGui's background list — above the plot, below every window.
-void draw_shadow(const sf::FloatRect& bounds, float rounding, float alpha) {
-    ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
-    constexpr int layers = 10;
-    for (int layer = layers; layer >= 1; --layer) {
-        const float spread = to_pixels(1.6f) * static_cast<float>(layer);
-        const float layer_alpha = alpha * 0.022f * static_cast<float>(layers - layer + 1) / layers;
-        const ImVec2 min{bounds.position.x - spread, bounds.position.y - spread + to_pixels(3.0f)};
-        const ImVec2 max{bounds.position.x + bounds.size.x + spread,
-                         bounds.position.y + bounds.size.y + spread + to_pixels(3.0f)};
-        draw_list->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, layer_alpha}),
-                                 rounding + spread);
-    }
-}
+void draw_shadow(const sf::FloatRect& bounds, float rounding, float alpha);
 
 }  // namespace
 
@@ -215,4 +201,23 @@ void ScrollArea::scroll_smoothly() {
     m_state.last_applied_scroll = next_scroll;
 }
 
+namespace {
+
+/// A soft drop shadow: rounded rectangles growing outwards, each fainter.
+/// Drawn on ImGui's background list — above the plot, below every window.
+void draw_shadow(const sf::FloatRect& bounds, float rounding, float alpha) {
+    ImDrawList* draw_list = ImGui::GetBackgroundDrawList();
+    constexpr int layers = 10;
+    for (int layer = layers; layer >= 1; --layer) {
+        const float spread = to_pixels(1.6f) * static_cast<float>(layer);
+        const float layer_alpha = alpha * 0.022f * static_cast<float>(layers - layer + 1) / layers;
+        const ImVec2 min{bounds.position.x - spread, bounds.position.y - spread + to_pixels(3.0f)};
+        const ImVec2 max{bounds.position.x + bounds.size.x + spread,
+                         bounds.position.y + bounds.size.y + spread + to_pixels(3.0f)};
+        draw_list->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, layer_alpha}),
+                                 rounding + spread);
+    }
+}
+
+}  // namespace
 }  // namespace gc::ui

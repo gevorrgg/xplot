@@ -29,25 +29,11 @@ constexpr double pole_ratio = 1e-3;
 
 constexpr int max_iterations = 100;
 
-[[nodiscard]] double compute_cross_product(Vec2d first, Vec2d second) {
-    return first.x * second.y - first.y * second.x;
-}
-
 /// One segment of a curve: from pieces[piece][index] to pieces[piece][index + 1].
 struct Segment {
     std::uint32_t piece;
     std::uint32_t index;
 };
-
-[[nodiscard]] std::vector<Segment> collect_segments(std::span<const ScreenPolyline> pieces) {
-    std::vector<Segment> segments;
-    for (std::size_t piece = 0; piece < pieces.size(); ++piece) {
-        for (std::size_t index = 0; index + 1 < pieces[piece].size(); ++index) {
-            segments.push_back({static_cast<std::uint32_t>(piece), static_cast<std::uint32_t>(index)});
-        }
-    }
-    return segments;
-}
 
 /// Buckets of segments by the screen cells their bounding boxes overlap.
 class SpatialGrid {
@@ -115,97 +101,27 @@ struct Candidate {
 /// The end of a segment: its start or its end point.
 enum class SegmentEnd : std::uint32_t { Start = 0, End = 1 };
 
-[[nodiscard]] std::size_t point_index(Segment segment, SegmentEnd end) {
-    return segment.index + static_cast<std::uint32_t>(end);
-}
-
-[[nodiscard]] Vec2d locate_on_screen(const CurveShape& curve, Segment segment,
-                                     SegmentEnd end = SegmentEnd::Start) {
-    return Vec2d(curve.pieces[segment.piece][point_index(segment, end)]);
-}
-
-/// True if the parameters along two segments, 0 … 1 each, both lie on
-/// their segments, up to rounding.
-[[nodiscard]] bool is_within_both_segments(double position_on_first, double position_on_second) {
-    constexpr double slack = 1e-9;
-    return !(position_on_first < -slack || position_on_first > 1.0 + slack ||
-             position_on_second < -slack || position_on_second > 1.0 + slack);
-}
-
-/// Crossings of the polylines of @p first and @p second on screen.
 [[nodiscard]] std::vector<Candidate> find_candidates(const CurveShape& first,
                                                      const CurveShape& second,
-                                                     const sf::FloatRect& canvas) {
-    const std::vector<Segment> segments_of_first = collect_segments(first.pieces);
-    const std::vector<Segment> segments_of_second = collect_segments(second.pieces);
-    if (segments_of_first.empty() || segments_of_second.empty()) return {};
-
-    SpatialGrid grid(canvas);
-    for (std::uint32_t segment_index = 0; segment_index < segments_of_second.size();
-         ++segment_index) {
-        grid.insert(segment_index, locate_on_screen(second, segments_of_second[segment_index]),
-                    locate_on_screen(second, segments_of_second[segment_index], SegmentEnd::End));
-    }
-
-    // Segment pairs sharing several cells are met several times: collect
-    // the pairs first, then test each once.
-    std::vector<std::pair<std::uint32_t, std::uint32_t>> pairs;
-    for (std::uint32_t first_index = 0; first_index < segments_of_first.size(); ++first_index) {
-        const Vec2d start = locate_on_screen(first, segments_of_first[first_index]);
-        const Vec2d end = locate_on_screen(first, segments_of_first[first_index], SegmentEnd::End);
-        grid.for_each_cell(SpatialGrid::min(start, end), SpatialGrid::max(start, end),
-                           [&](std::size_t cell_index) {
-                               for (const std::uint32_t second_index : grid.segments_in(cell_index))
-                                   pairs.emplace_back(first_index, second_index);
-                           });
-    }
-    std::ranges::sort(pairs);
-    const auto [last, end] = std::ranges::unique(pairs);
-    pairs.erase(last, end);
-
-    std::vector<Candidate> candidates;
-    for (const auto& [first_index, second_index] : pairs) {
-        const Vec2d first_start = locate_on_screen(first, segments_of_first[first_index]);
-        const Vec2d first_direction =
-            locate_on_screen(first, segments_of_first[first_index], SegmentEnd::End) - first_start;
-        const Vec2d second_start = locate_on_screen(second, segments_of_second[second_index]);
-        const Vec2d second_direction =
-            locate_on_screen(second, segments_of_second[second_index], SegmentEnd::End) -
-            second_start;
-        const double denominator = compute_cross_product(first_direction, second_direction);
-        const bool are_parallel =
-            std::abs(denominator) <= 1e-12 * first_direction.length() * second_direction.length();
-        if (are_parallel) continue;
-        const double position_on_first =
-            compute_cross_product(second_start - first_start, second_direction) / denominator;
-        const double position_on_second =
-            compute_cross_product(second_start - first_start, first_direction) / denominator;
-        if (!is_within_both_segments(position_on_first, position_on_second)) continue;
-        candidates.push_back({segments_of_first[first_index], segments_of_second[second_index],
-                              position_on_first, position_on_second,
-                              first_start + position_on_first * first_direction});
-    }
-    return candidates;
-}
-
-/// The parameter s of @p curve at the @p end of @p segment.
+                                                     const sf::FloatRect& canvas);
+[[nodiscard]] std::optional<Vec2d> refine_candidate(const CurveShape& first,
+                                                    const CurveShape& second,
+                                                    const Candidate& candidate,
+                                                    const PlotTransform& transform);
+[[nodiscard]] std::vector<Segment> collect_segments(std::span<const ScreenPolyline> pieces);
+[[nodiscard]] Vec2d locate_on_screen(const CurveShape& curve, Segment segment,
+                                     SegmentEnd end = SegmentEnd::Start);
+[[nodiscard]] double compute_cross_product(Vec2d first, Vec2d second);
+[[nodiscard]] bool is_within_both_segments(double position_on_first, double position_on_second);
+[[nodiscard]] std::optional<Vec2d> solve_along(const CurveShape& curve, Segment segment,
+                                               double position_on_segment,
+                                               const std::function<double(Vec2d)>& equation,
+                                               const PlotTransform& transform);
 [[nodiscard]] double compute_parameter(const CurveShape& curve, Segment segment, SegmentEnd end,
-                                       const PlotTransform& transform) {
-    if (!curve.parameters.empty())
-        return curve.parameters[segment.piece][point_index(segment, end)];
-    const Vec2d point =
-        transform.to_coordinates(curve.pieces[segment.piece][point_index(segment, end)]);
-    return curve.parameter_axis == 0 ? point.x : point.y;
-}
-
-bool have_same_sign(double first, double second) {
-    return (first > 0.0) == (second > 0.0);
-}
-
-/// True if [@p low, @p high] has shrunk to a few doubles.
-bool is_bracket_exhausted(double low, double high) {
-    return std::abs(high - low) <= 4.0 * std::numeric_limits<double>::epsilon() * std::max(std::abs(low), std::abs(high));
-}
+                                       const PlotTransform& transform);
+[[nodiscard]] std::size_t point_index(Segment segment, SegmentEnd end);
+bool have_same_sign(double first, double second);
+bool is_bracket_exhausted(double low, double high);
 
 /// A root of @p residual in [low, high] where it changes sign, by the
 /// Illinois variant of false position; nothing without a sign change, or
@@ -248,44 +164,6 @@ template <typename Residual>
     return root;
 }
 
-/// Solves E(p(s)) = 0 near the crossing at @p position_on_segment (0 … 1) on segment
-/// @p segment of the parametrised @p curve.
-[[nodiscard]] std::optional<Vec2d> solve_along(const CurveShape& curve, Segment segment,
-                                               double position_on_segment,
-                                               const std::function<double(Vec2d)>& equation,
-                                               const PlotTransform& transform) {
-    const double start_parameter = compute_parameter(curve, segment, SegmentEnd::Start, transform);
-    const double end_parameter = compute_parameter(curve, segment, SegmentEnd::End, transform);
-    if (!std::isfinite(start_parameter) || !std::isfinite(end_parameter) ||
-        start_parameter == end_parameter)
-        return std::nullopt;
-    const auto residual = [&](double parameter) { return equation(curve.point(parameter)); };
-
-    // First a few pixels around the crossing: a long segment (an axis) may
-    // hold several roots, and its ends show no sign change between two.
-    const double segment_pixels =
-        (locate_on_screen(curve, segment, SegmentEnd::End) - locate_on_screen(curve, segment))
-            .length();
-    const double crossing_parameter =
-        start_parameter + position_on_segment * (end_parameter - start_parameter);
-    std::optional<double> root;
-    if (segment_pixels > 2.0 * max_shift_pixels) {
-        const double max_shift =
-            max_shift_pixels / segment_pixels * (end_parameter - start_parameter);
-        root = find_bracketed_root(residual, crossing_parameter - max_shift,
-                                   crossing_parameter + max_shift);
-    }
-    // Then the segment, then wider: the polyline's corners are rounded to
-    // float, and the crossing may sit right on one.
-    if (!root) root = find_bracketed_root(residual, start_parameter, end_parameter);
-    if (!root) {
-        const double margin = 0.5 * (end_parameter - start_parameter);
-        root = find_bracketed_root(residual, start_parameter - margin, end_parameter + margin);
-    }
-    if (!root) return std::nullopt;
-    return curve.point(*root);
-}
-
 /// Newton's method for R(x) = 0 in two unknowns, starting at @p guess,
 /// with a Jacobian from central differences of steps @p step; converged
 /// when a step is below @p tolerance in both unknowns.
@@ -320,57 +198,29 @@ template <typename Residual>
     return std::nullopt;
 }
 
-/// The refined point of @p candidate, in basis coordinates.
-[[nodiscard]] std::optional<Vec2d> refine_candidate(const CurveShape& first,
-                                                    const CurveShape& second,
-                                                    const Candidate& candidate,
-                                                    const PlotTransform& transform) {
-    // A parametrised curve against an equation: one unknown, bracketed.
-    if (first.point && second.equation && (!first.equation || !second.point)) {
-        return solve_along(first, candidate.first, candidate.position_on_first, second.equation,
-                           transform);
-    }
-    if (second.point && first.equation) {
-        return solve_along(second, candidate.second, candidate.position_on_second, first.equation,
-                           transform);
-    }
-
-    if (first.equation && second.equation) {
-        // Two implicit curves: E₁(u, v) = E₂(u, v) = 0.
-        const sf::Vector2f screen(candidate.screen);
-        const Vec2d start = transform.to_coordinates(screen);
-        const Vec2d right = transform.to_coordinates(screen + sf::Vector2f(1.0f, 0.0f)) - start;
-        const Vec2d down = transform.to_coordinates(screen + sf::Vector2f(0.0f, 1.0f)) - start;
-        const double units_per_pixel =
-            std::max({std::abs(right.x), std::abs(right.y), std::abs(down.x), std::abs(down.y)});
-        return solve_by_newton(
-            [&](Vec2d point) { return Vec2d{first.equation(point), second.equation(point)}; },
-            start, Vec2d(1e-4 * units_per_pixel, 1e-4 * units_per_pixel),
-            Vec2d(1e-9 * units_per_pixel, 1e-9 * units_per_pixel));
-    }
-
-    // Two parametric curves: p₁(s) = p₂(t).
-    const double first_start =
-        compute_parameter(first, candidate.first, SegmentEnd::Start, transform);
-    const double first_end = compute_parameter(first, candidate.first, SegmentEnd::End, transform);
-    const double second_start =
-        compute_parameter(second, candidate.second, SegmentEnd::Start, transform);
-    const double second_end =
-        compute_parameter(second, candidate.second, SegmentEnd::End, transform);
-    const double first_span = std::abs(first_end - first_start);
-    const double second_span = std::abs(second_end - second_start);
-    if (!(first_span > 0.0) || !(second_span > 0.0)) return std::nullopt;
-    const Vec2d start{first_start + candidate.position_on_first * (first_end - first_start),
-                      second_start + candidate.position_on_second * (second_end - second_start)};
-    const auto solution = solve_by_newton(
-        [&](Vec2d parameters) { return first.point(parameters.x) - second.point(parameters.y); },
-        start, Vec2d(1e-4 * first_span, 1e-4 * second_span),
-        Vec2d(1e-9 * first_span, 1e-9 * second_span));
-    if (!solution) return std::nullopt;
-    return first.point(solution->x);
-}
-
 }  // namespace
+
+std::vector<Vec2d> find_curve_intersections(const CurveShape& first, const CurveShape& second,
+                                            const PlotTransform& transform, std::size_t limit) {
+    std::vector<Vec2d> points;
+    std::vector<Vec2d> screen_points;  ///< where each of points is on screen
+    for (const Candidate& candidate :
+         find_candidates(first, second, transform.viewport().canvas())) {
+        if (points.size() >= limit) break;
+        const std::optional<Vec2d> point = refine_candidate(first, second, candidate, transform);
+        if (!point) continue;
+        const Vec2d screen = transform.to_screen_exact(*point);
+        if (!std::isfinite(screen.x) || !std::isfinite(screen.y)) continue;
+        if ((screen - candidate.screen).length() > max_shift_pixels) continue;
+        const bool is_duplicate = std::ranges::any_of(screen_points, [&](Vec2d other) {
+            return (other - screen).length() < same_point_pixels;
+        });
+        if (is_duplicate) continue;
+        points.push_back(*point);
+        screen_points.push_back(screen);
+    }
+    return points;
+}
 
 CurveShape make_function_shape(std::span<const ScreenPolyline> pieces,
                                std::function<double(double)> function) {
@@ -428,26 +278,203 @@ CurveShape make_axis_shape(int axis, std::span<const ScreenPolyline> pieces) {
     return shape;
 }
 
-std::vector<Vec2d> find_curve_intersections(const CurveShape& first, const CurveShape& second,
-                                            const PlotTransform& transform, std::size_t limit) {
-    std::vector<Vec2d> points;
-    std::vector<Vec2d> screen_points;  ///< where each of points is on screen
-    for (const Candidate& candidate :
-         find_candidates(first, second, transform.viewport().canvas())) {
-        if (points.size() >= limit) break;
-        const std::optional<Vec2d> point = refine_candidate(first, second, candidate, transform);
-        if (!point) continue;
-        const Vec2d screen = transform.to_screen_exact(*point);
-        if (!std::isfinite(screen.x) || !std::isfinite(screen.y)) continue;
-        if ((screen - candidate.screen).length() > max_shift_pixels) continue;
-        const bool is_duplicate = std::ranges::any_of(screen_points, [&](Vec2d other) {
-            return (other - screen).length() < same_point_pixels;
-        });
-        if (is_duplicate) continue;
-        points.push_back(*point);
-        screen_points.push_back(screen);
+namespace {
+
+/// Crossings of the polylines of @p first and @p second on screen.
+[[nodiscard]] std::vector<Candidate> find_candidates(const CurveShape& first,
+                                                     const CurveShape& second,
+                                                     const sf::FloatRect& canvas) {
+    const std::vector<Segment> segments_of_first = collect_segments(first.pieces);
+    const std::vector<Segment> segments_of_second = collect_segments(second.pieces);
+    if (segments_of_first.empty() || segments_of_second.empty()) return {};
+
+    SpatialGrid grid(canvas);
+    for (std::uint32_t segment_index = 0; segment_index < segments_of_second.size();
+         ++segment_index) {
+        grid.insert(segment_index, locate_on_screen(second, segments_of_second[segment_index]),
+                    locate_on_screen(second, segments_of_second[segment_index], SegmentEnd::End));
     }
-    return points;
+
+    // Segment pairs sharing several cells are met several times: collect
+    // the pairs first, then test each once.
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> pairs;
+    for (std::uint32_t first_index = 0; first_index < segments_of_first.size(); ++first_index) {
+        const Vec2d start = locate_on_screen(first, segments_of_first[first_index]);
+        const Vec2d end = locate_on_screen(first, segments_of_first[first_index], SegmentEnd::End);
+        grid.for_each_cell(SpatialGrid::min(start, end), SpatialGrid::max(start, end),
+                           [&](std::size_t cell_index) {
+                               for (const std::uint32_t second_index : grid.segments_in(cell_index))
+                                   pairs.emplace_back(first_index, second_index);
+                           });
+    }
+    std::ranges::sort(pairs);
+    const auto [last, end] = std::ranges::unique(pairs);
+    pairs.erase(last, end);
+
+    std::vector<Candidate> candidates;
+    for (const auto& [first_index, second_index] : pairs) {
+        const Vec2d first_start = locate_on_screen(first, segments_of_first[first_index]);
+        const Vec2d first_direction =
+            locate_on_screen(first, segments_of_first[first_index], SegmentEnd::End) - first_start;
+        const Vec2d second_start = locate_on_screen(second, segments_of_second[second_index]);
+        const Vec2d second_direction =
+            locate_on_screen(second, segments_of_second[second_index], SegmentEnd::End) -
+            second_start;
+        const double denominator = compute_cross_product(first_direction, second_direction);
+        const bool are_parallel =
+            std::abs(denominator) <= 1e-12 * first_direction.length() * second_direction.length();
+        if (are_parallel) continue;
+        const double position_on_first =
+            compute_cross_product(second_start - first_start, second_direction) / denominator;
+        const double position_on_second =
+            compute_cross_product(second_start - first_start, first_direction) / denominator;
+        if (!is_within_both_segments(position_on_first, position_on_second)) continue;
+        candidates.push_back({segments_of_first[first_index], segments_of_second[second_index],
+                              position_on_first, position_on_second,
+                              first_start + position_on_first * first_direction});
+    }
+    return candidates;
 }
+
+/// The refined point of @p candidate, in basis coordinates.
+[[nodiscard]] std::optional<Vec2d> refine_candidate(const CurveShape& first,
+                                                    const CurveShape& second,
+                                                    const Candidate& candidate,
+                                                    const PlotTransform& transform) {
+    // A parametrised curve against an equation: one unknown, bracketed.
+    if (first.point && second.equation && (!first.equation || !second.point)) {
+        return solve_along(first, candidate.first, candidate.position_on_first, second.equation,
+                           transform);
+    }
+    if (second.point && first.equation) {
+        return solve_along(second, candidate.second, candidate.position_on_second, first.equation,
+                           transform);
+    }
+
+    if (first.equation && second.equation) {
+        // Two implicit curves: E₁(u, v) = E₂(u, v) = 0.
+        const sf::Vector2f screen(candidate.screen);
+        const Vec2d start = transform.to_coordinates(screen);
+        const Vec2d right = transform.to_coordinates(screen + sf::Vector2f(1.0f, 0.0f)) - start;
+        const Vec2d down = transform.to_coordinates(screen + sf::Vector2f(0.0f, 1.0f)) - start;
+        const double units_per_pixel =
+            std::max({std::abs(right.x), std::abs(right.y), std::abs(down.x), std::abs(down.y)});
+        return solve_by_newton(
+            [&](Vec2d point) { return Vec2d{first.equation(point), second.equation(point)}; },
+            start, Vec2d(1e-4 * units_per_pixel, 1e-4 * units_per_pixel),
+            Vec2d(1e-9 * units_per_pixel, 1e-9 * units_per_pixel));
+    }
+
+    // Two parametric curves: p₁(s) = p₂(t).
+    const double first_start =
+        compute_parameter(first, candidate.first, SegmentEnd::Start, transform);
+    const double first_end = compute_parameter(first, candidate.first, SegmentEnd::End, transform);
+    const double second_start =
+        compute_parameter(second, candidate.second, SegmentEnd::Start, transform);
+    const double second_end =
+        compute_parameter(second, candidate.second, SegmentEnd::End, transform);
+    const double first_span = std::abs(first_end - first_start);
+    const double second_span = std::abs(second_end - second_start);
+    if (!(first_span > 0.0) || !(second_span > 0.0)) return std::nullopt;
+    const Vec2d start{first_start + candidate.position_on_first * (first_end - first_start),
+                      second_start + candidate.position_on_second * (second_end - second_start)};
+    const auto solution = solve_by_newton(
+        [&](Vec2d parameters) { return first.point(parameters.x) - second.point(parameters.y); },
+        start, Vec2d(1e-4 * first_span, 1e-4 * second_span),
+        Vec2d(1e-9 * first_span, 1e-9 * second_span));
+    if (!solution) return std::nullopt;
+    return first.point(solution->x);
+}
+
+[[nodiscard]] std::vector<Segment> collect_segments(std::span<const ScreenPolyline> pieces) {
+    std::vector<Segment> segments;
+    for (std::size_t piece = 0; piece < pieces.size(); ++piece) {
+        for (std::size_t index = 0; index + 1 < pieces[piece].size(); ++index) {
+            segments.push_back(
+                {static_cast<std::uint32_t>(piece), static_cast<std::uint32_t>(index)});
+        }
+    }
+    return segments;
+}
+
+[[nodiscard]] Vec2d locate_on_screen(const CurveShape& curve, Segment segment, SegmentEnd end) {
+    return Vec2d(curve.pieces[segment.piece][point_index(segment, end)]);
+}
+
+[[nodiscard]] double compute_cross_product(Vec2d first, Vec2d second) {
+    return first.x * second.y - first.y * second.x;
+}
+
+/// True if the parameters along two segments, 0 … 1 each, both lie on
+/// their segments, up to rounding.
+[[nodiscard]] bool is_within_both_segments(double position_on_first, double position_on_second) {
+    constexpr double slack = 1e-9;
+    return !(position_on_first < -slack || position_on_first > 1.0 + slack ||
+             position_on_second < -slack || position_on_second > 1.0 + slack);
+}
+
+/// Solves E(p(s)) = 0 near the crossing at @p position_on_segment (0 … 1) on segment
+/// @p segment of the parametrised @p curve.
+[[nodiscard]] std::optional<Vec2d> solve_along(const CurveShape& curve, Segment segment,
+                                               double position_on_segment,
+                                               const std::function<double(Vec2d)>& equation,
+                                               const PlotTransform& transform) {
+    const double start_parameter = compute_parameter(curve, segment, SegmentEnd::Start, transform);
+    const double end_parameter = compute_parameter(curve, segment, SegmentEnd::End, transform);
+    if (!std::isfinite(start_parameter) || !std::isfinite(end_parameter) ||
+        start_parameter == end_parameter)
+        return std::nullopt;
+    const auto residual = [&](double parameter) { return equation(curve.point(parameter)); };
+
+    // First a few pixels around the crossing: a long segment (an axis) may
+    // hold several roots, and its ends show no sign change between two.
+    const double segment_pixels =
+        (locate_on_screen(curve, segment, SegmentEnd::End) - locate_on_screen(curve, segment))
+            .length();
+    const double crossing_parameter =
+        start_parameter + position_on_segment * (end_parameter - start_parameter);
+    std::optional<double> root;
+    if (segment_pixels > 2.0 * max_shift_pixels) {
+        const double max_shift =
+            max_shift_pixels / segment_pixels * (end_parameter - start_parameter);
+        root = find_bracketed_root(residual, crossing_parameter - max_shift,
+                                   crossing_parameter + max_shift);
+    }
+    // Then the segment, then wider: the polyline's corners are rounded to
+    // float, and the crossing may sit right on one.
+    if (!root) root = find_bracketed_root(residual, start_parameter, end_parameter);
+    if (!root) {
+        const double margin = 0.5 * (end_parameter - start_parameter);
+        root = find_bracketed_root(residual, start_parameter - margin, end_parameter + margin);
+    }
+    if (!root) return std::nullopt;
+    return curve.point(*root);
+}
+
+/// The parameter s of @p curve at the @p end of @p segment.
+[[nodiscard]] double compute_parameter(const CurveShape& curve, Segment segment, SegmentEnd end,
+                                       const PlotTransform& transform) {
+    if (!curve.parameters.empty())
+        return curve.parameters[segment.piece][point_index(segment, end)];
+    const Vec2d point =
+        transform.to_coordinates(curve.pieces[segment.piece][point_index(segment, end)]);
+    return curve.parameter_axis == 0 ? point.x : point.y;
+}
+
+[[nodiscard]] std::size_t point_index(Segment segment, SegmentEnd end) {
+    return segment.index + static_cast<std::uint32_t>(end);
+}
+
+bool have_same_sign(double first, double second) {
+    return (first > 0.0) == (second > 0.0);
+}
+
+/// True if [@p low, @p high] has shrunk to a few doubles.
+bool is_bracket_exhausted(double low, double high) {
+    return std::abs(high - low) <=
+           4.0 * std::numeric_limits<double>::epsilon() * std::max(std::abs(low), std::abs(high));
+}
+
+}  // namespace
 
 }  // namespace gc::plot

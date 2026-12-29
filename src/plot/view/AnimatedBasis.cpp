@@ -7,24 +7,13 @@
 namespace gc::plot {
 namespace {
 
-/// Smoothstep easing: starts and ends with zero velocity.
-double ease_in_out(double progress) {
-    return progress * progress * (3.0 - 2.0 * progress);
-}
-
 /// Following stops once the basis is this close to the target, relative to
 /// the vectors' length: far below a pixel at any zoom that shows them.
 constexpr double follow_epsilon = 1e-9;
 
-Vec2d interpolate_linearly(Vec2d from, Vec2d to, double progress) {
-    return from + (to - from) * progress;
-}
-
-bool is_close(const Basis& first, const Basis& second) {
-    const double scale = std::max({1e-12, first.i().length(), first.j().length()});
-    return (first.i() - second.i()).length() <= follow_epsilon * scale &&
-           (first.j() - second.j()).length() <= follow_epsilon * scale;
-}
+Vec2d interpolate_linearly(Vec2d from, Vec2d to, double progress);
+bool is_close(const Basis& first, const Basis& second);
+double ease_in_out(double progress);
 
 }  // namespace
 
@@ -103,5 +92,24 @@ void AnimatedBasis::update(double elapsed_seconds) {
         jump_to(m_target);  // the path left the valid region: finish at once
     }
 }
+
+namespace {
+
+Vec2d interpolate_linearly(Vec2d from, Vec2d to, double progress) {
+    return from + (to - from) * progress;
+}
+
+bool is_close(const Basis& first, const Basis& second) {
+    const double scale = std::max({1e-12, first.i().length(), first.j().length()});
+    return (first.i() - second.i()).length() <= follow_epsilon * scale &&
+           (first.j() - second.j()).length() <= follow_epsilon * scale;
+}
+
+/// Smoothstep easing: starts and ends with zero velocity.
+double ease_in_out(double progress) {
+    return progress * progress * (3.0 - 2.0 * progress);
+}
+
+}  // namespace
 
 }  // namespace gc::plot

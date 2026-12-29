@@ -25,106 +25,14 @@ constexpr double tangent_candidate = 0.02;
 
 constexpr double inverse_golden_ratio = 0.6180339887498949;
 
-bool is_zero(double difference, double first_value, double second_value) {
-    return std::abs(difference) <=
-           relative_tolerance * std::max({1.0, std::abs(first_value), std::abs(second_value)});
-}
-
-bool have_opposite_signs(double first, double second) {
-    return (first < 0.0) != (second < 0.0);
-}
-
-/// The crossing inside [left, right], given f − g of opposite signs at the endpoints, if
-/// it is a true root of f − g and not a jump.
-std::optional<double> refine_crossing(double left, double right, double difference_at_left,
-                                      const Function& first, const Function& second) {
-    for (int i = 0; i < bisection_steps && left < right; ++i) {
-        const double middle = left + (right - left) / 2.0;
-        if (middle <= left || middle >= right) break;  // adjacent doubles
-        const double difference_at_middle = first(middle) - second(middle);
-        if (!std::isfinite(difference_at_middle))
-            return std::nullopt;  // undefined inside: a gap, not a crossing
-        if (difference_at_middle == 0.0) return middle;
-        if (!have_opposite_signs(difference_at_middle, difference_at_left)) {
-            left = middle;
-            difference_at_left = difference_at_middle;
-        } else {
-            right = middle;
-        }
-    }
-    // Pick the end with the smaller |f − g| and check it really is a root:
-    // across a jump |f − g| stays large however small the interval gets.
-    const double first_at_left = first(left), second_at_left = second(left),
-                 first_at_right = first(right), second_at_right = second(right);
-    const double root =
-        std::abs(first_at_left - second_at_left) <= std::abs(first_at_right - second_at_right)
-            ? left
-            : right;
-    const double first_at_root = first(root), second_at_root = second(root);
-    if (!is_zero(first_at_root - second_at_root, first_at_root, second_at_root) &&
-        !is_zero(first_at_left - second_at_left, first_at_left, second_at_left) &&
-        !is_zero(first_at_right - second_at_right, first_at_right, second_at_right)) {
-        return std::nullopt;
-    }
-    return root;
-}
-
-/// Where f − g becomes defined between @p outside (undefined) and @p inside
-/// (defined) — the edge of a domain, like x = 0 for sqrt(x) — if the curves
-/// meet exactly there. Such a point is no sign change, so the crossing
-/// search cannot see it.
 std::optional<double> refine_domain_edge(double outside, double inside, const Function& first,
-                                         const Function& second) {
-    for (int i = 0; i < bisection_steps; ++i) {
-        const double middle = outside + (inside - outside) / 2.0;
-        if (middle == outside || middle == inside) break;
-        if (std::isfinite(first(middle) - second(middle))) {
-            inside = middle;
-        } else {
-            outside = middle;
-        }
-    }
-    const double first_at_edge = first(inside), second_at_edge = second(inside);
-    if (!is_zero(first_at_edge - second_at_edge, first_at_edge, second_at_edge))
-        return std::nullopt;
-    return inside;
-}
-
-/// The point of [left, right] where |f − g| is smallest, if f − g reaches zero
-/// there. Golden-section search.
+                                         const Function& second);
+bool have_opposite_signs(double first, double second);
+std::optional<double> refine_crossing(double left, double right, double difference_at_left,
+                                      const Function& first, const Function& second);
 std::optional<double> refine_tangent(double left, double right, const Function& first,
-                                     const Function& second) {
-    const auto distance_at = [&](double root) {
-        const double difference = first(root) - second(root);
-        return std::isfinite(difference) ? std::abs(difference) : HUGE_VAL;
-    };
-    double lower = right - inverse_golden_ratio * (right - left);
-    double upper = left + inverse_golden_ratio * (right - left);
-    double distance_at_lower = distance_at(lower), distance_at_upper = distance_at(upper);
-    for (int i = 0; i < golden_steps && right - left > 0.0; ++i) {
-        if (distance_at_lower < distance_at_upper) {
-            right = upper;
-            upper = lower;
-            distance_at_upper = distance_at_lower;
-            lower = right - inverse_golden_ratio * (right - left);
-            distance_at_lower = distance_at(lower);
-        } else {
-            left = lower;
-            lower = upper;
-            distance_at_lower = distance_at_upper;
-            upper = left + inverse_golden_ratio * (right - left);
-            distance_at_upper = distance_at(upper);
-        }
-    }
-    const double root = distance_at_lower < distance_at_upper ? lower : upper;
-    const double first_at_root = first(root), second_at_root = second(root);
-    // A tangent's |f − g| falls quadratically, so the search lands at about
-    // √ε relative error in u and ε in the difference.
-    if (!std::isfinite(first_at_root) || !std::isfinite(second_at_root) ||
-        !is_zero(first_at_root - second_at_root, first_at_root, second_at_root))
-        return std::nullopt;
-    return root;
-}
+                                     const Function& second);
+bool is_zero(double difference, double first_value, double second_value);
 
 /// One scan of the samples for the points where f and g meet.
 class IntersectionSearch {
@@ -182,11 +90,6 @@ private:
 
     [[nodiscard]] bool is_defined(std::size_t sample_index) const {
         return std::isfinite(m_differences[sample_index]);
-    }
-
-    void add_root(double u) {
-        // The same point can be found from two neighbouring intervals.
-        if (m_roots.empty() || u - m_roots.back() > m_grid.step / 2.0) m_roots.push_back(u);
     }
 
     /// Where a domain starts or ends, the curves may meet on its edge.
@@ -248,6 +151,11 @@ private:
             add_root(*u);
     }
 
+    void add_root(double u) {
+        // The same point can be found from two neighbouring intervals.
+        if (m_roots.empty() || u - m_roots.back() > m_grid.step / 2.0) m_roots.push_back(u);
+    }
+
     const SampleGrid& m_grid;
     std::span<const double> m_first_samples;
     std::span<const double> m_second_samples;
@@ -267,5 +175,110 @@ std::vector<Vec2d> find_intersections(const SampleGrid& grid, std::span<const do
     search.find_roots(limit);
     return search.points();
 }
+
+namespace {
+
+/// Where f − g becomes defined between @p outside (undefined) and @p inside
+/// (defined) — the edge of a domain, like x = 0 for sqrt(x) — if the curves
+/// meet exactly there. Such a point is no sign change, so the crossing
+/// search cannot see it.
+std::optional<double> refine_domain_edge(double outside, double inside, const Function& first,
+                                         const Function& second) {
+    for (int i = 0; i < bisection_steps; ++i) {
+        const double middle = outside + (inside - outside) / 2.0;
+        if (middle == outside || middle == inside) break;
+        if (std::isfinite(first(middle) - second(middle))) {
+            inside = middle;
+        } else {
+            outside = middle;
+        }
+    }
+    const double first_at_edge = first(inside), second_at_edge = second(inside);
+    if (!is_zero(first_at_edge - second_at_edge, first_at_edge, second_at_edge))
+        return std::nullopt;
+    return inside;
+}
+
+bool have_opposite_signs(double first, double second) {
+    return (first < 0.0) != (second < 0.0);
+}
+
+/// The crossing inside [left, right], given f − g of opposite signs at the endpoints, if
+/// it is a true root of f − g and not a jump.
+std::optional<double> refine_crossing(double left, double right, double difference_at_left,
+                                      const Function& first, const Function& second) {
+    for (int i = 0; i < bisection_steps && left < right; ++i) {
+        const double middle = left + (right - left) / 2.0;
+        if (middle <= left || middle >= right) break;  // adjacent doubles
+        const double difference_at_middle = first(middle) - second(middle);
+        if (!std::isfinite(difference_at_middle))
+            return std::nullopt;  // undefined inside: a gap, not a crossing
+        if (difference_at_middle == 0.0) return middle;
+        if (!have_opposite_signs(difference_at_middle, difference_at_left)) {
+            left = middle;
+            difference_at_left = difference_at_middle;
+        } else {
+            right = middle;
+        }
+    }
+    // Pick the end with the smaller |f − g| and check it really is a root:
+    // across a jump |f − g| stays large however small the interval gets.
+    const double first_at_left = first(left), second_at_left = second(left),
+                 first_at_right = first(right), second_at_right = second(right);
+    const double root =
+        std::abs(first_at_left - second_at_left) <= std::abs(first_at_right - second_at_right)
+            ? left
+            : right;
+    const double first_at_root = first(root), second_at_root = second(root);
+    if (!is_zero(first_at_root - second_at_root, first_at_root, second_at_root) &&
+        !is_zero(first_at_left - second_at_left, first_at_left, second_at_left) &&
+        !is_zero(first_at_right - second_at_right, first_at_right, second_at_right)) {
+        return std::nullopt;
+    }
+    return root;
+}
+
+/// The point of [left, right] where |f − g| is smallest, if f − g reaches zero
+/// there. Golden-section search.
+std::optional<double> refine_tangent(double left, double right, const Function& first,
+                                     const Function& second) {
+    const auto distance_at = [&](double root) {
+        const double difference = first(root) - second(root);
+        return std::isfinite(difference) ? std::abs(difference) : HUGE_VAL;
+    };
+    double lower = right - inverse_golden_ratio * (right - left);
+    double upper = left + inverse_golden_ratio * (right - left);
+    double distance_at_lower = distance_at(lower), distance_at_upper = distance_at(upper);
+    for (int i = 0; i < golden_steps && right - left > 0.0; ++i) {
+        if (distance_at_lower < distance_at_upper) {
+            right = upper;
+            upper = lower;
+            distance_at_upper = distance_at_lower;
+            lower = right - inverse_golden_ratio * (right - left);
+            distance_at_lower = distance_at(lower);
+        } else {
+            left = lower;
+            lower = upper;
+            distance_at_lower = distance_at_upper;
+            upper = left + inverse_golden_ratio * (right - left);
+            distance_at_upper = distance_at(upper);
+        }
+    }
+    const double root = distance_at_lower < distance_at_upper ? lower : upper;
+    const double first_at_root = first(root), second_at_root = second(root);
+    // A tangent's |f − g| falls quadratically, so the search lands at about
+    // √ε relative error in u and ε in the difference.
+    if (!std::isfinite(first_at_root) || !std::isfinite(second_at_root) ||
+        !is_zero(first_at_root - second_at_root, first_at_root, second_at_root))
+        return std::nullopt;
+    return root;
+}
+
+bool is_zero(double difference, double first_value, double second_value) {
+    return std::abs(difference) <=
+           relative_tolerance * std::max({1.0, std::abs(first_value), std::abs(second_value)});
+}
+
+}  // namespace
 
 }  // namespace gc::plot

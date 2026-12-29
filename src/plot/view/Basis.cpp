@@ -10,24 +10,14 @@ namespace {
 /// Mirrors the second basis vector: right-multiplying by F flips ĵ.
 constexpr Mat2 flip_j{1.0, 0.0, 0.0, -1.0};
 
-/// @p radians wrapped into (−π, π]: the short way round.
-double shortest_turn(double radians) {
-    constexpr double two_pi = 2.0 * std::numbers::pi;
-    double turn = std::remainder(radians, two_pi);
-    if (turn <= -std::numbers::pi) turn += two_pi;
-    return turn;
-}
+/// Smallest |cos| of the page turn: the plane is never shown exactly edge-on,
+/// where î and ĵ would be parallel. Raised further if a basis needs it.
+constexpr double min_flip_cosine = 0.02;
 
-/// Inverse by the adjugate; the caller guarantees det m ≠ 0.
-Mat2 inverse(const Mat2& matrix) {
-    const double determinant = matrix.determinant();
-    return Mat2{matrix.d / determinant, -matrix.b / determinant, -matrix.c / determinant,
-                matrix.a / determinant};
-}
-
-/// Orientation-preserving path: polar decomposition, rotation the short way,
-/// stretches blended linearly. Requires det(from) and det(to) of one sign.
+std::optional<Basis> interpolate_through_flip(const Basis& from, const Basis& to, double progress);
 std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, double progress);
+Mat2 inverse(const Mat2& matrix);
+double shortest_turn(double radians);
 
 }  // namespace
 
@@ -69,27 +59,15 @@ Vec2d Basis::to_coordinates(Vec2d standard) const {
     return {standard.cross(j()) / basis_determinant, i().cross(standard) / basis_determinant};
 }
 
-namespace {
-
-std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, double progress) {
-    // A mirrored basis B is written as (B·F)·F with det(B·F) > 0, and only
-    // the orientation-preserving part B·F is interpolated.
-    const bool is_mirrored = from.determinant() < 0.0;
-    const Mat2 flip = is_mirrored ? flip_j : Mat2::identity();
-    const PolarDecomposition start = polar_decompose(from.matrix() * flip);
-    const PolarDecomposition end = polar_decompose(to.matrix() * flip);
-
-    const double angle = start.angle + progress * shortest_turn(end.angle - start.angle);
-    const Mat2 stretch = start.stretch * (1.0 - progress) + end.stretch * progress;
-    const Mat2 matrix = Mat2::rotation(angle) * stretch * flip;
-
-    if (auto basis = Basis::make(matrix.column0(), matrix.column1())) return *basis;
-    return std::nullopt;
+std::optional<Basis> Basis::interpolate(const Basis& from, const Basis& to, double progress) {
+    if (progress <= 0.0) return from;
+    if (progress >= 1.0) return to;
+    if ((from.determinant() < 0.0) != (to.determinant() < 0.0))
+        return interpolate_through_flip(from, to, progress);
+    return interpolate_rigidly(from, to, progress);
 }
 
-/// Smallest |cos| of the page turn: the plane is never shown exactly edge-on,
-/// where î and ĵ would be parallel. Raised further if a basis needs it.
-constexpr double min_flip_cosine = 0.02;
+namespace {
 
 /// The path to a mirror image: the plane turns over in space like a page.
 ///
@@ -137,14 +115,39 @@ std::optional<Basis> interpolate_through_flip(const Basis& from, const Basis& to
     return std::nullopt;
 }
 
-}  // namespace
+/// Orientation-preserving path: polar decomposition, rotation the short way,
+/// stretches blended linearly. Requires det(from) and det(to) of one sign.
+std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, double progress) {
+    // A mirrored basis B is written as (B·F)·F with det(B·F) > 0, and only
+    // the orientation-preserving part B·F is interpolated.
+    const bool is_mirrored = from.determinant() < 0.0;
+    const Mat2 flip = is_mirrored ? flip_j : Mat2::identity();
+    const PolarDecomposition start = polar_decompose(from.matrix() * flip);
+    const PolarDecomposition end = polar_decompose(to.matrix() * flip);
 
-std::optional<Basis> Basis::interpolate(const Basis& from, const Basis& to, double progress) {
-    if (progress <= 0.0) return from;
-    if (progress >= 1.0) return to;
-    if ((from.determinant() < 0.0) != (to.determinant() < 0.0))
-        return interpolate_through_flip(from, to, progress);
-    return interpolate_rigidly(from, to, progress);
+    const double angle = start.angle + progress * shortest_turn(end.angle - start.angle);
+    const Mat2 stretch = start.stretch * (1.0 - progress) + end.stretch * progress;
+    const Mat2 matrix = Mat2::rotation(angle) * stretch * flip;
+
+    if (auto basis = Basis::make(matrix.column0(), matrix.column1())) return *basis;
+    return std::nullopt;
 }
+
+/// Inverse by the adjugate; the caller guarantees det m ≠ 0.
+Mat2 inverse(const Mat2& matrix) {
+    const double determinant = matrix.determinant();
+    return Mat2{matrix.d / determinant, -matrix.b / determinant, -matrix.c / determinant,
+                matrix.a / determinant};
+}
+
+/// @p radians wrapped into (−π, π]: the short way round.
+double shortest_turn(double radians) {
+    constexpr double two_pi = 2.0 * std::numbers::pi;
+    double turn = std::remainder(radians, two_pi);
+    if (turn <= -std::numbers::pi) turn += two_pi;
+    return turn;
+}
+
+}  // namespace
 
 }  // namespace gc::plot

@@ -10,35 +10,10 @@ namespace {
 /// Miters are never longer than this many half-widths.
 constexpr float miter_limit = 3.0f;
 
-sf::Vector2f normalize(sf::Vector2f vector) {
-    const float length = std::hypot(vector.x, vector.y);
-    return length > 0.0f ? vector / length : sf::Vector2f{};
-}
-
-sf::Vector2f rotate_quarter_turn(sf::Vector2f vector) {
-    return {-vector.y, vector.x};
-}
-
-/// Offset from point @p point_index to the edges of the thick line.
 sf::Vector2f compute_join_offset(std::span<const sf::Vector2f> points, std::size_t point_index,
-                                 float half_width) {
-    const bool has_previous = point_index > 0;
-    const bool has_next = point_index + 1 < points.size();
-
-    const sf::Vector2f incoming =
-        has_previous ? normalize(points[point_index] - points[point_index - 1]) : sf::Vector2f{};
-    const sf::Vector2f outgoing =
-        has_next ? normalize(points[point_index + 1] - points[point_index]) : incoming;
-    const sf::Vector2f segment = has_previous ? incoming : outgoing;
-
-    sf::Vector2f tangent = normalize(segment + outgoing);
-    if (tangent == sf::Vector2f{}) tangent = segment;  // a 180° turn
-
-    const sf::Vector2f join_direction = rotate_quarter_turn(tangent);
-    const float cosine =
-        std::max(join_direction.dot(rotate_quarter_turn(segment)), 1.0f / miter_limit);
-    return join_direction * (half_width / cosine);
-}
+                                 float half_width);
+sf::Vector2f normalize(sf::Vector2f vector);
+sf::Vector2f rotate_quarter_turn(sf::Vector2f vector);
 
 }  // namespace
 
@@ -69,5 +44,39 @@ void append_thick_polyline(sf::VertexArray& triangles, std::span<const sf::Vecto
         triangles.append({left[i + 1], color});
     }
 }
+
+namespace {
+
+/// Offset from point @p point_index to the edges of the thick line.
+sf::Vector2f compute_join_offset(std::span<const sf::Vector2f> points, std::size_t point_index,
+                                 float half_width) {
+    const bool has_previous = point_index > 0;
+    const bool has_next = point_index + 1 < points.size();
+
+    const sf::Vector2f incoming =
+        has_previous ? normalize(points[point_index] - points[point_index - 1]) : sf::Vector2f{};
+    const sf::Vector2f outgoing =
+        has_next ? normalize(points[point_index + 1] - points[point_index]) : incoming;
+    const sf::Vector2f segment = has_previous ? incoming : outgoing;
+
+    sf::Vector2f tangent = normalize(segment + outgoing);
+    if (tangent == sf::Vector2f{}) tangent = segment;  // a 180° turn
+
+    const sf::Vector2f join_direction = rotate_quarter_turn(tangent);
+    const float cosine =
+        std::max(join_direction.dot(rotate_quarter_turn(segment)), 1.0f / miter_limit);
+    return join_direction * (half_width / cosine);
+}
+
+sf::Vector2f normalize(sf::Vector2f vector) {
+    const float length = std::hypot(vector.x, vector.y);
+    return length > 0.0f ? vector / length : sf::Vector2f{};
+}
+
+sf::Vector2f rotate_quarter_turn(sf::Vector2f vector) {
+    return {-vector.y, vector.x};
+}
+
+}  // namespace
 
 }  // namespace gc::plot

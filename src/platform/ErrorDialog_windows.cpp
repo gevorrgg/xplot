@@ -11,6 +11,16 @@
 namespace gc::platform::detail {
 namespace {
 
+std::wstring to_utf16(std::string_view text);
+
+}  // namespace
+
+void show_error_dialog(std::string_view title, std::string_view message) {
+    MessageBoxW(nullptr, to_utf16(message).c_str(), to_utf16(title).c_str(), MB_OK | MB_ICONERROR);
+}
+
+namespace {
+
 /// UTF-8 → UTF-16 for the wide-character API.
 std::wstring to_utf16(std::string_view text) {
     if (text.empty()) return {};
@@ -23,9 +33,4 @@ std::wstring to_utf16(std::string_view text) {
 }
 
 }  // namespace
-
-void show_error_dialog(std::string_view title, std::string_view message) {
-    MessageBoxW(nullptr, to_utf16(message).c_str(), to_utf16(title).c_str(), MB_OK | MB_ICONERROR);
-}
-
 }  // namespace gc::platform::detail

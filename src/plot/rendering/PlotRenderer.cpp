@@ -35,32 +35,11 @@ constexpr float handle_radius = 13.0f;
 /// Guards against drawing millions of lines if something goes wrong.
 constexpr long long max_lines_per_family = 2000;
 
-/// Centre of the pixel containing @p coordinate: crisp 1-pixel lines.
-double snap_to_pixel_center(double coordinate) {
-    return std::floor(coordinate) + 0.5;
-}
-
 /// Integer multiples k of @p step with k·step inside [from, to].
 struct MultipleRange {
     long long first;
     long long last;
 };
-
-MultipleRange find_multiples_within(double from, double to, double step) {
-    const auto first = static_cast<long long>(std::ceil(from / step));
-    const auto last = static_cast<long long>(std::floor(to / step));
-    return {first, std::min(last, first + max_lines_per_family)};
-}
-
-Vec2d normalize(Vec2d vector) {
-    const double length = vector.length();
-    return length > 0.0 ? vector / length : Vec2d{};
-}
-
-sf::FloatRect shrink_rect(const sf::FloatRect& rect, float margin) {
-    return {rect.position + sf::Vector2f(margin, margin),
-            rect.size - sf::Vector2f(2.0f * margin, 2.0f * margin)};
-}
 
 /// A grid line on screen: the point where it crosses the other axis and
 /// the screen step for one unit along it.
@@ -69,30 +48,15 @@ struct ScreenLine {
     Vec2d direction;
 };
 
-/// The line u = coordinate (@p is_constant_u) or v = coordinate.
-///
-/// u = coordinate is the set { (coordinate, t) : t ∈ ℝ }: it crosses the u axis at
-/// (coordinate, 0) and runs along ĵ. Likewise v = coordinate runs along î.
-ScreenLine make_grid_line(const PlotTransform& transform, bool is_constant_u, double coordinate) {
-    if (is_constant_u)
-        return {transform.to_screen_exact({coordinate, 0.0}), transform.screen_delta({0.0, 1.0})};
-    return {transform.to_screen_exact({0.0, coordinate}), transform.screen_delta({1.0, 0.0})};
-}
+MultipleRange find_multiples_within(double from, double to, double step);
+ScreenLine make_grid_line(const PlotTransform& transform, bool is_constant_u, double coordinate);
+double snap_to_pixel_center(double coordinate);
+sf::FloatRect shrink_rect(const sf::FloatRect& rect, float margin);
+Vec2d normalize(Vec2d vector);
 
 }  // namespace
 
 PlotRenderer::PlotRenderer(const std::filesystem::path& label_font) : m_font(label_font) {}
-
-sf::Text PlotRenderer::make_label(const std::string& utf8, sf::Color color, float size) const {
-    // Glyphs are rasterised at the physical size, so labels stay sharp on
-    // high-resolution screens.
-    sf::Text text(m_font, sf::String::fromUtf8(utf8.begin(), utf8.end()),
-                  static_cast<unsigned>(std::lround(to_pixels(size))));
-    text.setFillColor(color);
-    text.setOutlineColor(m_theme->label_halo);
-    text.setOutlineThickness(to_pixels(label_halo_width));
-    return text;
-}
 
 void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform,
                         const GraphList& graphs, const Scene& scene,
@@ -165,52 +129,6 @@ void PlotRenderer::draw_axes(sf::RenderTarget& target, const PlotTransform& tran
         append_thick_polyline(triangles, ends, to_pixels(axis_width), m_theme->axis);
     }
     target.draw(triangles);
-}
-
-void PlotRenderer::place_label(sf::Text& label, Vec2d anchor, Vec2d away_direction,
-                               const sf::FloatRect& canvas) const {
-    const sf::FloatRect label_bounds = label.getLocalBounds();
-    const Vec2d half_size{label_bounds.size.x / 2.0, label_bounds.size.y / 2.0};
-
-    // Distance from the centre of the box to its edge in direction `away_direction`
-    // (the support function of a rectangle), so the gap is the same
-    // whichever way the label is pushed.
-    const double label_extent =
-        half_size.x * std::abs(away_direction.x) + half_size.y * std::abs(away_direction.y);
-    Vec2d center = anchor + away_direction * (to_pixels(label_gap) + label_extent);
-
-    const sf::FloatRect area = shrink_rect(canvas, to_pixels(label_margin));
-    center.x = std::clamp(center.x, area.position.x + half_size.x,
-                          area.position.x + area.size.x - half_size.x);
-    center.y = std::clamp(center.y, area.position.y + half_size.y,
-                          area.position.y + area.size.y - half_size.y);
-
-    label.setPosition(sf::Vector2f(center - half_size) - label_bounds.position);
-}
-
-bool PlotRenderer::is_covered_by_marker(const sf::Text& label, const Scene& scene) const {
-    // The label's box with its halo, against the marker's ring.
-    const sf::FloatRect label_bounds =
-        shrink_rect(label.getGlobalBounds(), -to_pixels(label_halo_width));
-    const float marker_radius = to_pixels(intersection_radius + intersection_ring);
-    return std::ranges::any_of(scene.intersections(), [&](const Intersection& point) {
-        const sf::Vector2f nearest{std::clamp(point.screen.x, label_bounds.position.x,
-                                              label_bounds.position.x + label_bounds.size.x),
-                                   std::clamp(point.screen.y, label_bounds.position.y,
-                                              label_bounds.position.y + label_bounds.size.y)};
-        return (point.screen - nearest).length() < marker_radius;
-    });
-}
-
-void PlotRenderer::place_label_clear_of_markers(sf::Text& label, Vec2d anchor, Vec2d away_direction,
-                                                const sf::FloatRect& canvas,
-                                                const Scene& scene) const {
-    place_label(label, anchor, away_direction, canvas);
-    if (!is_covered_by_marker(label, scene)) return;
-    const sf::Vector2f first = label.getPosition();
-    place_label(label, anchor, -away_direction, canvas);
-    if (is_covered_by_marker(label, scene))
-        label.setPosition(first);  // covered either way: keep the usual side
 }
 
 void PlotRenderer::draw_tick_labels(sf::RenderTarget& target, const PlotTransform& transform,
@@ -369,5 +287,97 @@ void PlotRenderer::draw_highlight(sf::RenderTarget& target, const CurvePoint& po
     dot.setOutlineThickness(to_pixels(highlight_outline));
     target.draw(dot);
 }
+
+sf::Text PlotRenderer::make_label(const std::string& utf8, sf::Color color, float size) const {
+    // Glyphs are rasterised at the physical size, so labels stay sharp on
+    // high-resolution screens.
+    sf::Text text(m_font, sf::String::fromUtf8(utf8.begin(), utf8.end()),
+                  static_cast<unsigned>(std::lround(to_pixels(size))));
+    text.setFillColor(color);
+    text.setOutlineColor(m_theme->label_halo);
+    text.setOutlineThickness(to_pixels(label_halo_width));
+    return text;
+}
+
+void PlotRenderer::place_label_clear_of_markers(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                                                const sf::FloatRect& canvas,
+                                                const Scene& scene) const {
+    place_label(label, anchor, away_direction, canvas);
+    if (!is_covered_by_marker(label, scene)) return;
+    const sf::Vector2f first = label.getPosition();
+    place_label(label, anchor, -away_direction, canvas);
+    if (is_covered_by_marker(label, scene))
+        label.setPosition(first);  // covered either way: keep the usual side
+}
+
+void PlotRenderer::place_label(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                               const sf::FloatRect& canvas) const {
+    const sf::FloatRect label_bounds = label.getLocalBounds();
+    const Vec2d half_size{label_bounds.size.x / 2.0, label_bounds.size.y / 2.0};
+
+    // Distance from the centre of the box to its edge in direction `away_direction`
+    // (the support function of a rectangle), so the gap is the same
+    // whichever way the label is pushed.
+    const double label_extent =
+        half_size.x * std::abs(away_direction.x) + half_size.y * std::abs(away_direction.y);
+    Vec2d center = anchor + away_direction * (to_pixels(label_gap) + label_extent);
+
+    const sf::FloatRect area = shrink_rect(canvas, to_pixels(label_margin));
+    center.x = std::clamp(center.x, area.position.x + half_size.x,
+                          area.position.x + area.size.x - half_size.x);
+    center.y = std::clamp(center.y, area.position.y + half_size.y,
+                          area.position.y + area.size.y - half_size.y);
+
+    label.setPosition(sf::Vector2f(center - half_size) - label_bounds.position);
+}
+
+bool PlotRenderer::is_covered_by_marker(const sf::Text& label, const Scene& scene) const {
+    // The label's box with its halo, against the marker's ring.
+    const sf::FloatRect label_bounds =
+        shrink_rect(label.getGlobalBounds(), -to_pixels(label_halo_width));
+    const float marker_radius = to_pixels(intersection_radius + intersection_ring);
+    return std::ranges::any_of(scene.intersections(), [&](const Intersection& point) {
+        const sf::Vector2f nearest{std::clamp(point.screen.x, label_bounds.position.x,
+                                              label_bounds.position.x + label_bounds.size.x),
+                                   std::clamp(point.screen.y, label_bounds.position.y,
+                                              label_bounds.position.y + label_bounds.size.y)};
+        return (point.screen - nearest).length() < marker_radius;
+    });
+}
+
+namespace {
+
+MultipleRange find_multiples_within(double from, double to, double step) {
+    const auto first = static_cast<long long>(std::ceil(from / step));
+    const auto last = static_cast<long long>(std::floor(to / step));
+    return {first, std::min(last, first + max_lines_per_family)};
+}
+
+/// The line u = coordinate (@p is_constant_u) or v = coordinate.
+///
+/// u = coordinate is the set { (coordinate, t) : t ∈ ℝ }: it crosses the u axis at
+/// (coordinate, 0) and runs along ĵ. Likewise v = coordinate runs along î.
+ScreenLine make_grid_line(const PlotTransform& transform, bool is_constant_u, double coordinate) {
+    if (is_constant_u)
+        return {transform.to_screen_exact({coordinate, 0.0}), transform.screen_delta({0.0, 1.0})};
+    return {transform.to_screen_exact({0.0, coordinate}), transform.screen_delta({1.0, 0.0})};
+}
+
+/// Centre of the pixel containing @p coordinate: crisp 1-pixel lines.
+double snap_to_pixel_center(double coordinate) {
+    return std::floor(coordinate) + 0.5;
+}
+
+sf::FloatRect shrink_rect(const sf::FloatRect& rect, float margin) {
+    return {rect.position + sf::Vector2f(margin, margin),
+            rect.size - sf::Vector2f(2.0f * margin, 2.0f * margin)};
+}
+
+Vec2d normalize(Vec2d vector) {
+    const double length = vector.length();
+    return length > 0.0 ? vector / length : Vec2d{};
+}
+
+}  // namespace
 
 }  // namespace gc::plot

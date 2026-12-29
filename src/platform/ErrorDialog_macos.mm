@@ -9,9 +9,7 @@
 namespace gc::platform::detail {
 namespace {
 
-NSString* to_ns_string(std::string_view text) {
-    return [[NSString alloc] initWithBytes:text.data() length:text.size() encoding:NSUTF8StringEncoding];
-}
+NSString* to_ns_string(std::string_view text);
 
 }  // namespace
 
@@ -28,4 +26,13 @@ void show_error_dialog(std::string_view title, std::string_view message) {
     }
 }
 
+namespace {
+
+NSString* to_ns_string(std::string_view text) {
+    return [[NSString alloc] initWithBytes:text.data()
+                                    length:text.size()
+                                  encoding:NSUTF8StringEncoding];
+}
+
+}  // namespace
 }  // namespace gc::platform::detail

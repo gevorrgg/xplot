@@ -34,24 +34,7 @@ constexpr ImWchar math_ranges[] = {
     0,
 };
 
-ImFont* add_font(const std::filesystem::path& file, float size, const ImWchar* ranges) {
-    // Large (high-DPI) sizes are already sharp; oversampling only pays off
-    // for small glyphs and would make the atlas needlessly big.
-    const bool is_small = size < 20.0f;
-    if (!std::filesystem::exists(file)) {
-        throw std::runtime_error("Font not found: " + file.string());
-    }
-
-    ImFontConfig config;
-    config.OversampleH = is_small ? 3 : 1;
-    config.OversampleV = is_small ? 2 : 1;
-
-    ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file.string().c_str(), size, &config, ranges);
-    if (font == nullptr) {
-        throw std::runtime_error("Cannot load font: " + file.string());
-    }
-    return font;
-}
+ImFont* add_font(const std::filesystem::path& file, float size, const ImWchar* ranges);
 
 }  // namespace
 
@@ -76,4 +59,27 @@ Fonts load_fonts(const std::filesystem::path& font_directory, float pixel_scale)
     return fonts;
 }
 
+namespace {
+
+ImFont* add_font(const std::filesystem::path& file, float size, const ImWchar* ranges) {
+    // Large (high-DPI) sizes are already sharp; oversampling only pays off
+    // for small glyphs and would make the atlas needlessly big.
+    const bool is_small = size < 20.0f;
+    if (!std::filesystem::exists(file)) {
+        throw std::runtime_error("Font not found: " + file.string());
+    }
+
+    ImFontConfig config;
+    config.OversampleH = is_small ? 3 : 1;
+    config.OversampleV = is_small ? 2 : 1;
+
+    ImFont* font =
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(file.string().c_str(), size, &config, ranges);
+    if (font == nullptr) {
+        throw std::runtime_error("Cannot load font: " + file.string());
+    }
+    return font;
+}
+
+}  // namespace
 }  // namespace gc::ui

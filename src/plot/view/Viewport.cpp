@@ -15,21 +15,10 @@ constexpr double zoom_smoothing = 14.0;
 /// The animation stops when both scales are within this log-ratio of the target.
 constexpr double zoom_tolerance = 1e-4;
 
-sf::Vector2<double> center_of(const sf::FloatRect& canvas) {
-    return {canvas.position.x + canvas.size.x / 2.0, canvas.position.y + canvas.size.y / 2.0};
-}
-
-bool is_valid_factor(double factor) {
-    return factor > 0.0 && std::isfinite(factor);
-}
-
-Vec2d clamp_scale(Vec2d scale) {
-    return {std::clamp(scale.x, min_scale, max_scale), std::clamp(scale.y, min_scale, max_scale)};
-}
-
-Vec2d multiply(Vec2d first, Vec2d second) {
-    return {first.x * second.x, first.y * second.y};
-}
+Vec2d clamp_scale(Vec2d scale);
+sf::Vector2<double> center_of(const sf::FloatRect& canvas);
+bool is_valid_factor(double factor);
+Vec2d multiply(Vec2d first, Vec2d second);
 
 }  // namespace
 
@@ -141,5 +130,25 @@ void Viewport::set_scale_around(Vec2d scale, sf::Vector2f anchor) {
     const Vec2d anchor_after = to_world(anchor);
     m_center += anchor_before - anchor_after;
 }
+
+namespace {
+
+Vec2d clamp_scale(Vec2d scale) {
+    return {std::clamp(scale.x, min_scale, max_scale), std::clamp(scale.y, min_scale, max_scale)};
+}
+
+sf::Vector2<double> center_of(const sf::FloatRect& canvas) {
+    return {canvas.position.x + canvas.size.x / 2.0, canvas.position.y + canvas.size.y / 2.0};
+}
+
+bool is_valid_factor(double factor) {
+    return factor > 0.0 && std::isfinite(factor);
+}
+
+Vec2d multiply(Vec2d first, Vec2d second) {
+    return {first.x * second.x, first.y * second.y};
+}
+
+}  // namespace
 
 }  // namespace gc::plot

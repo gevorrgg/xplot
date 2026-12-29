@@ -32,12 +32,6 @@
 namespace gc {
 namespace {
 
-/// True while an ImGui popup (e.g. the color picker) is open; it may overlap
-/// the plot and should receive the mouse instead.
-bool is_im_gui_popup_open() {
-    return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-}
-
 /// How close (in logical points) the cursor must be to a curve to pick it.
 constexpr float pick_radius = 10.0f;
 
@@ -61,29 +55,10 @@ constexpr double hidden_poll_seconds = 0.05;
 /// display's scale, in seconds.
 constexpr double surroundings_check_seconds = 0.25;
 
-/// Seconds on a clock that never jumps.
-double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-
-sf::RenderWindow create_window() {
-    constexpr std::string_view title = "XPlot";
-
-    sf::ContextSettings settings;
-    settings.antiAliasingLevel = antialiasing;
-
-    sf::RenderWindow window(sf::VideoMode(initial_size),
-                            sf::String::fromUtf8(title.begin(), title.end()), sf::Style::Default,
-                            sf::State::Windowed, settings);
-    return window;
-}
-
-/// Cmd+B on macOS (Ctrl+B elsewhere): show or hide the sidebar. The
-/// physical key counts, so it works in any layout (in a Russian one, B
-/// types "и").
-bool is_sidebar_shortcut(const sf::Event::KeyPressed& key) {
-    const bool is_key_b =
-        key.scancode == sf::Keyboard::Scancode::B || key.code == sf::Keyboard::Key::B;
-    return is_key_b && (key.system || key.control);
-}
+sf::RenderWindow create_window();
+double now();
+bool is_im_gui_popup_open();
+bool is_sidebar_shortcut(const sf::Event::KeyPressed& key);
 
 }  // namespace
 
@@ -140,26 +115,13 @@ int Application::run() {
     }
 }
 
-FrameScheduler::Pace Application::choose_pace(double time) const {
-    // A button held down repeats (zoom), though the mouse does not move.
-    const bool is_focused = m_window.hasFocus();
-    const bool is_holding =
-        is_focused && ImGui::IsAnyItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
-    const bool is_animating = m_viewport.is_animating() || m_basis.is_animating() ||
-                              m_parameters.is_animating() || m_sidebar.is_animating() ||
-                              m_theme_switch.is_animating() || m_theme_transition.is_running();
-    const bool is_blinking = is_focused && ImGui::GetIO().WantTextInput;
-    return m_scheduler.choose_pace(time, is_animating || is_holding, is_blinking);
-}
-
-bool Application::have_surroundings_changed() {
-    if (m_window.getSize() != m_drawn_size) return true;
-    const double time = now();
-    if (time < m_next_surroundings_check) return false;
-    m_next_surroundings_check = time + surroundings_check_seconds;
-    const bool has_scale_changed = follow_display_scale();
-    return has_scale_changed || platform::system_prefers_dark() != m_is_system_dark ||
-           platform::measure_title_bar(m_window) != m_title_bar;
+void Application::render_while_resizing() noexcept {
+    if (m_is_busy || !m_window.isOpen()) return;
+    // The window's edge waits for this frame: waiting for the screen's refresh
+    // too would make it lag behind a fast mouse.
+    set_vertical_sync(false);
+    m_scheduler.wake(now());
+    render_frame();
 }
 
 void Application::apply_pixel_scale() {
@@ -170,16 +132,38 @@ void Application::apply_pixel_scale() {
     m_viewport.set_pixel_scale(m_pixel_scale);
 }
 
-bool Application::follow_display_scale() {
-    const float new_scale = platform::display_scale(m_window);
-    if (new_scale == m_pixel_scale) return false;
-    const float old_scale = std::exchange(m_pixel_scale, new_scale);
-    m_drag.end();  // its positions are in the old pixels
-    apply_pixel_scale();
-    platform::adapt_to_scale(m_window, minimum_size, old_scale, new_scale);
-    update_title_bar();
-    on_resize(m_window.getSize());
-    return true;
+void Application::update_title_bar() {
+    // Asked every frame: the window buttons may move as the window enters or
+    // leaves full screen, and the sidebar and the corner buttons follow them.
+    m_title_bar = platform::measure_title_bar(m_window);
+    const bool has_window_buttons = m_title_bar.window_buttons.size.x > 0.0f;
+    m_sidebar.set_window_buttons(has_window_buttons ? std::optional(m_title_bar.window_buttons)
+                                                    : std::nullopt);
+    m_theme_switch.set_row(has_window_buttons
+                               ? std::optional(m_title_bar.window_buttons.getCenter().y)
+                               : std::nullopt);
+}
+
+void Application::on_resize(sf::Vector2u size) {
+    m_drawn_size = size;
+    m_window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size))));
+    m_theme_transition.cancel();  // its picture has the old size
+    // A window resized, or gone to or back from full screen, keeps the plot
+    // centred where it was centred; only the sidebar sliding keeps it still.
+    update_canvas(plot::Viewport::Keep::Centre);
+}
+
+void Application::render_frame() {
+    m_is_busy = true;
+    const sf::Time elapsed = advance_frame_clock();
+    update_appearance();                     // before any widget, so the whole frame has one theme
+    ImGui::SFML::Update(m_window, elapsed);  // starts the interface's frame
+    advance_animations(elapsed);
+    const CursorTargets targets = find_cursor_targets();
+    draw_interface(targets, elapsed);
+    draw_plot(targets, elapsed);
+    m_window.display();
+    m_is_busy = false;
 }
 
 void Application::process_events() {
@@ -208,101 +192,32 @@ void Application::process_events() {
     }
 }
 
-void Application::handle_pinch(const platform::Pinch& pinch) {
-    if (!is_on_plot(pinch.position)) return;
-
-    // Applied immediately, not animated, so the plot follows the fingers.
-    if (pinch.fingers) {
-        // Each axis zooms by how far the fingers spread along it: sideways
-        // zooms X, up and down zooms Y, diagonally both.
-        const plot::Vec2d factors = plot::zoom::compute_pinch_factors(
-            plot::Vec2d(pinch.fingers->before), plot::Vec2d(pinch.fingers->after));
-        m_viewport.zoom_immediately(pinch.position, factors);
-    } else {
-        // Direction unknown: uniform. log(1 + m) because the fingers' spread
-        // changed by the factor 1 + m, and the scale follows it exactly.
-        const double exponent = std::log1p(pinch.magnification) * plot::zoom::pinch_gain;
-        m_viewport.zoom_immediately(pinch.position, plot::zoom::compute_factor(exponent));
-    }
+void Application::set_vertical_sync(bool enabled) {
+    if (m_is_vertical_sync_on == enabled) return;
+    m_is_vertical_sync_on = enabled;
+    m_window.setVerticalSyncEnabled(enabled);
 }
 
-void Application::handle_plot_input(const sf::Event& event) {
-    if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
-        handle_mouse_press(*press);
-    } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
-        if (release->button == sf::Mouse::Button::Left) m_drag.end();
-    } else if (const auto* move = event.getIf<sf::Event::MouseMoved>()) {
-        // Shift turns the snapping off. (ImGui tracks the modifiers from key
-        // events; polling the keyboard would need extra permissions on macOS.)
-        m_drag.move_to(sf::Vector2f(move->position), !ImGui::GetIO().KeyShift);
-    } else if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
-        handle_mouse_wheel(*wheel);
-    } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        handle_key_press(*key);
-    }
+bool Application::have_surroundings_changed() {
+    if (m_window.getSize() != m_drawn_size) return true;
+    const double time = now();
+    if (time < m_next_surroundings_check) return false;
+    m_next_surroundings_check = time + surroundings_check_seconds;
+    const bool has_scale_changed = follow_display_scale();
+    return has_scale_changed || platform::system_prefers_dark() != m_is_system_dark ||
+           platform::measure_title_bar(m_window) != m_title_bar;
 }
 
-bool Application::is_on_window_drag_strip(sf::Vector2f position) const {
-    // The strip the app draws under the title bar still moves the window,
-    // where nothing clickable is.
-    return position.y < m_title_bar.height && !ImGui::IsAnyItemHovered() && !is_im_gui_popup_open();
-}
-
-void Application::handle_mouse_press(const sf::Event::MouseButtonPressed& press) {
-    const sf::Vector2f position(press.position);
-    if (press.button == sf::Mouse::Button::Left && is_on_window_drag_strip(position)) {
-        platform::drag_window(m_window);
-        // The drag swallows the release: tell ImGui the button is up.
-        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-        return;
-    }
-    if (press.button == sf::Mouse::Button::Left && is_on_plot(position)) {
-        m_drag.begin(position, basis_handle_at(position));
-    }
-}
-
-void Application::handle_mouse_wheel(const sf::Event::MouseWheelScrolled& wheel) {
-    const sf::Vector2f position(wheel.position);
-    if (wheel.wheel == sf::Mouse::Wheel::Vertical && is_on_plot(position)) {
-        m_viewport.zoom(position, plot::zoom::compute_factor(wheel.delta *
-                                                             plot::zoom::exponent_per_wheel_notch));
-    }
-}
-
-void Application::handle_key_press(const sf::Event::KeyPressed& key) {
-    // Even while typing: no text field uses the shortcut.
-    if (is_sidebar_shortcut(key)) {
-        m_sidebar.toggle();
-        return;
-    }
-    if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
-    const sf::Vector2f center = m_viewport.focus_center();
-    switch (key.code) {
-        case sf::Keyboard::Key::Home: m_viewport.reset(); break;
-        case sf::Keyboard::Key::Equal:
-        case sf::Keyboard::Key::Add:
-            m_viewport.zoom(center, plot::zoom::compute_factor(plot::zoom::exponent_per_step));
-            break;
-        case sf::Keyboard::Key::Hyphen:
-        case sf::Keyboard::Key::Subtract:
-            m_viewport.zoom(center, plot::zoom::compute_factor(-plot::zoom::exponent_per_step));
-            break;
-        default: break;
-    }
-}
-
-std::optional<plot::BasisVector> Application::basis_handle_at(sf::Vector2f mouse) const {
-    if (!m_show_basis_vectors) return std::nullopt;
-    return plot::find_basis_handle_near(transform(), mouse, handle_radius * m_pixel_scale);
-}
-
-void Application::on_resize(sf::Vector2u size) {
-    m_drawn_size = size;
-    m_window.setView(sf::View(sf::FloatRect({0.0f, 0.0f}, sf::Vector2f(size))));
-    m_theme_transition.cancel();  // its picture has the old size
-    // A window resized, or gone to or back from full screen, keeps the plot
-    // centred where it was centred; only the sidebar sliding keeps it still.
-    update_canvas(plot::Viewport::Keep::Centre);
+FrameScheduler::Pace Application::choose_pace(double time) const {
+    // A button held down repeats (zoom), though the mouse does not move.
+    const bool is_focused = m_window.hasFocus();
+    const bool is_holding =
+        is_focused && ImGui::IsAnyItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    const bool is_animating = m_viewport.is_animating() || m_basis.is_animating() ||
+                              m_parameters.is_animating() || m_sidebar.is_animating() ||
+                              m_theme_switch.is_animating() || m_theme_transition.is_running();
+    const bool is_blinking = is_focused && ImGui::GetIO().WantTextInput;
+    return m_scheduler.choose_pace(time, is_animating || is_holding, is_blinking);
 }
 
 void Application::update_canvas(plot::Viewport::Keep keep) {
@@ -319,81 +234,6 @@ void Application::update_canvas(plot::Viewport::Keep keep) {
     } else {
         m_viewport.set_canvas(focus, keep);
     }
-}
-
-bool Application::is_on_plot(sf::Vector2f position) const {
-    // Decided by the position itself. ImGui's WantCaptureMouse is not used:
-    // ImGui-SFML only learns the cursor position from mouse-move events
-    // received while the window has focus, so until then it believes the
-    // cursor is at (0, 0) — over the sidebar — and claims every event.
-    const sf::Vector2f window_size(m_window.getSize());
-    return m_viewport.contains(position) && !m_sidebar.covers(position, window_size) &&
-           !m_theme_switch.covers(position, window_size) && !is_im_gui_popup_open();
-}
-
-void Application::update_title_bar() {
-    // Asked every frame: the window buttons may move as the window enters or
-    // leaves full screen, and the sidebar and the corner buttons follow them.
-    m_title_bar = platform::measure_title_bar(m_window);
-    const bool has_window_buttons = m_title_bar.window_buttons.size.x > 0.0f;
-    m_sidebar.set_window_buttons(has_window_buttons ? std::optional(m_title_bar.window_buttons)
-                                                    : std::nullopt);
-    m_theme_switch.set_row(has_window_buttons
-                               ? std::optional(m_title_bar.window_buttons.getCenter().y)
-                               : std::nullopt);
-}
-
-void Application::update_theme() {
-    m_is_system_dark = platform::system_prefers_dark();
-    m_theme_switch.follow_system(m_is_system_dark);
-    const bool is_dark = m_theme_switch.is_dark();
-    if (m_is_dark == is_dark) {
-        m_is_capture_pending = false;  // switched back before it changed
-        return;
-    }
-    if (m_is_dark && !m_theme_transition.is_ready() && !m_has_capture_failed) {
-        m_is_capture_pending = true;  // first this frame, in the old theme, is captured
-        return;
-    }
-    m_is_dark = is_dark;
-    m_has_capture_failed = false;
-    ui::set_dark_theme(is_dark);
-    m_renderer.set_theme(plot::canvas_theme(is_dark));
-    platform::set_dark_title_bar(m_window, is_dark);
-    const sf::Vector2f window_size(m_window.getSize());
-    // Dark spreads out from the button; light pulls the dark back into it.
-    m_theme_transition.start(
-        m_theme_switch.center(window_size), window_size,
-        is_dark ? ThemeTransition::Direction::Outward : ThemeTransition::Direction::Inward,
-        transition_shadow * m_pixel_scale);
-}
-
-void Application::render_while_resizing() noexcept {
-    if (m_is_busy || !m_window.isOpen()) return;
-    // The window's edge waits for this frame: waiting for the screen's refresh
-    // too would make it lag behind a fast mouse.
-    set_vertical_sync(false);
-    m_scheduler.wake(now());
-    render_frame();
-}
-
-void Application::set_vertical_sync(bool enabled) {
-    if (m_is_vertical_sync_on == enabled) return;
-    m_is_vertical_sync_on = enabled;
-    m_window.setVerticalSyncEnabled(enabled);
-}
-
-void Application::render_frame() {
-    m_is_busy = true;
-    const sf::Time elapsed = advance_frame_clock();
-    update_appearance();                     // before any widget, so the whole frame has one theme
-    ImGui::SFML::Update(m_window, elapsed);  // starts the interface's frame
-    advance_animations(elapsed);
-    const CursorTargets targets = find_cursor_targets();
-    draw_interface(targets, elapsed);
-    draw_plot(targets, elapsed);
-    m_window.display();
-    m_is_busy = false;
 }
 
 sf::Time Application::advance_frame_clock() {
@@ -485,4 +325,178 @@ void Application::draw_plot(const CursorTargets& targets, sf::Time elapsed) {
     }
 }
 
+void Application::handle_plot_input(const sf::Event& event) {
+    if (const auto* press = event.getIf<sf::Event::MouseButtonPressed>()) {
+        handle_mouse_press(*press);
+    } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
+        if (release->button == sf::Mouse::Button::Left) m_drag.end();
+    } else if (const auto* move = event.getIf<sf::Event::MouseMoved>()) {
+        // Shift turns the snapping off. (ImGui tracks the modifiers from key
+        // events; polling the keyboard would need extra permissions on macOS.)
+        m_drag.move_to(sf::Vector2f(move->position), !ImGui::GetIO().KeyShift);
+    } else if (const auto* wheel = event.getIf<sf::Event::MouseWheelScrolled>()) {
+        handle_mouse_wheel(*wheel);
+    } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
+        handle_key_press(*key);
+    }
+}
+
+void Application::handle_pinch(const platform::Pinch& pinch) {
+    if (!is_on_plot(pinch.position)) return;
+
+    // Applied immediately, not animated, so the plot follows the fingers.
+    if (pinch.fingers) {
+        // Each axis zooms by how far the fingers spread along it: sideways
+        // zooms X, up and down zooms Y, diagonally both.
+        const plot::Vec2d factors = plot::zoom::compute_pinch_factors(
+            plot::Vec2d(pinch.fingers->before), plot::Vec2d(pinch.fingers->after));
+        m_viewport.zoom_immediately(pinch.position, factors);
+    } else {
+        // Direction unknown: uniform. log(1 + m) because the fingers' spread
+        // changed by the factor 1 + m, and the scale follows it exactly.
+        const double exponent = std::log1p(pinch.magnification) * plot::zoom::pinch_gain;
+        m_viewport.zoom_immediately(pinch.position, plot::zoom::compute_factor(exponent));
+    }
+}
+
+bool Application::follow_display_scale() {
+    const float new_scale = platform::display_scale(m_window);
+    if (new_scale == m_pixel_scale) return false;
+    const float old_scale = std::exchange(m_pixel_scale, new_scale);
+    m_drag.end();  // its positions are in the old pixels
+    apply_pixel_scale();
+    platform::adapt_to_scale(m_window, minimum_size, old_scale, new_scale);
+    update_title_bar();
+    on_resize(m_window.getSize());
+    return true;
+}
+
+void Application::update_theme() {
+    m_is_system_dark = platform::system_prefers_dark();
+    m_theme_switch.follow_system(m_is_system_dark);
+    const bool is_dark = m_theme_switch.is_dark();
+    if (m_is_dark == is_dark) {
+        m_is_capture_pending = false;  // switched back before it changed
+        return;
+    }
+    if (m_is_dark && !m_theme_transition.is_ready() && !m_has_capture_failed) {
+        m_is_capture_pending = true;  // first this frame, in the old theme, is captured
+        return;
+    }
+    m_is_dark = is_dark;
+    m_has_capture_failed = false;
+    ui::set_dark_theme(is_dark);
+    m_renderer.set_theme(plot::canvas_theme(is_dark));
+    platform::set_dark_title_bar(m_window, is_dark);
+    const sf::Vector2f window_size(m_window.getSize());
+    // Dark spreads out from the button; light pulls the dark back into it.
+    m_theme_transition.start(
+        m_theme_switch.center(window_size), window_size,
+        is_dark ? ThemeTransition::Direction::Outward : ThemeTransition::Direction::Inward,
+        transition_shadow * m_pixel_scale);
+}
+
+bool Application::is_on_plot(sf::Vector2f position) const {
+    // Decided by the position itself. ImGui's WantCaptureMouse is not used:
+    // ImGui-SFML only learns the cursor position from mouse-move events
+    // received while the window has focus, so until then it believes the
+    // cursor is at (0, 0) — over the sidebar — and claims every event.
+    const sf::Vector2f window_size(m_window.getSize());
+    return m_viewport.contains(position) && !m_sidebar.covers(position, window_size) &&
+           !m_theme_switch.covers(position, window_size) && !is_im_gui_popup_open();
+}
+
+std::optional<plot::BasisVector> Application::basis_handle_at(sf::Vector2f mouse) const {
+    if (!m_show_basis_vectors) return std::nullopt;
+    return plot::find_basis_handle_near(transform(), mouse, handle_radius * m_pixel_scale);
+}
+
+void Application::handle_mouse_press(const sf::Event::MouseButtonPressed& press) {
+    const sf::Vector2f position(press.position);
+    if (press.button == sf::Mouse::Button::Left && is_on_window_drag_strip(position)) {
+        platform::drag_window(m_window);
+        // The drag swallows the release: tell ImGui the button is up.
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+        return;
+    }
+    if (press.button == sf::Mouse::Button::Left && is_on_plot(position)) {
+        m_drag.begin(position, basis_handle_at(position));
+    }
+}
+
+void Application::handle_mouse_wheel(const sf::Event::MouseWheelScrolled& wheel) {
+    const sf::Vector2f position(wheel.position);
+    if (wheel.wheel == sf::Mouse::Wheel::Vertical && is_on_plot(position)) {
+        m_viewport.zoom(position, plot::zoom::compute_factor(wheel.delta *
+                                                             plot::zoom::exponent_per_wheel_notch));
+    }
+}
+
+void Application::handle_key_press(const sf::Event::KeyPressed& key) {
+    // Even while typing: no text field uses the shortcut.
+    if (is_sidebar_shortcut(key)) {
+        m_sidebar.toggle();
+        return;
+    }
+    if (ImGui::GetIO().WantCaptureKeyboard) return;  // typing in a text field
+    const sf::Vector2f center = m_viewport.focus_center();
+    switch (key.code) {
+        case sf::Keyboard::Key::Home:
+            m_viewport.reset();
+            break;
+        case sf::Keyboard::Key::Equal:
+        case sf::Keyboard::Key::Add:
+            m_viewport.zoom(center, plot::zoom::compute_factor(plot::zoom::exponent_per_step));
+            break;
+        case sf::Keyboard::Key::Hyphen:
+        case sf::Keyboard::Key::Subtract:
+            m_viewport.zoom(center, plot::zoom::compute_factor(-plot::zoom::exponent_per_step));
+            break;
+        default:
+            break;
+    }
+}
+
+bool Application::is_on_window_drag_strip(sf::Vector2f position) const {
+    // The strip the app draws under the title bar still moves the window,
+    // where nothing clickable is.
+    return position.y < m_title_bar.height && !ImGui::IsAnyItemHovered() && !is_im_gui_popup_open();
+}
+
+namespace {
+
+sf::RenderWindow create_window() {
+    constexpr std::string_view title = "XPlot";
+
+    sf::ContextSettings settings;
+    settings.antiAliasingLevel = antialiasing;
+
+    sf::RenderWindow window(sf::VideoMode(initial_size),
+                            sf::String::fromUtf8(title.begin(), title.end()), sf::Style::Default,
+                            sf::State::Windowed, settings);
+    return window;
+}
+
+/// Seconds on a clock that never jumps.
+double now() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+/// True while an ImGui popup (e.g. the color picker) is open; it may overlap
+/// the plot and should receive the mouse instead.
+bool is_im_gui_popup_open() {
+    return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+}
+
+/// Cmd+B on macOS (Ctrl+B elsewhere): show or hide the sidebar. The
+/// physical key counts, so it works in any layout (in a Russian one, B
+/// types "и").
+bool is_sidebar_shortcut(const sf::Event::KeyPressed& key) {
+    const bool is_key_b =
+        key.scancode == sf::Keyboard::Scancode::B || key.code == sf::Keyboard::Key::B;
+    return is_key_b && (key.system || key.control);
+}
+
+}  // namespace
 }  // namespace gc

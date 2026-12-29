@@ -19,34 +19,11 @@ namespace {
 /// How often the setting is read again.
 constexpr std::chrono::seconds poll_interval{2};
 
-/// The output of @p command, or empty if it cannot run.
-std::string run_command(const char* command) {
-    std::string output;
-    if (FILE* pipe = popen(command, "r")) {
-        std::array<char, 256> buffer{};
-        while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) output += buffer.data();
-        pclose(pipe);
-    }
-    return output;
-}
-
-bool contains_dark(const std::string& text) {
-    return text.find("dark") != std::string::npos || text.find("Dark") != std::string::npos;
-}
-
-bool query_dark_preference() {
-    const std::string color_scheme =
-        run_command("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
-    if (color_scheme.find("prefer-dark") != std::string::npos) return true;
-    if (color_scheme.find("prefer-light") != std::string::npos) return false;
-    if (contains_dark(
-            run_command("gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null")))
-        return true;
-    const char* gtk_theme = std::getenv("GTK_THEME");
-    return gtk_theme != nullptr && contains_dark(gtk_theme);
-}
-
 std::atomic<bool> g_is_dark{false};
+
+bool query_dark_preference();
+std::string run_command(const char* command);
+bool contains_dark(const std::string& text);
 
 }  // namespace
 
@@ -86,4 +63,35 @@ TitleBar measure_title_bar(const sf::WindowBase&) {
 
 void drag_window(sf::WindowBase&) {}
 
+namespace {
+
+bool query_dark_preference() {
+    const std::string color_scheme =
+        run_command("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
+    if (color_scheme.find("prefer-dark") != std::string::npos) return true;
+    if (color_scheme.find("prefer-light") != std::string::npos) return false;
+    if (contains_dark(
+            run_command("gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null")))
+        return true;
+    const char* gtk_theme = std::getenv("GTK_THEME");
+    return gtk_theme != nullptr && contains_dark(gtk_theme);
+}
+
+/// The output of @p command, or empty if it cannot run.
+std::string run_command(const char* command) {
+    std::string output;
+    if (FILE* pipe = popen(command, "r")) {
+        std::array<char, 256> buffer{};
+        while (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr)
+            output += buffer.data();
+        pclose(pipe);
+    }
+    return output;
+}
+
+bool contains_dark(const std::string& text) {
+    return text.find("dark") != std::string::npos || text.find("Dark") != std::string::npos;
+}
+
+}  // namespace
 }  // namespace gc::platform

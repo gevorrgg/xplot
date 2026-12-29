@@ -20,100 +20,9 @@ constexpr std::string_view y_equals = "\U0001D466 = ";                    // "�
 constexpr std::string_view point_equals = "(\U0001D465, \U0001D466) = ";  // "(𝑥, 𝑦) = "
 constexpr std::string_view t_belongs_to = "\U0001D461 \u2208";            // "𝑡 ∈"
 
-/// The color dot. A click opens a popup with the palette and a color wheel;
-/// hovering shows a soft halo.
-void draw_color_swatch(plot::Graph& graph) {
-    const float swatch_size = ImGui::GetFrameHeight();
-    ImGui::InvisibleButton("##swatch", {swatch_size, swatch_size},
-                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-        ImGui::OpenPopup("##color");
-    }
-
-    ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    const ImVec2 center{(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
-    if (ImGui::IsItemHovered())
-        draw_list->AddCircleFilled(center, swatch_size / 2.0f,
-                                   to_im_u32(display_color(graph.color()), 0.15f));
-    if (graph.is_visible()) {
-        draw_list->AddCircleFilled(center, to_pixels(8.0f),
-                                   to_im_u32(display_color(graph.color())));
-    } else {
-        draw_list->AddCircle(center, to_pixels(7.5f), to_im_u32(display_color(graph.color())), 0,
-                             to_pixels(2.0f));  // a ring: hidden
-    }
-
-    if (!ImGui::BeginPopup("##color")) return;
-    Text("Graph color").muted();
-
-    constexpr std::size_t per_row = 4;
-    const float chip_size = to_pixels(32.0f);
-    for (std::size_t i = 0; i < plot::graph_colors.size(); ++i) {
-        if (i % per_row != 0) ImGui::SameLine();
-        const IdScope id(static_cast<int>(i));
-        if (ImGui::ColorButton("##preset", to_im_vec4(plot::graph_colors[i]),
-                               ImGuiColorEditFlags_NoTooltip, {chip_size, chip_size})) {
-            graph.set_color(plot::graph_colors[i]);
-        }
-    }
-
-    ImGui::Spacing();
-    ImVec4 color = to_im_vec4(graph.color());
-    ImGui::SetNextItemWidth(per_row * chip_size + (per_row - 1) * ImGui::GetStyle().ItemSpacing.x);
-    if (ImGui::ColorPicker3("##picker", &color.x,
-                            ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs |
-                                ImGuiColorEditFlags_PickerHueWheel)) {
-        graph.set_color(to_sf_color(color));
-    }
-    ImGui::EndPopup();
-}
-
-/// True if @p graph is an implicit curve that was traced and found nowhere
-/// in view.
-bool is_implicit_curve_not_found(const plot::Graph& graph, const plot::Scene* scene) {
-    if (scene == nullptr || graph.kind() != plot::Graph::Kind::Implicit || !graph.is_plottable())
-        return false;
-    const plot::SampledCurve* curve = scene->find_curve(graph.id());
-    return curve != nullptr && curve->pieces.empty();
-}
-
-/// The formula typeset as math under the field, or why it cannot be read;
-/// for a parametric curve also the range of t.
-void draw_formula_preview(plot::Graph& graph, const plot::Scene* scene) {
-    if (graph.is_blank()) return;
-
-    // Under the field, past the color dot.
-    const Indented indent(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
-    if (!graph.error().empty()) {
-        Text(graph.error()).error().wrapped();
-        return;
-    }
-
-    // An implicit curve is an equation already; the others get their left side.
-    std::string_view left_side = y_equals;
-    if (graph.is_parametric()) left_side = point_equals;
-    if (graph.kind() == plot::Graph::Kind::Implicit) left_side = {};
-    Text(std::string(left_side) + graph.pretty_text())
-        .math()
-        .color(graph.is_visible() ? colors().text : colors().text_muted)
-        .wrapped();
-    if (!graph.notice().empty()) Text(graph.notice()).muted().wrapped();
-    if (is_implicit_curve_not_found(graph, scene)) {
-        Text("No curve found in view. A curve where both sides only touch, like x^2 + y^2 = 0, is not drawn.")
-            .muted()
-            .wrapped();
-    }
-    if (!graph.is_parametric()) return;
-
-    // Row: 𝑡 ∈ [from] [to]
-    Text(t_belongs_to).math().muted().aligned_to_frame();
-    ImGui::SameLine();
-    std::array<double, 2> range{graph.range().min, graph.range().max};
-    const InputState range_input = NumberFields("t range", range).fill_width();
-    if (range_input.was_changed) graph.set_range({range[0], range[1]});
-}
+void draw_color_swatch(plot::Graph& graph);
+void draw_formula_preview(plot::Graph& graph, const plot::Scene* scene);
+bool is_implicit_curve_not_found(const plot::Graph& graph, const plot::Scene* scene);
 
 }  // namespace
 
@@ -168,4 +77,102 @@ void FunctionList::draw_card(plot::Graph& graph, std::size_t index, PendingEdits
     draw_formula_preview(graph, scene);
 }
 
+namespace {
+
+/// The color dot. A click opens a popup with the palette and a color wheel;
+/// hovering shows a soft halo.
+void draw_color_swatch(plot::Graph& graph) {
+    const float swatch_size = ImGui::GetFrameHeight();
+    ImGui::InvisibleButton("##swatch", {swatch_size, swatch_size},
+                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+        ImGui::OpenPopup("##color");
+    }
+
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const ImVec2 center{(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
+    if (ImGui::IsItemHovered())
+        draw_list->AddCircleFilled(center, swatch_size / 2.0f,
+                                   to_im_u32(display_color(graph.color()), 0.15f));
+    if (graph.is_visible()) {
+        draw_list->AddCircleFilled(center, to_pixels(8.0f),
+                                   to_im_u32(display_color(graph.color())));
+    } else {
+        draw_list->AddCircle(center, to_pixels(7.5f), to_im_u32(display_color(graph.color())), 0,
+                             to_pixels(2.0f));  // a ring: hidden
+    }
+
+    if (!ImGui::BeginPopup("##color")) return;
+    Text("Graph color").muted();
+
+    constexpr std::size_t per_row = 4;
+    const float chip_size = to_pixels(32.0f);
+    for (std::size_t i = 0; i < plot::graph_colors.size(); ++i) {
+        if (i % per_row != 0) ImGui::SameLine();
+        const IdScope id(static_cast<int>(i));
+        if (ImGui::ColorButton("##preset", to_im_vec4(plot::graph_colors[i]),
+                               ImGuiColorEditFlags_NoTooltip, {chip_size, chip_size})) {
+            graph.set_color(plot::graph_colors[i]);
+        }
+    }
+
+    ImGui::Spacing();
+    ImVec4 color = to_im_vec4(graph.color());
+    ImGui::SetNextItemWidth(per_row * chip_size + (per_row - 1) * ImGui::GetStyle().ItemSpacing.x);
+    if (ImGui::ColorPicker3("##picker", &color.x,
+                            ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs |
+                                ImGuiColorEditFlags_PickerHueWheel)) {
+        graph.set_color(to_sf_color(color));
+    }
+    ImGui::EndPopup();
+}
+
+/// The formula typeset as math under the field, or why it cannot be read;
+/// for a parametric curve also the range of t.
+void draw_formula_preview(plot::Graph& graph, const plot::Scene* scene) {
+    if (graph.is_blank()) return;
+
+    // Under the field, past the color dot.
+    const Indented indent(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x);
+    if (!graph.error().empty()) {
+        Text(graph.error()).error().wrapped();
+        return;
+    }
+
+    // An implicit curve is an equation already; the others get their left side.
+    std::string_view left_side = y_equals;
+    if (graph.is_parametric()) left_side = point_equals;
+    if (graph.kind() == plot::Graph::Kind::Implicit) left_side = {};
+    Text(std::string(left_side) + graph.pretty_text())
+        .math()
+        .color(graph.is_visible() ? colors().text : colors().text_muted)
+        .wrapped();
+    if (!graph.notice().empty()) Text(graph.notice()).muted().wrapped();
+    if (is_implicit_curve_not_found(graph, scene)) {
+        Text("No curve found in view. A curve where both sides only touch, like x^2 + y^2 = 0, is not drawn.")
+            .muted()
+            .wrapped();
+    }
+    if (!graph.is_parametric()) return;
+
+    // Row: 𝑡 ∈ [from] [to]
+    Text(t_belongs_to).math().muted().aligned_to_frame();
+    ImGui::SameLine();
+    std::array<double, 2> range{graph.range().min, graph.range().max};
+    const InputState range_input = NumberFields("t range", range).fill_width();
+    if (range_input.was_changed) graph.set_range({range[0], range[1]});
+}
+
+/// True if @p graph is an implicit curve that was traced and found nowhere
+/// in view.
+bool is_implicit_curve_not_found(const plot::Graph& graph, const plot::Scene* scene) {
+    if (scene == nullptr || graph.kind() != plot::Graph::Kind::Implicit || !graph.is_plottable())
+        return false;
+    const plot::SampledCurve* curve = scene->find_curve(graph.id());
+    return curve != nullptr && curve->pieces.empty();
+}
+
+}  // namespace
 }  // namespace gc::ui

@@ -20,28 +20,26 @@ constexpr double zero_threshold = 1e-12;
 constexpr int min_plain_exponent = -4;
 constexpr int max_plain_exponent = 6;
 
-/// Replaces a leading ASCII hyphen with a typographic minus.
-std::string replace_minus(std::string text) {
-    if (!text.empty() && text.front() == '-') text.replace(0, 1, minus);
-    return text;
-}
-
-/// `1.50` → `1.5`, `2.00` → `2`; `100` stays.
-std::string remove_trailing_zeros(std::string text) {
-    if (!text.contains('.')) return text;
-    text.erase(text.find_last_not_of('0') + 1);
-    if (text.back() == '.') text.pop_back();
-    return text;
-}
+std::string replace_minus(std::string text);
+std::string remove_trailing_zeros(std::string text);
 
 }  // namespace
 
-int find_decimal_exponent(double number) {
-    return static_cast<int>(std::floor(std::log10(std::abs(number)) + 1e-9));
+std::string format_number(double number, int significant_digits) {
+    if (std::abs(number) < zero_threshold) return "0";
+    if (!std::isfinite(number)) return replace_minus(std::format("{}", number));
+
+    const int exponent = find_decimal_exponent(number);
+    if (exponent < min_plain_exponent ||
+        exponent >= std::max(max_plain_exponent, significant_digits)) {
+        return format_scientific(number, significant_digits - 1);
+    }
+    const int decimals = std::max(0, significant_digits - 1 - exponent);
+    return replace_minus(remove_trailing_zeros(std::format("{:.{}f}", number, decimals)));
 }
 
-std::string format_fixed(double number, int decimals) {
-    return replace_minus(std::format("{:.{}f}", number, decimals));
+int find_decimal_exponent(double number) {
+    return static_cast<int>(std::floor(std::log10(std::abs(number)) + 1e-9));
 }
 
 std::string format_scientific(double number, int decimals) {
@@ -57,17 +55,8 @@ std::string format_scientific(double number, int decimals) {
     return replace_minus(mantissa + "·" + power_of_ten);
 }
 
-std::string format_number(double number, int significant_digits) {
-    if (std::abs(number) < zero_threshold) return "0";
-    if (!std::isfinite(number)) return replace_minus(std::format("{}", number));
-
-    const int exponent = find_decimal_exponent(number);
-    if (exponent < min_plain_exponent ||
-        exponent >= std::max(max_plain_exponent, significant_digits)) {
-        return format_scientific(number, significant_digits - 1);
-    }
-    const int decimals = std::max(0, significant_digits - 1 - exponent);
-    return replace_minus(remove_trailing_zeros(std::format("{:.{}f}", number, decimals)));
+std::string format_fixed(double number, int decimals) {
+    return replace_minus(std::format("{:.{}f}", number, decimals));
 }
 
 int choose_significant_digits(double number, double resolution) {
@@ -79,4 +68,21 @@ int choose_significant_digits(double number, double resolution) {
                       fewest_digits, most_digits);
 }
 
+namespace {
+
+/// Replaces a leading ASCII hyphen with a typographic minus.
+std::string replace_minus(std::string text) {
+    if (!text.empty() && text.front() == '-') text.replace(0, 1, minus);
+    return text;
+}
+
+/// `1.50` → `1.5`, `2.00` → `2`; `100` stays.
+std::string remove_trailing_zeros(std::string text) {
+    if (!text.contains('.')) return text;
+    text.erase(text.find_last_not_of('0') + 1);
+    if (text.back() == '.') text.pop_back();
+    return text;
+}
+
+}  // namespace
 }  // namespace gc::math

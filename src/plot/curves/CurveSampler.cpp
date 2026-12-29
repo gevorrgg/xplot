@@ -19,21 +19,8 @@ constexpr double max_samples = 20000.0;
 
 enum class Side { Above, Inside, Below };
 
-/// Where v lies relative to the visible v-range. With the standard basis
-/// this is exactly "above / on / below the canvas".
-Side find_side(double v, const CoordinateRange& range) {
-    if (v > range.v_max) return Side::Above;
-    if (v < range.v_min) return Side::Below;
-    return Side::Inside;
-}
-
-/// A jump straight from above the visible range to below it (or back)
-/// between neighbouring samples is treated as an asymptote, not as a
-/// steep line.
-bool crosses_asymptote(Side previous, Side current) {
-    return (previous == Side::Above && current == Side::Below) ||
-           (previous == Side::Below && current == Side::Above);
-}
+Side find_side(double v, const CoordinateRange& range);
+bool crosses_asymptote(Side previous, Side current);
 
 // --- Jumps ------------------------------------------------------------------
 
@@ -152,6 +139,11 @@ public:
     }
 
 private:
+    void finish_piece() {
+        if (m_current.size() >= 2) m_pieces.push_back(std::move(m_current));
+        m_current.clear();
+    }
+
     /// Ends the current piece between the previous sample and @p point if
     /// the curve does not go on from one to the other.
     void break_if_discontinuous(GraphPoint point, Side side) {
@@ -169,11 +161,6 @@ private:
         if (jump.before.u != m_previous.u) m_current.push_back(m_screen.to_screen(jump.before));
         finish_piece();
         if (jump.after.u != point.u) m_current.push_back(m_screen.to_screen(jump.after));
-    }
-
-    void finish_piece() {
-        if (m_current.size() >= 2) m_pieces.push_back(std::move(m_current));
-        m_current.clear();
     }
 
     ClampedScreen m_screen;
@@ -243,6 +230,15 @@ private:
                      std::clamp(screen.y, m_min_screen.y, m_max_screen.y)};
     }
 
+    void add_point(double t, std::optional<Vec2d> point) {
+        if (!point) {
+            finish_piece();
+            return;
+        }
+        m_current.emplace_back(static_cast<float>(point->x), static_cast<float>(point->y));
+        m_current_parameters.push_back(t);
+    }
+
     /// Adds the part of the curve after @p left up to and including @p right.
     void refine_segment(double left_t, std::optional<Vec2d> left, double right_t,
                         std::optional<Vec2d> right, int depth) {
@@ -268,6 +264,15 @@ private:
         const std::optional<Vec2d> middle = screen_at(middle_t);
         refine_segment(left_t, left, middle_t, middle, depth + 1);
         refine_segment(middle_t, middle, right_t, right, depth + 1);
+    }
+
+    void finish_piece() {
+        if (m_current.size() >= 2) {
+            m_trace.pieces.push_back(std::move(m_current));
+            m_trace.parameters.push_back(std::move(m_current_parameters));
+        }
+        m_current.clear();
+        m_current_parameters.clear();
     }
 
     /// A segment that halving did not make short: if the curve jumps on
@@ -309,24 +314,6 @@ private:
         if (right_t != t_end) add_point(right_t, right);
     }
 
-    void add_point(double t, std::optional<Vec2d> point) {
-        if (!point) {
-            finish_piece();
-            return;
-        }
-        m_current.emplace_back(static_cast<float>(point->x), static_cast<float>(point->y));
-        m_current_parameters.push_back(t);
-    }
-
-    void finish_piece() {
-        if (m_current.size() >= 2) {
-            m_trace.pieces.push_back(std::move(m_current));
-            m_trace.parameters.push_back(std::move(m_current_parameters));
-        }
-        m_current.clear();
-        m_current_parameters.clear();
-    }
-
     const std::function<Vec2d(double)>& m_point;
     const PlotTransform& m_transform;
     Vec2d m_min_screen;
@@ -340,14 +327,29 @@ private:
 
 }  // namespace
 
-ParametricTrace trace_parametric(const std::function<Vec2d(double)>& point, TRange range,
-                                 const PlotTransform& transform) {
-    return ParametricTracer(point, transform).trace(range);
+std::vector<ScreenPolyline> sample_curve(const Graph& graph, const PlotTransform& transform) {
+    if (graph.kind() == Graph::Kind::Implicit)
+        return trace_implicit(*graph.expression_pool(), transform);
+    if (graph.is_parametric()) {
+        return sample_parametric([&graph](double t) { return graph.evaluate_point(t); },
+                                 graph.range(), transform);
+    }
+    const SampleGrid grid = make_sample_grid(transform);
+    std::vector<double> samples(grid.count);
+    for (std::size_t sample_index = 0; sample_index < grid.count; ++sample_index)
+        samples[sample_index] = graph.evaluate(grid.u(sample_index));
+    return build_polylines(grid, samples, transform,
+                           [&graph](double u) { return graph.evaluate(u); });
 }
 
 std::vector<ScreenPolyline> sample_parametric(const std::function<Vec2d(double)>& point,
                                               TRange range, const PlotTransform& transform) {
     return trace_parametric(point, range, transform).pieces;
+}
+
+ParametricTrace trace_parametric(const std::function<Vec2d(double)>& point, TRange range,
+                                 const PlotTransform& transform) {
+    return ParametricTracer(point, transform).trace(range);
 }
 
 SampleGrid make_sample_grid(const PlotTransform& transform) {
@@ -368,19 +370,24 @@ std::vector<ScreenPolyline> build_polylines(const SampleGrid& grid, std::span<co
     return builder.finish();
 }
 
-std::vector<ScreenPolyline> sample_curve(const Graph& graph, const PlotTransform& transform) {
-    if (graph.kind() == Graph::Kind::Implicit)
-        return trace_implicit(*graph.expression_pool(), transform);
-    if (graph.is_parametric()) {
-        return sample_parametric([&graph](double t) { return graph.evaluate_point(t); },
-                                 graph.range(), transform);
-    }
-    const SampleGrid grid = make_sample_grid(transform);
-    std::vector<double> samples(grid.count);
-    for (std::size_t sample_index = 0; sample_index < grid.count; ++sample_index)
-        samples[sample_index] = graph.evaluate(grid.u(sample_index));
-    return build_polylines(grid, samples, transform,
-                           [&graph](double u) { return graph.evaluate(u); });
+namespace {
+
+/// Where v lies relative to the visible v-range. With the standard basis
+/// this is exactly "above / on / below the canvas".
+Side find_side(double v, const CoordinateRange& range) {
+    if (v > range.v_max) return Side::Above;
+    if (v < range.v_min) return Side::Below;
+    return Side::Inside;
 }
+
+/// A jump straight from above the visible range to below it (or back)
+/// between neighbouring samples is treated as an asymptote, not as a
+/// steep line.
+bool crosses_asymptote(Side previous, Side current) {
+    return (previous == Side::Above && current == Side::Below) ||
+           (previous == Side::Below && current == Side::Above);
+}
+
+}  // namespace
 
 }  // namespace gc::plot

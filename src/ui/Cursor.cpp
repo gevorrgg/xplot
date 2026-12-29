@@ -6,15 +6,7 @@
 namespace gc::ui {
 namespace {
 
-/// True if the item under the mouse is a scrollbar of the hovered window.
-bool is_scrollbar_hovered() {
-    const ImGuiContext& context = *ImGui::GetCurrentContext();
-    ImGuiWindow* window = context.HoveredWindow;
-    if (window == nullptr) return false;
-    const ImGuiID hovered = ImGui::GetHoveredID();
-    return hovered == ImGui::GetWindowScrollbarID(window, ImGuiAxis_Y) ||
-           hovered == ImGui::GetWindowScrollbarID(window, ImGuiAxis_X);
-}
+bool is_scrollbar_hovered();
 
 }  // namespace
 
@@ -28,4 +20,17 @@ void use_pointer_over_clickable_items() {
     ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 }
 
+namespace {
+
+/// True if the item under the mouse is a scrollbar of the hovered window.
+bool is_scrollbar_hovered() {
+    const ImGuiContext& context = *ImGui::GetCurrentContext();
+    ImGuiWindow* window = context.HoveredWindow;
+    if (window == nullptr) return false;
+    const ImGuiID hovered = ImGui::GetHoveredID();
+    return hovered == ImGui::GetWindowScrollbarID(window, ImGuiAxis_Y) ||
+           hovered == ImGui::GetWindowScrollbarID(window, ImGuiAxis_X);
+}
+
+}  // namespace
 }  // namespace gc::ui
