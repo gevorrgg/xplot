@@ -87,7 +87,7 @@ namespace {
 std::optional<Basis> interpolate_through_flip(const Basis& from, const Basis& to, double progress) {
     constexpr Mat2 mirror{1.0, 0.0, 0.0, -1.0};
     const Mat2 transition = to.matrix() * inverse(from.matrix());
-    const PolarDecomposition mirrored_transition = polar_decompose(mirror * transition);
+    const PolarDecomposition mirrored_transition = plot::polar_decompose(mirror * transition);
     const double mirror_angle = -mirrored_transition.angle / 2.0;
     const Mat2 reflection = Mat2::rotation(mirror_angle) * mirror * Mat2::rotation(-mirror_angle);
 
@@ -122,8 +122,8 @@ std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, dou
     // the orientation-preserving part B·F is interpolated.
     const bool is_mirrored = from.determinant() < 0.0;
     const Mat2 flip = is_mirrored ? flip_j : Mat2::identity();
-    const PolarDecomposition start = polar_decompose(from.matrix() * flip);
-    const PolarDecomposition end = polar_decompose(to.matrix() * flip);
+    const PolarDecomposition start = plot::polar_decompose(from.matrix() * flip);
+    const PolarDecomposition end = plot::polar_decompose(to.matrix() * flip);
 
     const double angle = start.angle + progress * shortest_turn(end.angle - start.angle);
     const Mat2 stretch = start.stretch * (1.0 - progress) + end.stretch * progress;

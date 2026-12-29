@@ -21,9 +21,9 @@ void PlotDrag::begin(sf::Vector2f mouse, std::optional<BasisVector> grabbed_vect
     m_anchor = mouse;
     m_vector = grabbed_vector;
     if (grabbed_vector)
-        m_grab_offset =
-            locate_basis_vector_tip(PlotTransform(m_viewport, m_basis.current()), *grabbed_vector) -
-            mouse;
+        m_grab_offset = plot::locate_basis_vector_tip(PlotTransform(m_viewport, m_basis.current()),
+                                                      *grabbed_vector) -
+                        mouse;
 }
 
 void PlotDrag::move_to(sf::Vector2f mouse, bool should_snap) {
@@ -60,7 +60,8 @@ Vec2d PlotDrag::snap_to_round_values(Vec2d tip) const {
     const Vec2d scale = m_viewport.scale();
     const double pixel_scale = m_viewport.pixel_scale();
     const auto snap_coordinate = [&](double coordinate, double pixels_per_unit) {
-        const double step = choose_grid_spacing(pixels_per_unit, snap_spacing * pixel_scale).major;
+        const double step =
+            plot::choose_grid_spacing(pixels_per_unit, snap_spacing * pixel_scale).major;
         const double nearest = std::round(coordinate / step) * step;
         const bool is_near =
             std::abs(nearest - coordinate) * pixels_per_unit <= snap_radius * pixel_scale;

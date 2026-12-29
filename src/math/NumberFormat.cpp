@@ -49,7 +49,8 @@ std::string format_scientific(double number, int decimals) {
 
     const std::string mantissa = remove_trailing_zeros(text.substr(0, exponent_position));
     const int exponent = std::stoi(text.substr(exponent_position + 1));
-    const std::string power_of_ten = "10" + to_superscript(std::to_string(exponent)).value_or("");
+    const std::string power_of_ten =
+        "10" + math::to_superscript(std::to_string(exponent)).value_or("");
     if (mantissa == "1") return power_of_ten;
     if (mantissa == "-1") return replace_minus("-" + power_of_ten);
     return replace_minus(mantissa + "·" + power_of_ten);

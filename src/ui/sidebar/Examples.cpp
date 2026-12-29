@@ -22,7 +22,7 @@ constexpr std::array<std::string_view, 11> examples{
 void draw_examples(plot::GraphList& graphs) {
     Text("Examples").bold();
 
-    const Style math_font = Style().font(fonts().math_small);
+    const Style math_font = Style().font(ui::fonts().math_small);
     FlowRow row;
     for (const std::string_view example : examples) {
         const std::string label = math::to_pretty_math(example);

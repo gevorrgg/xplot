@@ -29,17 +29,17 @@ public:
         : m_first(graph.expression_pool(0)->acquire()) {
         switch (graph.kind()) {
             case Graph::Kind::Function:
-                m_shape =
-                    make_function_shape(curve.pieces, [this](double u) { return m_first(u); });
+                m_shape = plot::make_function_shape(curve.pieces,
+                                                    [this](double u) { return m_first(u); });
                 break;
             case Graph::Kind::Parametric:
                 m_second.emplace(graph.expression_pool(1)->acquire());
-                m_shape = make_parametric_shape(curve.pieces, curve.parameters, [this](double t) {
-                    return Vec2d{m_first(t), (*m_second)(t)};
-                });
+                m_shape = plot::make_parametric_shape(
+                    curve.pieces, curve.parameters,
+                    [this](double t) { return Vec2d{m_first(t), (*m_second)(t)}; });
                 break;
             case Graph::Kind::Implicit:
-                m_shape = make_implicit_shape(
+                m_shape = plot::make_implicit_shape(
                     curve.pieces, [this](Vec2d point) { return m_first(point.x, point.y); });
                 break;
         }
@@ -93,7 +93,7 @@ void Scene::reset_if_view_changed(const PlotTransform& transform) {
                        transform.viewport().canvas()};
     if (m_last_view && m_last_view->is_close_to(view)) return;
     m_last_view = view;
-    m_grid = make_sample_grid(transform);
+    m_grid = plot::make_sample_grid(transform);
     m_curves.clear();
     m_intersected_versions.clear();
     m_cached_intersections.clear();
@@ -249,7 +249,7 @@ std::vector<Intersection> Scene::find_axis_crossings(const Graph& graph,
 
     // Zeros: where the function meets the u axis, v = 0.
     const std::vector<double> zeros(m_grid.count, 0.0);
-    for (const Vec2d point : find_intersections(
+    for (const Vec2d point : plot::find_intersections(
              m_grid, m_curves.at(graph.id()).samples, zeros,
              [&expression](double u) { return expression(u); }, [](double) { return 0.0; })) {
         add_crossing({point.x, 0.0});
@@ -266,9 +266,9 @@ std::vector<Intersection> Scene::find_curve_axis_crossings(const Graph& graph,
     const LeasedShape curve(graph, m_curves.at(graph.id()));
     std::vector<Intersection> crossings;
     for (const int axis : {0, 1}) {
-        const std::vector<ScreenPolyline> pieces = make_axis_pieces(axis, transform);
+        const std::vector<ScreenPolyline> pieces = plot::make_axis_pieces(axis, transform);
         for (const Vec2d point : plot::find_curve_intersections(
-                 curve.shape(), make_axis_shape(axis, pieces), transform)) {
+                 curve.shape(), plot::make_axis_shape(axis, pieces), transform)) {
             const sf::Vector2f screen = transform.to_screen(point);
             if (!area.contains(screen)) continue;
             // A crossing at the origin is on both axes: mark it once.
@@ -289,7 +289,7 @@ std::vector<Vec2d> Scene::find_curve_intersections(const Graph& first, const Gra
         // Leases from two different pools: each thread has its own copies.
         const auto first_expression = first.expression_pool()->acquire();
         const auto second_expression = second.expression_pool()->acquire();
-        return find_intersections(
+        return plot::find_intersections(
             m_grid, m_curves.at(first.id()).samples, m_curves.at(second.id()).samples,
             [&first_expression](double u) { return first_expression(u); },
             [&second_expression](double u) { return second_expression(u); });

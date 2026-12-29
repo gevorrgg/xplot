@@ -48,14 +48,14 @@ code that differs between operating systems.
 |------|----------------|
 | `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses, and runs of unknown letters into one-letter names (`ax` → `a x`). Evaluates nothing. |
 | `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `split_coordinates()` recognises a parametric curve `(f(t), g(t))`. |
-| `Formatter`  | `to_pretty_math(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
+| `Formatter`  | `math::to_pretty_math(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
 | `NumberFormat` | Numbers for axis labels and readouts: a real minus sign, `2·10⁻⁵` for `2e-05`, as many digits as asked for. |
 | `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused, with the latest parameter values. |
 
 **Why muparser plus a lexer of our own.** muparser does all the parsing and
 evaluation. The lexer only handles two things muparser cannot:
 
-1. **Implicit multiplication.** `to_parser_syntax("2x(x+1)")` inserts the asterisks
+1. **Implicit multiplication.** `math::to_parser_syntax("2x(x+1)")` inserts the asterisks
    (`2*x*(x+1)`) before the text reaches the parser. A name followed by `(` is a
    function call unless it is `x`, `pi`, `e`, `tau` or a parameter.
 2. **Pretty-printing.** The formatter walks the tokens and picks glyphs:
@@ -84,8 +84,8 @@ the parameter values are sized once before muparser sees them, and
 | File | Responsibility |
 |------|----------------|
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `find_point_near()` combines them: a marker first, else the closest curve point. |
-| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adapt_to_background`). |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `plot::find_point_near()` combines them: a marker first, else the closest curve point. |
+| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`plot::adapt_to_background`). |
 
 **`plot/graphs/` — what the user typed**
 
@@ -259,7 +259,7 @@ their adaptive refinement, and implicit curves with every crossing they find (30
 halvings of the interval around it).
 
 **Intersections.** All graphs are sampled on the same grid, so for a pair the
-difference d = f − g is known at every sample. `find_intersections` looks for
+difference d = f − g is known at every sample. `plot::find_intersections` looks for
 
 - sign changes of d — refined by bisection with exact evaluations. If |d| does
   not shrink to rounding error, the sign change was a jump or an asymptote
@@ -274,7 +274,7 @@ Runs where d is exactly zero (coinciding curves) have no isolated points and
 are skipped. Points are in basis coordinates, so they follow the basis.
 
 A pair with a parametric or implicit curve has no common grid. There
-`find_curve_intersections` starts from the crossings of the two polylines on
+`plot::find_curve_intersections` starts from the crossings of the two polylines on
 screen, found through a 16 px spatial grid, and refines each from the formulas:
 a curve traced along a parameter (a function along u, a parametric curve along
 t, an axis) against one given by an equation (a function as v − f(u), an
@@ -323,7 +323,7 @@ widgets (`ui/sidebar/`).
 |------|----------------|
 | `ImGuiSession` | RAII: initialises and shuts down ImGui-SFML. |
 | `Fonts`        | Loads Inter (UI) and STIX Two Math (formulas) into the ImGui atlas. |
-| `Theme`        | Rounding and padding; the light and dark colors (`set_dark_theme`, `colors()`, `display_color()` for graph colors). |
+| `Theme`        | Rounding and padding; the light and dark colors (`ui::set_dark_theme`, `ui::colors()`, `ui::display_color()` for graph colors). |
 | `ThemeSwitch`  | Which theme is in use: follows the system's appearance, until the moon / sun button in the top right corner overrides it (until the system changes again). The button shows for 3 s at start, then fades, and returns while the mouse is near the corner. |
 | `Sidebar`      | The panel's frame: island, show/hide animation, header, scroll area, and the order of the sections. On macOS the window buttons sit in the island's top left corner, the hide button ends their row, and the button that shows the hidden panel stands next to them. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
@@ -527,7 +527,7 @@ One frame:
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
    curve point under the cursor.
-4. Build the UI (`Sidebar::draw`, `ThemeSwitch::draw`, `draw_hover_label`).
+4. Build the UI (`Sidebar::draw`, `ThemeSwitch::draw`, `ui::draw_hover_label`).
 5. Render the plot with SFML, then the ImGui interface on top.
 
 ### Desktop integration
@@ -567,7 +567,7 @@ One frame:
 widgets on a headless ImGui context (no window, no renderer): `Style` always
 leaves ImGui's style stacks as it found them, every widget is drawn exactly
 once whether or not its result is read, and simulated clicks reach buttons and
-segmented controls. `FrameScheduler`, `FrameTimer` and `fit_to_screen` take times
+segmented controls. `FrameScheduler`, `FrameTimer` and `platform::fit_to_screen` take times
 and sizes as arguments, so they are tested without a window or waiting. Each `TEST` is
 registered with CTest through `gtest_discover_tests`, so `ctest` lists and runs
 them individually.
@@ -589,4 +589,4 @@ them individually.
 - **A patch to a library** — a script in `cmake/patches/` that calls
   `gc_patch_file()`, added to the library's `PATCH_COMMAND` in
   `cmake/Dependencies.cmake`.
-- **A palette color** — `graph_colors` in `plot/Palette.hpp`.
+- **A palette color** — `plot::graph_colors` in `plot/Palette.hpp`.

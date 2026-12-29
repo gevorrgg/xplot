@@ -45,7 +45,7 @@ void draw_parameter(plot::Parameter& parameter) {
 
     // Row: [▶] 𝑎 = [value]   step [ ]
     if (IconButton(parameter.is_playing ? Icon::Pause : Icon::Play, "play")
-            .color(colors().accent)
+            .color(ui::colors().accent)
             .tooltip(parameter.is_playing ? "Pause" : "Play: sweep between the bounds")) {
         parameter.is_playing = !parameter.is_playing;
     }
@@ -68,7 +68,7 @@ void draw_parameter(plot::Parameter& parameter) {
 
     ImGui::SameLine();
     Text(step_label).muted().aligned_to_frame();
-    tooltip("The slider moves in steps of this size; 0 moves it freely.");
+    ui::tooltip("The slider moves in steps of this size; 0 moves it freely.");
     ImGui::SameLine();
     const InputState step_input = NumberFields("step", parameter.step).width_pixels(field_width);
     if (step_input.was_changed) {

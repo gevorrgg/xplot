@@ -38,7 +38,7 @@ void draw_footer(plot::Viewport& viewport, const std::optional<PointText>& curso
         const std::string text = std::format("x = {}\ny = {}", cursor->x, cursor->y);
         ImGui::GetWindowDrawList()->AddText(
             {text_position.x, std::round(row_center_y - ImGui::GetTextLineHeight())},
-            ImGui::GetColorU32(colors().text_muted), text.c_str());
+            ImGui::GetColorU32(ui::colors().text_muted), text.c_str());
         ImGui::NewLine();
     }
 }

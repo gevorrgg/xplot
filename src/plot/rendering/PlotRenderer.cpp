@@ -64,10 +64,10 @@ void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform
     // Each family of lines gets its own step, chosen from the real distance
     // between neighbouring lines on screen. For a skewed or stretched basis
     // the two differ, and neither equals the length of î or ĵ.
-    const GridSpacing u_spacing =
-        choose_grid_spacing(transform.pixels_between_u_lines(), to_pixels(min_major_grid_spacing));
-    const GridSpacing v_spacing =
-        choose_grid_spacing(transform.pixels_between_v_lines(), to_pixels(min_major_grid_spacing));
+    const GridSpacing u_spacing = plot::choose_grid_spacing(transform.pixels_between_u_lines(),
+                                                            to_pixels(min_major_grid_spacing));
+    const GridSpacing v_spacing = plot::choose_grid_spacing(transform.pixels_between_v_lines(),
+                                                            to_pixels(min_major_grid_spacing));
 
     draw_grid_lines(target, transform, Axis::U, u_spacing.minor, m_theme->minor_grid);
     draw_grid_lines(target, transform, Axis::V, v_spacing.minor, m_theme->minor_grid);
@@ -107,7 +107,7 @@ void PlotRenderer::draw_grid_lines(sf::RenderTarget& target, const PlotTransform
         if (line.direction.x == 0.0) line.point.x = snap_to_pixel_center(line.point.x);
         if (line.direction.y == 0.0) line.point.y = snap_to_pixel_center(line.point.y);
 
-        const auto visible_part = clip_line(line.point, line.direction, canvas);
+        const auto visible_part = plot::clip_line(line.point, line.direction, canvas);
         if (!visible_part) continue;
         lines.append({sf::Vector2f(line.point + line.direction * visible_part->from), color});
         lines.append({sf::Vector2f(line.point + line.direction * visible_part->to), color});
@@ -122,11 +122,11 @@ void PlotRenderer::draw_axes(sf::RenderTarget& target, const PlotTransform& tran
     sf::VertexArray triangles(sf::PrimitiveType::Triangles);
     for (const Vec2d direction :
          {transform.screen_delta({1.0, 0.0}), transform.screen_delta({0.0, 1.0})}) {
-        const auto visible_part = clip_line(origin, direction, canvas);
+        const auto visible_part = plot::clip_line(origin, direction, canvas);
         if (!visible_part) continue;
         const std::array ends{sf::Vector2f(origin + direction * visible_part->from),
                               sf::Vector2f(origin + direction * visible_part->to)};
-        append_thick_polyline(triangles, ends, to_pixels(axis_width), m_theme->axis);
+        plot::append_thick_polyline(triangles, ends, to_pixels(axis_width), m_theme->axis);
     }
     target.draw(triangles);
 }
@@ -152,7 +152,7 @@ void PlotRenderer::draw_tick_labels(sf::RenderTarget& target, const PlotTransfor
     // The axis these labels number: v = 0 for the u labels, u = 0 for the v ones.
     const ScreenLine axis_line = make_grid_line(transform, !is_constant_u, 0.0);
     const bool is_axis_visible =
-        clip_line(axis_line.point, axis_line.direction, label_area).has_value();
+        plot::clip_line(axis_line.point, axis_line.direction, label_area).has_value();
 
     for (long long multiple = first; multiple <= last; ++multiple) {
         if (multiple == 0) continue;  // the origin gets a single label
@@ -165,14 +165,14 @@ void PlotRenderer::draw_tick_labels(sf::RenderTarget& target, const PlotTransfor
         // view, a crossing off screen gets no label: in a rotated or sheared
         // basis its grid line may still cross the screen, and the label
         // would land at an edge, far from the axis it numbers.
-        const auto visible_part = clip_line(line.point, line.direction, label_area);
+        const auto visible_part = plot::clip_line(line.point, line.direction, label_area);
         if (!visible_part) continue;
         const bool is_crossing_visible = visible_part->from <= 0.0 && 0.0 <= visible_part->to;
         if (is_axis_visible && !is_crossing_visible) continue;
         const double label_position = std::clamp(0.0, visible_part->from, visible_part->to);
 
         sf::Text label =
-            make_label(format_tick_label(coordinate, step), m_theme->label, label_size);
+            make_label(plot::format_tick_label(coordinate, step), m_theme->label, label_size);
         place_label_clear_of_markers(label, line.point + line.direction * label_position,
                                      away_direction, visible_area, scene);
         target.draw(label);
@@ -205,8 +205,8 @@ void PlotRenderer::draw_curves(sf::RenderTarget& target, const GraphList& graphs
 
         sf::VertexArray triangles(sf::PrimitiveType::Triangles);
         for (const ScreenPolyline& piece : curve->pieces) {
-            append_thick_polyline(triangles, piece, to_pixels(curve_width),
-                                  m_theme->adapt_curve_color(graph.color()));
+            plot::append_thick_polyline(triangles, piece, to_pixels(curve_width),
+                                        m_theme->adapt_curve_color(graph.color()));
         }
         target.draw(triangles);
     }
@@ -231,7 +231,7 @@ void PlotRenderer::draw_basis_vector(sf::RenderTarget& target, const PlotTransfo
                                      BasisVector basis_vector, bool is_active) const {
     const sf::Color color = basis_vector == BasisVector::I ? m_theme->basis_i : m_theme->basis_j;
     const sf::Vector2f origin = transform.to_screen({0.0, 0.0});
-    const sf::Vector2f tip = locate_basis_vector_tip(transform, basis_vector);
+    const sf::Vector2f tip = plot::locate_basis_vector_tip(transform, basis_vector);
     const sf::Vector2f arrow = tip - origin;
     const float length = arrow.length();
     if (length < 1.0f) return;
@@ -257,7 +257,7 @@ void PlotRenderer::draw_basis_vector(sf::RenderTarget& target, const PlotTransfo
 
     sf::VertexArray arrow_shaft(sf::PrimitiveType::Triangles);
     const std::array points{origin, head_base + direction * (0.2f * head_length)};
-    append_thick_polyline(arrow_shaft, points, to_pixels(vector_width), color);
+    plot::append_thick_polyline(arrow_shaft, points, to_pixels(vector_width), color);
     target.draw(arrow_shaft);
 
     sf::ConvexShape arrow_head(3);

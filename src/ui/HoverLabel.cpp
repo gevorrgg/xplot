@@ -27,8 +27,8 @@ void draw_hover_label(const plot::CurvePoint& point, const PointText& coordinate
             .padding(10.0f, 6.0f)
             .rounding(8.0f)
             .border_pixels(to_pixels(1.0f))
-            .color(ImGuiCol_Border,
-                   point.color ? to_im_vec4(display_color(*point.color)) : colors().text);
+            .color(ImGuiCol_Border, point.color ? ui::to_im_vec4(ui::display_color(*point.color))
+                                                : ui::colors().text);
     if (ImGui::Begin("##hover", nullptr, flags)) {
         Text(std::format("({};  {})", coordinates.x, coordinates.y)).bold();
     }

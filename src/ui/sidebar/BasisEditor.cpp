@@ -87,8 +87,8 @@ void BasisEditor::draw_vector_input(plot::AnimatedBasis& basis, plot::BasisVecto
 
     Text(is_vector_i ? "î" : "ĵ")
         .bold()
-        .color(to_im_vec4(is_vector_i ? plot::canvas_theme(colors().is_dark).basis_i
-                                      : plot::canvas_theme(colors().is_dark).basis_j))
+        .color(ui::to_im_vec4(is_vector_i ? plot::canvas_theme(ui::colors().is_dark).basis_i
+                                          : plot::canvas_theme(ui::colors().is_dark).basis_j))
         .aligned_to_frame();
     ImGui::SameLine(0.0f, to_pixels(10.0f));
 
@@ -171,8 +171,8 @@ void BasisEditor::set_angle_unit(bool use_radians) {
     // Keep the angle, change its unit: 30° becomes pi/6. Text that is not
     // a number yet is left as typed.
     if (const auto entered_angle = math::evaluate_constant(m_angle_text)) {
-        m_angle_text = use_radians ? format_radians(*entered_angle * std::numbers::pi / 180.0)
-                                   : format_degrees(*entered_angle * 180.0 / std::numbers::pi);
+        m_angle_text = use_radians ? ui::format_radians(*entered_angle * std::numbers::pi / 180.0)
+                                   : ui::format_degrees(*entered_angle * 180.0 / std::numbers::pi);
         m_angle_error.clear();
     }
     m_angle_in_radians = use_radians;

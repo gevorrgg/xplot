@@ -30,7 +30,10 @@ void FunctionList::draw(plot::GraphList& graphs, const plot::Scene* scene) {
     PendingEdits pending_edits;
     for (std::size_t i = 0; i < graphs.size(); ++i) draw_card(graphs[i], i, pending_edits, scene);
 
-    if (Button("+   Add function").full_width().font(fonts().bold).text_color(colors().accent)) {
+    if (Button("+   Add function")
+            .full_width()
+            .font(ui::fonts().bold)
+            .text_color(ui::colors().accent)) {
         pending_edits.should_add_graph = true;
     }
 
@@ -41,7 +44,7 @@ void FunctionList::draw(plot::GraphList& graphs, const plot::Scene* scene) {
 void FunctionList::draw_card(plot::Graph& graph, std::size_t index, PendingEdits& pending_edits,
                              const plot::Scene* scene) {
     const IdScope id(static_cast<int>(graph.id()));
-    const Card card("##card", {.accent = display_color(graph.color()),
+    const Card card("##card", {.accent = ui::display_color(graph.color()),
                                .accent_alpha = graph.is_visible() ? 1.0f : 0.3f});
 
     // Row: [● color] [input field] [👁 show/hide] [× delete]
@@ -65,12 +68,12 @@ void FunctionList::draw_card(plot::Graph& graph, std::size_t index, PendingEdits
     ImGui::SameLine();
     const bool is_visible = graph.is_visible();
     if (IconButton(is_visible ? Icon::Eye : Icon::EyeClosed, "visibility")
-            .color(is_visible ? colors().text_muted : colors().text_faint)) {
+            .color(is_visible ? ui::colors().text_muted : ui::colors().text_faint)) {
         graph.set_visible(!is_visible);
     }
 
     ImGui::SameLine();
-    if (Button("×").id("delete").square().ghost().text_color(colors().text_muted)) {
+    if (Button("×").id("delete").square().ghost().text_color(ui::colors().text_muted)) {
         pending_edits.remove_index = index;
     }
 
@@ -95,12 +98,13 @@ void draw_color_swatch(plot::Graph& graph) {
     const ImVec2 center{(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
     if (ImGui::IsItemHovered())
         draw_list->AddCircleFilled(center, swatch_size / 2.0f,
-                                   to_im_u32(display_color(graph.color()), 0.15f));
+                                   ui::to_im_u32(ui::display_color(graph.color()), 0.15f));
     if (graph.is_visible()) {
         draw_list->AddCircleFilled(center, to_pixels(8.0f),
-                                   to_im_u32(display_color(graph.color())));
+                                   ui::to_im_u32(ui::display_color(graph.color())));
     } else {
-        draw_list->AddCircle(center, to_pixels(7.5f), to_im_u32(display_color(graph.color())), 0,
+        draw_list->AddCircle(center, to_pixels(7.5f),
+                             ui::to_im_u32(ui::display_color(graph.color())), 0,
                              to_pixels(2.0f));  // a ring: hidden
     }
 
@@ -112,19 +116,19 @@ void draw_color_swatch(plot::Graph& graph) {
     for (std::size_t i = 0; i < plot::graph_colors.size(); ++i) {
         if (i % per_row != 0) ImGui::SameLine();
         const IdScope id(static_cast<int>(i));
-        if (ImGui::ColorButton("##preset", to_im_vec4(plot::graph_colors[i]),
+        if (ImGui::ColorButton("##preset", ui::to_im_vec4(plot::graph_colors[i]),
                                ImGuiColorEditFlags_NoTooltip, {chip_size, chip_size})) {
             graph.set_color(plot::graph_colors[i]);
         }
     }
 
     ImGui::Spacing();
-    ImVec4 color = to_im_vec4(graph.color());
+    ImVec4 color = ui::to_im_vec4(graph.color());
     ImGui::SetNextItemWidth(per_row * chip_size + (per_row - 1) * ImGui::GetStyle().ItemSpacing.x);
     if (ImGui::ColorPicker3("##picker", &color.x,
                             ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs |
                                 ImGuiColorEditFlags_PickerHueWheel)) {
-        graph.set_color(to_sf_color(color));
+        graph.set_color(ui::to_sf_color(color));
     }
     ImGui::EndPopup();
 }
@@ -147,7 +151,7 @@ void draw_formula_preview(plot::Graph& graph, const plot::Scene* scene) {
     if (graph.kind() == plot::Graph::Kind::Implicit) left_side = {};
     Text(std::string(left_side) + graph.pretty_text())
         .math()
-        .color(graph.is_visible() ? colors().text : colors().text_muted)
+        .color(graph.is_visible() ? ui::colors().text : ui::colors().text_muted)
         .wrapped();
     if (!graph.notice().empty()) Text(graph.notice()).muted().wrapped();
     if (is_implicit_curve_not_found(graph, scene)) {

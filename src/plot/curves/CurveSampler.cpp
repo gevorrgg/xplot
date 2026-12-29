@@ -329,7 +329,7 @@ private:
 
 std::vector<ScreenPolyline> sample_curve(const Graph& graph, const PlotTransform& transform) {
     if (graph.kind() == Graph::Kind::Implicit)
-        return trace_implicit(*graph.expression_pool(), transform);
+        return plot::trace_implicit(*graph.expression_pool(), transform);
     if (graph.is_parametric()) {
         return sample_parametric([&graph](double t) { return graph.evaluate_point(t); },
                                  graph.range(), transform);

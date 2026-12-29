@@ -102,7 +102,7 @@ std::expected<Expression, std::string> Expression::compile_syntax(
 
     // Parameters: letters that are not a variable, x or y. Collected
     // before any is defined, so the values never move.
-    for (const Token& token : tokenize(syntax)) {
+    for (const Token& token : math::tokenize(syntax)) {
         const std::string& name = token.text;
         const bool is_user_parameter =
             token.kind == TokenKind::Identifier && math::is_parameter(name) &&
@@ -198,7 +198,7 @@ std::string_view strip_definition_prefix(std::string_view source) {
     if (is_part_of_comparison(source, equals_position))
         return source;  // a comparison, not a definition
 
-    const std::vector<Token> left_side = tokenize(source.substr(0, equals_position));
+    const std::vector<Token> left_side = math::tokenize(source.substr(0, equals_position));
     const bool is_definition_of_y = left_side.size() == 1 && left_side[0].text == "y";
     // `f(x) =` (or `y(x) =`) names a new function; `sin(x) =`, `abs(x) =`,
     // `x(x) =` or `pi(x) =` are already something, so the text is an
@@ -216,7 +216,7 @@ std::string_view strip_definition_prefix(std::string_view source) {
 }
 
 std::string to_parser_syntax(std::string_view source) {
-    const std::vector<Token> tokens = tokenize(strip_definition_prefix(source));
+    const std::vector<Token> tokens = math::tokenize(strip_definition_prefix(source));
 
     std::string parser_text;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
@@ -313,7 +313,7 @@ std::string describe_error(const mu::Parser::exception_type& error) {
 /// of the expression from there on (`! ` for `x!`), so only its first
 /// token is named.
 std::string describe_unknown_text(const std::string& unparsed_text) {
-    const std::vector<Token> tokens = tokenize(unparsed_text);
+    const std::vector<Token> tokens = math::tokenize(unparsed_text);
     if (tokens.empty()) return std::format("Unknown name '{}'", unparsed_text);
     const Token& token = tokens.front();
     if (token.text == "!") return "Factorial '!' is not supported";

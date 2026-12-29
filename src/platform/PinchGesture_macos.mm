@@ -103,7 +103,7 @@ constexpr NSEventMask touch_events = NSEventMaskGesture | NSEventMaskBeginGestur
 }  // namespace
 
 PinchGestureSource::PinchGestureSource(sf::WindowBase& window) : m_impl(std::make_unique<Impl>()) {
-    NSWindow* cocoa_window = native_window(window);
+    NSWindow* cocoa_window = platform::native_window(window);
     if (cocoa_window == nil) return;
 
     Impl* impl = m_impl.get();

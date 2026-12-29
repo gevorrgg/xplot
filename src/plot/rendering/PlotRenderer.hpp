@@ -49,7 +49,7 @@ public:
               const BasisOverlay& overlay) const;
 
     /// The colors to draw with from now on; light until set. @p theme must
-    /// outlive the renderer (light_canvas and dark_canvas do).
+    /// outlive the renderer (plot::light_canvas and plot::dark_canvas do).
     void set_theme(const CanvasTheme& theme) { m_theme = &theme; }
 
     /// Physical pixels per logical point from now on (2 on Retina / 4K; 1
@@ -93,7 +93,7 @@ private:
 
     sf::Font m_font;
     float m_pixel_scale = 1.0f;
-    const CanvasTheme* m_theme = &light_canvas;
+    const CanvasTheme* m_theme = &plot::light_canvas;
 };
 
 }  // namespace gc::plot

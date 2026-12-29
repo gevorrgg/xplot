@@ -141,26 +141,26 @@ TEST(Graph, EquationNeedsBothSides) {
 }
 
 TEST(Palette, DarkBackgroundLiftsDarkColors) {
-    using gc::plot::adapt_to_background;
     // The light theme draws colors as they are.
     for (const sf::Color color : gc::plot::graph_colors)
-        EXPECT_EQ(adapt_to_background(color, false), color);
+        EXPECT_EQ(gc::plot::adapt_to_background(color, false), color);
 
     // Graphite becomes a light, slightly cool grey, as it was dark and slightly cool.
-    const sf::Color graphite = adapt_to_background(gc::plot::graph_colors[7], true);
+    const sf::Color graphite = gc::plot::adapt_to_background(gc::plot::graph_colors[7], true);
     EXPECT_GT(graphite.r, 140);
     EXPECT_NEAR(graphite.r, graphite.g, 6);
     EXPECT_NEAR(graphite.g, graphite.b, 20);
 
     // Blue stays blue — the same hue, lighter — and keeps its alpha.
-    const sf::Color blue = adapt_to_background(sf::Color(45, 112, 179, 128), true);
+    const sf::Color blue = gc::plot::adapt_to_background(sf::Color(45, 112, 179, 128), true);
     EXPECT_GT(blue.b, blue.g);
     EXPECT_GT(blue.g, blue.r);
     EXPECT_GT(blue.r + blue.g + blue.b, 45 + 112 + 179);
     EXPECT_EQ(blue.a, 128);
 
     // Colors light enough already are left alone.
-    EXPECT_EQ(adapt_to_background(sf::Color(250, 200, 120), true), sf::Color(250, 200, 120));
+    EXPECT_EQ(gc::plot::adapt_to_background(sf::Color(250, 200, 120), true),
+              sf::Color(250, 200, 120));
 }
 
 TEST(Graph, EquationsWithABuiltInFunctionOnTheLeftAreNotDefinitions) {

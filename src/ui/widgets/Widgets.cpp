@@ -27,7 +27,7 @@ void tooltip(std::string_view text) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const char* begin = text.data();
     const char* end = text.data() + text.size();
-    ImGui::PushFont(fonts().body);
+    ImGui::PushFont(ui::fonts().body);
     const ImVec2 text_size = ImGui::CalcTextSize(begin, end);
     ImGui::PopFont();
     const ImVec2 size{text_size.x + 2.0f * style.WindowPadding.x,
@@ -52,7 +52,7 @@ void tooltip(std::string_view text) {
     const Style rounded = Style().style_variable(ImGuiStyleVar_WindowRounding, style.FrameRounding);
     ImGui::BeginTooltip();
     {
-        const Style body = Style().font(fonts().body);
+        const Style body = Style().font(ui::fonts().body);
         ImGui::TextUnformatted(begin, end);
     }
     ImGui::EndTooltip();
@@ -102,20 +102,28 @@ Text&& Text::color(const ImVec4& color) && {
     return std::move(*this);
 }
 Text&& Text::muted() && {
-    return std::move(*this).color(colors().text_muted);
+    return std::move(*this).color(ui::colors().text_muted);
 }
 Text&& Text::faint() && {
-    return std::move(*this).color(colors().text_faint);
+    return std::move(*this).color(ui::colors().text_faint);
 }
-Text&& Text::error() && { return std::move(*this).color(colors().error); }
+Text&& Text::error() && {
+    return std::move(*this).color(ui::colors().error);
+}
 
 Text&& Text::font(ImFont* font) && {
     m_font = font;
     return std::move(*this);
 }
-Text&& Text::bold() && { return std::move(*this).font(fonts().bold); }
-Text&& Text::title() && { return std::move(*this).font(fonts().title); }
-Text&& Text::math() && { return std::move(*this).font(fonts().math); }
+Text&& Text::bold() && {
+    return std::move(*this).font(ui::fonts().bold);
+}
+Text&& Text::title() && {
+    return std::move(*this).font(ui::fonts().title);
+}
+Text&& Text::math() && {
+    return std::move(*this).font(ui::fonts().math);
+}
 
 Text&& Text::wrapped() && {
     m_is_wrapped = true;
@@ -228,8 +236,8 @@ bool IconButton::draw() {
     m_is_drawn = true;
     const float size = ImGui::GetFrameHeight();
     const bool was_clicked = ImGui::InvisibleButton(label_with_id("", m_id).c_str(), {size, size});
-    draw_icon(ImGui::GetWindowDrawList(), m_icon, find_item_center(),
-              ImGui::GetColorU32(m_color.value_or(colors().text_muted)));
+    ui::draw_icon(ImGui::GetWindowDrawList(), m_icon, find_item_center(),
+                  ImGui::GetColorU32(m_color.value_or(ui::colors().text_muted)));
     ui::tooltip(m_tooltip);
     return was_clicked;
 }
@@ -265,7 +273,7 @@ bool Segmented::draw() {
         const bool is_chosen = static_cast<int>(i) == m_selected;
         if (Button(m_labels[i])
                 .selected(is_chosen)
-                .text_color(is_chosen ? colors().text : colors().text_muted) &&
+                .text_color(is_chosen ? ui::colors().text : ui::colors().text_muted) &&
             !is_chosen) {
             m_selected = static_cast<int>(i);
             was_changed = true;
@@ -447,7 +455,7 @@ Section::operator bool() && { return draw(); }
 
 bool Section::draw() {
     m_is_drawn = true;
-    const Style bold = Style().font(fonts().bold);
+    const Style bold = Style().font(ui::fonts().bold);
     return ImGui::CollapsingHeader(m_title.c_str(),
                                    m_is_open_by_default ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 }

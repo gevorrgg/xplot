@@ -83,10 +83,9 @@ TEST(Expression, ChainedPowersAreEvaluatedFromTheRight) {
 }
 
 TEST(StripDefinitionPrefix, KeepsEquationsWithBuiltInsOnTheLeft) {
-    using gc::math::strip_definition_prefix;
-    EXPECT_EQ(strip_definition_prefix("f(x) = 2x"), " 2x");
-    EXPECT_EQ(strip_definition_prefix("sin(x) = 0.5"), "sin(x) = 0.5");
-    EXPECT_EQ(strip_definition_prefix("x(x) = 2"), "x(x) = 2");
+    EXPECT_EQ(gc::math::strip_definition_prefix("f(x) = 2x"), " 2x");
+    EXPECT_EQ(gc::math::strip_definition_prefix("sin(x) = 0.5"), "sin(x) = 0.5");
+    EXPECT_EQ(gc::math::strip_definition_prefix("x(x) = 2"), "x(x) = 2");
 }
 
 TEST(Expression, UndefinedPointsGiveNanOrInfinityNotExceptions) {

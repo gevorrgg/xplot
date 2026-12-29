@@ -61,8 +61,8 @@ Island::Island(std::string_view id, const IslandOptions& options) {
     if (options.padding) window.padding(options.padding->x, options.padding->y);
     if (options.rounding > 0.0f) window.rounding(options.rounding);
     if (options.translucent) {
-        window.color(ImGuiCol_WindowBg, colors().island_background)
-            .color(ImGuiCol_Border, colors().island_border)
+        window.color(ImGuiCol_WindowBg, ui::colors().island_background)
+            .color(ImGuiCol_Border, ui::colors().island_border)
             .border_pixels(1.0f);  // a hairline: one physical pixel
     }
 
@@ -108,7 +108,7 @@ void Card::draw_accent() const {
 
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     draw_list->PushClipRect(clip_min, clip_max, false);
-    draw_list->AddRectFilled(min, max, to_im_u32(*m_options.accent, m_options.accent_alpha),
+    draw_list->AddRectFilled(min, max, ui::to_im_u32(*m_options.accent, m_options.accent_alpha),
                              ImGui::GetStyle().ChildRounding, ImDrawFlags_RoundCornersLeft);
     draw_list->PopClipRect();
 }

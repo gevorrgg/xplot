@@ -37,7 +37,7 @@ bool system_prefers_dark() {
 
 void set_dark_title_bar(sf::WindowBase& window, bool is_dark) {
     @autoreleasepool {
-        NSWindow* cocoa_window = native_window(window);
+        NSWindow* cocoa_window = platform::native_window(window);
         if (cocoa_window == nil) return;
         cocoa_window.appearance = [NSAppearance
             appearanceNamed:is_dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
@@ -46,7 +46,7 @@ void set_dark_title_bar(sf::WindowBase& window, bool is_dark) {
 
 void extend_into_title_bar(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = native_window(window);
+        NSWindow* cocoa_window = platform::native_window(window);
         if (cocoa_window == nil) return;
         cocoa_window.styleMask |= NSWindowStyleMaskFullSizeContentView;
         cocoa_window.titlebarAppearsTransparent = YES;
@@ -64,7 +64,7 @@ void extend_into_title_bar(sf::WindowBase& window) {
 
 TitleBar measure_title_bar(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = native_window(window);
+        NSWindow* cocoa_window = platform::native_window(window);
         if (cocoa_window == nil ||
             (cocoa_window.styleMask & NSWindowStyleMaskFullSizeContentView) == 0)
             return {};
@@ -110,7 +110,7 @@ TitleBar measure_title_bar(const sf::WindowBase& window) {
 
 void drag_window(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = native_window(window);
+        NSWindow* cocoa_window = platform::native_window(window);
         if (cocoa_window == nil) return;
         NSEvent* event = [NSApp currentEvent];
         const bool is_pressed =

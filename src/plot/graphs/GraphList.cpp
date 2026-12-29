@@ -5,8 +5,8 @@
 namespace gc::plot {
 
 Graph& GraphList::add(std::string source) {
-    const sf::Color color = graph_colors[m_next_color];
-    m_next_color = (m_next_color + 1) % graph_colors.size();
+    const sf::Color color = plot::graph_colors[m_next_color];
+    m_next_color = (m_next_color + 1) % plot::graph_colors.size();
     return m_graphs.emplace_back(m_next_id++, std::move(source), color);
 }
 

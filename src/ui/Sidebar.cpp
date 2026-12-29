@@ -163,7 +163,7 @@ void Sidebar::draw_edge(sf::Vector2f window_size) {
     const float fade_step = io.DeltaTime / edge_fade_seconds;
     m_edge_glow = std::clamp(m_edge_glow + (should_glow ? fade_step : -fade_step), 0.0f, 1.0f);
     if (m_edge_glow > 0.0f) {
-        ImVec4 color = colors().text_faint;  // quiet: a hint, not an accent
+        ImVec4 color = ui::colors().text_faint;  // quiet: a hint, not an accent
         color.w *= m_edge_glow * revealed_fraction();
         const float line_x = origin.x + edge.position.x + to_pixels(edge_inside);
         const float half_width = to_pixels(edge_line_width) / 2.0f;
@@ -206,18 +206,18 @@ void Sidebar::draw(const Model& model) {
     {
         const ScrollArea list("##scroll", m_scroll, -footer_height);
         m_functions.draw(model.graphs, model.scene);
-        vertical_space(8.0f);
+        ui::vertical_space(8.0f);
         if (!model.parameters.used().empty()) {
-            draw_parameter_list(model.parameters);
-            vertical_space(8.0f);
+            ui::draw_parameter_list(model.parameters);
+            ui::vertical_space(8.0f);
         }
         m_basis_editor.draw(model.basis, model.show_basis_vectors);
-        vertical_space(8.0f);
-        draw_examples(model.graphs);
-        vertical_space(4.0f);
-        draw_syntax_help();
+        ui::vertical_space(8.0f);
+        ui::draw_examples(model.graphs);
+        ui::vertical_space(4.0f);
+        ui::draw_syntax_help();
     }
-    draw_footer(model.viewport, model.cursor);
+    ui::draw_footer(model.viewport, model.cursor);
 
     if (!is_floating) {
         // A hairline separating the docked panel from the plot.
@@ -253,7 +253,7 @@ void Sidebar::draw_header() {
     }
 
     Text("Type a function of x and its graph appears instantly. Scroll to zoom, drag to pan.").muted().wrapped();
-    vertical_space(6.0f);
+    ui::vertical_space(6.0f);
 }
 
 void Sidebar::draw_show_button() {

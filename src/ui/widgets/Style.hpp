@@ -12,7 +12,7 @@ namespace gc::ui {
 /// A set of style changes that lasts until the object goes out of scope:
 ///
 /// @code
-/// const Style style = Style().padding(14, 12).rounding(9).text(colors().text_muted);
+/// const Style style = Style().padding(14, 12).rounding(9).text(ui::colors().text_muted);
 /// ImGui::Begin(...);  // uses the style
 /// // restored at the closing brace, or earlier with style.restore()
 /// @endcode

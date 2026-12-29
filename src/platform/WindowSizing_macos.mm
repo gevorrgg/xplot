@@ -8,7 +8,7 @@ namespace gc::platform::detail {
 
 sf::Vector2u usable_screen_size(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSScreen* screen = screen_of(native_window(window));
+        NSScreen* screen = platform::screen_of(platform::native_window(window));
         const NSSize size = screen.visibleFrame.size;
         const CGFloat scale = screen.backingScaleFactor;
         return {static_cast<unsigned>(size.width * scale), static_cast<unsigned>(size.height * scale)};
@@ -17,7 +17,7 @@ sf::Vector2u usable_screen_size(const sf::WindowBase& window) {
 
 void center_window(sf::WindowBase& window) {
     @autoreleasepool {
-        [native_window(window) center];
+        [platform::native_window(window) center];
     }
 }
 

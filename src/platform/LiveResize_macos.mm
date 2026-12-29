@@ -65,7 +65,7 @@ struct LiveResize::Impl {
 };
 
 LiveResize::LiveResize(sf::WindowBase& window, std::function<void()> redraw) : m_impl(std::make_unique<Impl>()) {
-    NSWindow* cocoa_window = native_window(window);
+    NSWindow* cocoa_window = platform::native_window(window);
     if (cocoa_window == nil) return;
     m_impl->window = cocoa_window;
     m_impl->redraw = std::move(redraw);

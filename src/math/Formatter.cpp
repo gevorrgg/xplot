@@ -240,7 +240,7 @@ private:
 }  // namespace
 
 std::string to_pretty_math(std::string_view source) {
-    const std::vector<Token> tokens = tokenize(strip_definition_prefix(source));
+    const std::vector<Token> tokens = math::tokenize(math::strip_definition_prefix(source));
     return FormulaPrinter(tokens).print_formula();
 }
 

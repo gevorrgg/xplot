@@ -63,7 +63,7 @@ bool is_sidebar_shortcut(const sf::Event::KeyPressed& key);
 }  // namespace
 
 Application::Application()
-    : m_assets(find_assets_directory()),
+    : m_assets(gc::find_assets_directory()),
       m_window(create_window()),
       m_pixel_scale(platform::display_scale(m_window)),
       m_imgui(m_window),
