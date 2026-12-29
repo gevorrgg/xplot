@@ -10,28 +10,34 @@ namespace {
 /// Miters are never longer than this many half-widths.
 constexpr float kMiterLimit = 3.0f;
 
-sf::Vector2f normalized(sf::Vector2f v) {
-    const float length = std::hypot(v.x, v.y);
-    return length > 0.0f ? v / length : sf::Vector2f{};
+sf::Vector2f normalize(sf::Vector2f vector) {
+    const float length = std::hypot(vector.x, vector.y);
+    return length > 0.0f ? vector / length : sf::Vector2f{};
 }
 
-sf::Vector2f perpendicular(sf::Vector2f v) { return {-v.y, v.x}; }
+sf::Vector2f rotate_quarter_turn(sf::Vector2f vector) {
+    return {-vector.y, vector.x};
+}
 
-/// Offset from point @p i to the edges of the thick line.
-sf::Vector2f joinOffset(std::span<const sf::Vector2f> points, std::size_t i, float halfWidth) {
-    const bool hasPrev = i > 0;
-    const bool hasNext = i + 1 < points.size();
+/// Offset from point @p point_index to the edges of the thick line.
+sf::Vector2f compute_join_offset(std::span<const sf::Vector2f> points, std::size_t point_index,
+                                 float halfWidth) {
+    const bool has_previous = point_index > 0;
+    const bool hasNext = point_index + 1 < points.size();
 
-    const sf::Vector2f incoming = hasPrev ? normalized(points[i] - points[i - 1]) : sf::Vector2f{};
-    const sf::Vector2f outgoing = hasNext ? normalized(points[i + 1] - points[i]) : incoming;
-    const sf::Vector2f segment = hasPrev ? incoming : outgoing;
+    const sf::Vector2f incoming =
+        has_previous ? normalize(points[point_index] - points[point_index - 1]) : sf::Vector2f{};
+    const sf::Vector2f outgoing =
+        hasNext ? normalize(points[point_index + 1] - points[point_index]) : incoming;
+    const sf::Vector2f segment = has_previous ? incoming : outgoing;
 
-    sf::Vector2f tangent = normalized(segment + outgoing);
+    sf::Vector2f tangent = normalize(segment + outgoing);
     if (tangent == sf::Vector2f{}) tangent = segment;  // a 180° turn
 
-    const sf::Vector2f miter = perpendicular(tangent);
-    const float cosine = std::max(miter.dot(perpendicular(segment)), 1.0f / kMiterLimit);
-    return miter * (halfWidth / cosine);
+    const sf::Vector2f join_direction = rotate_quarter_turn(tangent);
+    const float cosine =
+        std::max(join_direction.dot(rotate_quarter_turn(segment)), 1.0f / kMiterLimit);
+    return join_direction * (halfWidth / cosine);
 }
 
 }  // namespace
@@ -48,7 +54,7 @@ void appendThickPolyline(sf::VertexArray& triangles, std::span<const sf::Vector2
     right.reserve(points.size());
 
     for (std::size_t i = 0; i < points.size(); ++i) {
-        const sf::Vector2f offset = joinOffset(points, i, halfWidth);
+        const sf::Vector2f offset = compute_join_offset(points, i, halfWidth);
         left.push_back(points[i] + offset);
         right.push_back(points[i] - offset);
     }
