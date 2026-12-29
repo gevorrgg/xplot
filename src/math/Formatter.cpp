@@ -99,7 +99,7 @@ std::string valueGlyph(std::string_view name) {
     if (name == "tau") return "τ";  // τ
     // A parameter with a subscript: a1 and a_1 → 𝑎₁; other subscripts stay
     // as typed after the italic letter, a_max → 𝑎_max.
-    if (name.size() > 1 && isParameterName(name)) {
+    if (name.size() > 1 && math::is_parameter(name)) {
         const std::string letter = toMathItalic(name.substr(0, 1));
         const std::string_view subscript = name.substr(name[1] == '_' ? 2 : 1);
         if (const auto digits = toSubscript(subscript)) return letter + *digits;
@@ -118,9 +118,11 @@ std::optional<std::size_t> matchingParen(std::span<const Token> tokens, std::siz
     return std::nullopt;
 }
 
-bool isAtom(const Token& t) {
-    return t.kind == TokenKind::Number ||
-           (t.kind == TokenKind::Identifier && (isValueName(t.text) || isParameterName(t.text)));
+bool isAtom(const Token& token) {
+    return token.kind == TokenKind::Number ||
+           (token.kind == TokenKind::Identifier &&
+            (math::is_variable(token.text) || math::is_constant(token.text) ||
+             math::is_parameter(token.text)));
 }
 
 /// Walks the token list once and builds the pretty string.
@@ -156,7 +158,8 @@ private:
 
     void identifier(const Token& token) {
         const bool isCall = has(m_pos + 1) && at(m_pos + 1).kind == TokenKind::LeftParen &&
-                            !isValueName(token.text) && !isParameterName(token.text);
+                            !math::is_variable(token.text) && !math::is_constant(token.text) &&
+                            !math::is_parameter(token.text);
         if (!isCall) {
             emitOperand(valueGlyph(token.text));
             return;

@@ -86,9 +86,11 @@ std::string describe(const mu::Parser::exception_type& error) {
 /// True when two adjacent tokens are implicitly multiplied, e.g. `2 x`,
 /// `x (`, `) (`, `2 sin`, `a (`. A function name followed by `(` is a call.
 bool needsImplicitMultiplication(const Token& left, const Token& right) {
-    const bool leftIsOperand =
-        left.kind == TokenKind::Number || left.kind == TokenKind::RightParen ||
-        (left.kind == TokenKind::Identifier && (isValueName(left.text) || isParameterName(left.text)));
+    const bool leftIsOperand = left.kind == TokenKind::Number ||
+                               left.kind == TokenKind::RightParen ||
+                               (left.kind == TokenKind::Identifier &&
+                                (math::is_variable(left.text) || math::is_constant(left.text) ||
+                                 math::is_parameter(left.text)));
 
     const bool rightStartsOperand =
         right.kind == TokenKind::Identifier || right.kind == TokenKind::LeftParen ||
@@ -143,9 +145,9 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
     // before any is defined, so the values never move.
     for (const Token& token : tokenize(syntax)) {
         const std::string& name = token.text;
-        const bool parameter = token.kind == TokenKind::Identifier && isParameterName(name) &&
-                               std::ranges::find(variables, name) == variables.end() && name != "x" &&
-                               name != "y";
+        const bool parameter = token.kind == TokenKind::Identifier && math::is_parameter(name) &&
+                               std::ranges::find(variables, name) == variables.end() &&
+                               name != "x" && name != "y";
         if (parameter && std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
             impl->parameterNames.push_back(name);
         }
@@ -281,7 +283,7 @@ std::string_view stripDefinitionPrefix(std::string_view source) {
     // `x(x) =` or `pi(x) =` are already something, so the text is an
     // equation in x.
     const auto namesNewFunction = [](const std::string& name) {
-        return !isFunctionName(name) && !isValueName(name);
+        return !math::is_function(name) && !math::is_constant(name) && name != "x";
     };
     const bool isFunctionOfX = leftSide.size() == 4 && leftSide[0].kind == TokenKind::Identifier &&
                                namesNewFunction(leftSide[0].text) && leftSide[1].kind == TokenKind::LeftParen &&

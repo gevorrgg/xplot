@@ -57,10 +57,10 @@ TEST(Tokenizer, KeepsUnknownCallsAndFunctionLikeWordsWhole) {
 }
 
 TEST(Tokenizer, ParameterNames) {
-    EXPECT_TRUE(gc::math::isParameterName("a"));
-    EXPECT_TRUE(gc::math::isParameterName("k2"));
-    EXPECT_TRUE(gc::math::isParameterName("v_max"));
-    EXPECT_FALSE(gc::math::isParameterName("e"));
-    EXPECT_FALSE(gc::math::isParameterName("ab"));
-    EXPECT_FALSE(gc::math::isParameterName("a_"));
+    EXPECT_TRUE(gc::math::is_parameter("a"));
+    EXPECT_TRUE(gc::math::is_parameter("k2"));
+    EXPECT_TRUE(gc::math::is_parameter("v_max"));
+    EXPECT_FALSE(gc::math::is_parameter("e"));
+    EXPECT_FALSE(gc::math::is_parameter("ab"));
+    EXPECT_FALSE(gc::math::is_parameter("a_"));
 }

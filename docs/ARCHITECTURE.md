@@ -577,7 +577,7 @@ them individually.
 - **A new function** — `registerExtensions()` in `math/Expression.cpp`, optionally
   a glyph in `functionGlyph()` in `math/Formatter.cpp`, and a line in the help
   table `kSyntax` in `ui/sidebar/SyntaxHelp.cpp`.
-- **A new constant** — the same places plus `isValueName()` in
+- **A new constant** — the same places plus `math::is_constant()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
 - **An animation** — a state advanced by the frame's dt and an `isAnimating()`,
   added to `Application::pace()`; otherwise it stops a second after the last input.
