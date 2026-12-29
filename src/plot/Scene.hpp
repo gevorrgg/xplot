@@ -77,7 +77,7 @@ public:
 
     /// How many searches for intersections the last update() ran — one per
     /// pair of graphs, one per graph for the axes; 0 if all were up to date.
-    [[nodiscard]] std::size_t search_count() const { return m_searchesRun; }
+    [[nodiscard]] std::size_t search_count() const { return m_search_count; }
 
     /// Where the functions were sampled by the last update.
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }
@@ -91,39 +91,40 @@ private:
         /// The same view, up to rounding: moving the plot's focus (the
         /// sidebar sliding) shifts the camera and back by amounts that leave
         /// the origin a few 1e-13 px off, which must not resample everything.
-        [[nodiscard]] bool matches(const ViewKey& other) const;
+        [[nodiscard]] bool is_close_to(const ViewKey& other) const;
     };
 
     /// A graph as it was at one moment: its id and Graph::revision().
-    using Version = std::pair<GraphId, std::uint64_t>;
+    using GraphVersion = std::pair<GraphId, std::uint64_t>;
 
     /// What a search was made for: a pair of graphs, or one and the axes. In
     /// one view its result depends on nothing else.
-    struct SearchKey {
-        Version first;
-        std::optional<Version> second;  ///< none for the axes
-        auto operator<=>(const SearchKey&) const = default;
+    struct GraphPairKey {
+        GraphVersion first;
+        std::optional<GraphVersion> second;  ///< none for the axes
+        auto operator<=>(const GraphPairKey&) const = default;
     };
 
     // The steps of update().
-    void resetIfTheViewChanged(const PlotTransform& transform);
+    void reset_if_view_changed(const PlotTransform& transform);
     [[nodiscard]] static std::vector<const Graph*> collectPlottedGraphs(const GraphList& graphs);
-    [[nodiscard]] std::vector<const Graph*> findStaleGraphs(std::span<const Graph* const> plotted) const;
+    [[nodiscard]] std::vector<const Graph*> find_outdated_graphs(
+        std::span<const Graph* const> plotted) const;
     void removeUnplottedCurves(std::span<const Graph* const> plotted);
-    /// Samples or traces the @p stale graphs anew, each kind its own way.
-    void resample(std::span<const Graph* const> stale, const PlotTransform& transform);
+    /// Samples or traces the @p outdated graphs anew, each kind its own way.
+    void resample_curves(std::span<const Graph* const> outdated, const PlotTransform& transform);
     void updateIntersectionsIfGraphsChanged(std::span<const Graph* const> plotted, const PlotTransform& transform);
     void refreshAxisMarkerColors(std::span<const Graph* const> plotted);
 
-    void sampleCurves(std::span<const Graph* const> stale);
-    void buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform);
-    void traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform);
-    void traceImplicit(std::span<const Graph* const> stale, const PlotTransform& transform);
+    void sampleCurves(std::span<const Graph* const> outdated);
+    void buildPolylines(std::span<const Graph* const> outdated, const PlotTransform& transform);
+    void traceParametric(std::span<const Graph* const> outdated, const PlotTransform& transform);
+    void traceImplicit(std::span<const Graph* const> outdated, const PlotTransform& transform);
     /// Brings m_intersections up to date, searching only for the pairs and
-    /// axis crossings that m_found does not have yet.
+    /// axis crossings that m_cached_intersections does not have yet.
     void updateIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
-    [[nodiscard]] std::vector<Intersection> search(const Graph& first, const Graph* second,
-                                                   const PlotTransform& transform) const;
+    [[nodiscard]] std::vector<Intersection> find_intersections_between(
+        const Graph& first, const Graph* second, const PlotTransform& transform) const;
     [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                               const sf::FloatRect& area) const;
     [[nodiscard]] std::vector<Intersection> findCurveAxisCrossings(const Graph& graph, const PlotTransform& transform,
@@ -132,13 +133,15 @@ private:
                                                             const PlotTransform& transform) const;
 
     concurrency::ThreadPool* m_pool;
-    std::optional<ViewKey> m_view;
+    std::optional<ViewKey> m_last_view;
     SampleGrid m_grid;
     std::unordered_map<GraphId, SampledCurve> m_curves;
-    std::vector<Version> m_intersectionInputs;  ///< the graphs m_intersections is for
-    std::map<SearchKey, std::vector<Intersection>> m_found;  ///< the result of every search, in this view
-    std::vector<Intersection> m_intersections;               ///< all of m_found, in the order of the graphs
-    std::size_t m_searchesRun = 0;
+    std::vector<GraphVersion> m_intersected_versions;  ///< the graphs m_intersections is for
+    std::map<GraphPairKey, std::vector<Intersection>>
+        m_cached_intersections;  ///< the result of every search, in this view
+    std::vector<Intersection>
+        m_intersections;  ///< all of m_cached_intersections, in the order of the graphs
+    std::size_t m_search_count = 0;
 };
 
 }  // namespace gc::plot

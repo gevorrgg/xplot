@@ -39,8 +39,8 @@ public:
                 });
                 break;
             case Graph::Kind::Implicit:
-                m_shape = make_implicit_shape(curve.pieces,
-                                              [this](Vec2d p) { return m_first(p.x, p.y); });
+                m_shape = make_implicit_shape(
+                    curve.pieces, [this](Vec2d point) { return m_first(point.x, point.y); });
                 break;
         }
     }
@@ -65,37 +65,37 @@ struct Chunk {
 
 }  // namespace
 
-bool Scene::ViewKey::matches(const ViewKey& other) const {
+bool Scene::ViewKey::is_close_to(const ViewKey& other) const {
     constexpr double kTolerance = 1e-6;  // pixels: far below anything visible
     return std::abs(origin.x - other.origin.x) <= kTolerance && std::abs(origin.y - other.origin.y) <= kTolerance &&
            matrix == other.matrix && canvas == other.canvas;
 }
 
 const SampledCurve* Scene::find_curve(GraphId id) const {
-    const auto found = m_curves.find(id);
-    return found == m_curves.end() ? nullptr : &found->second;
+    const auto entry = m_curves.find(id);
+    return entry == m_curves.end() ? nullptr : &entry->second;
 }
 
 void Scene::update(const GraphList& graphs, const PlotTransform& transform) {
-    resetIfTheViewChanged(transform);
+    reset_if_view_changed(transform);
     const std::vector<const Graph*> plotted = collectPlottedGraphs(graphs);
-    const std::vector<const Graph*> stale = findStaleGraphs(plotted);
+    const std::vector<const Graph*> outdated = find_outdated_graphs(plotted);
     removeUnplottedCurves(plotted);
-    resample(stale, transform);
+    resample_curves(outdated, transform);
     updateIntersectionsIfGraphsChanged(plotted, transform);
     refreshAxisMarkerColors(plotted);
 }
 
-void Scene::resetIfTheViewChanged(const PlotTransform& transform) {
+void Scene::reset_if_view_changed(const PlotTransform& transform) {
     // A different view invalidates every sample.
     const ViewKey view{transform.toScreenExact({0.0, 0.0}), transform.screenMatrix(),
                        transform.viewport().canvas()};
-    if (m_view && m_view->matches(view)) return;
-    m_view = view;
+    if (m_last_view && m_last_view->is_close_to(view)) return;
+    m_last_view = view;
     m_grid = make_sample_grid(transform);
     m_curves.clear();
-    m_intersectionInputs.clear();
-    m_found.clear();
+    m_intersected_versions.clear();
+    m_cached_intersections.clear();
 }
 
 std::vector<const Graph*> Scene::collectPlottedGraphs(const GraphList& graphs) {
@@ -107,29 +107,32 @@ std::vector<const Graph*> Scene::collectPlottedGraphs(const GraphList& graphs) {
     return plotted;
 }
 
-std::vector<const Graph*> Scene::findStaleGraphs(std::span<const Graph* const> plotted) const {
+std::vector<const Graph*> Scene::find_outdated_graphs(std::span<const Graph* const> plotted) const {
     // New or edited since they were sampled.
-    std::vector<const Graph*> stale;
+    std::vector<const Graph*> outdated;
     for (const Graph* graph : plotted) {
-        const SampledCurve* existing = find_curve(graph->id());
-        if (existing == nullptr || existing->revision != graph->revision()) stale.push_back(graph);
+        const SampledCurve* sampled_curve = find_curve(graph->id());
+        if (sampled_curve == nullptr || sampled_curve->revision != graph->revision())
+            outdated.push_back(graph);
     }
-    return stale;
+    return outdated;
 }
 
 void Scene::removeUnplottedCurves(std::span<const Graph* const> plotted) {
     // Graphs that were removed, hidden or broken.
     std::erase_if(m_curves, [&](const auto& entry) {
-        return std::ranges::none_of(plotted, [&](const Graph* g) { return g->id() == entry.first; });
+        return std::ranges::none_of(plotted,
+                                    [&](const Graph* graph) { return graph->id() == entry.first; });
     });
 }
 
-void Scene::resample(std::span<const Graph* const> stale, const PlotTransform& transform) {
-    if (stale.empty()) return;
+void Scene::resample_curves(std::span<const Graph* const> outdated,
+                            const PlotTransform& transform) {
+    if (outdated.empty()) return;
     std::vector<const Graph*> functions;
     std::vector<const Graph*> parametric;
     std::vector<const Graph*> implicit;
-    for (const Graph* graph : stale) {
+    for (const Graph* graph : outdated) {
         switch (graph->kind()) {
             case Graph::Kind::Function: functions.push_back(graph); break;
             case Graph::Kind::Parametric: parametric.push_back(graph); break;
@@ -143,12 +146,12 @@ void Scene::resample(std::span<const Graph* const> stale, const PlotTransform& t
 }
 
 void Scene::updateIntersectionsIfGraphsChanged(std::span<const Graph* const> plotted, const PlotTransform& transform) {
-    m_searchesRun = 0;
-    std::vector<Version> inputs;
-    for (const Graph* graph : plotted) inputs.emplace_back(graph->id(), graph->revision());
-    if (inputs == m_intersectionInputs) return;
+    m_search_count = 0;
+    std::vector<GraphVersion> graph_versions;
+    for (const Graph* graph : plotted) graph_versions.emplace_back(graph->id(), graph->revision());
+    if (graph_versions == m_intersected_versions) return;
     updateIntersections(plotted, transform);
-    m_intersectionInputs = std::move(inputs);
+    m_intersected_versions = std::move(graph_versions);
 }
 
 void Scene::refreshAxisMarkerColors(std::span<const Graph* const> plotted) {
@@ -160,12 +163,12 @@ void Scene::refreshAxisMarkerColors(std::span<const Graph* const> plotted) {
     }
 }
 
-void Scene::sampleCurves(std::span<const Graph* const> stale) {
+void Scene::sampleCurves(std::span<const Graph* const> outdated) {
     const std::size_t chunkSize =
-        std::max(kMinChunk, (m_grid.count * stale.size()) / (4 * m_pool->concurrency()) + 1);
+        std::max(kMinChunk, (m_grid.count * outdated.size()) / (4 * m_pool->concurrency()) + 1);
 
     std::vector<Chunk> chunks;
-    for (const Graph* graph : stale) {
+    for (const Graph* graph : outdated) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
         curve.samples.assign(m_grid.count, std::numeric_limits<double>::quiet_NaN());
@@ -177,45 +180,47 @@ void Scene::sampleCurves(std::span<const Graph* const> stale) {
 
     m_pool->parallelFor(chunks.size(), [&](std::size_t i) {
         const Chunk& chunk = chunks[i];
-        const auto f = chunk.graph->expression_pool()->acquire();
-        for (std::size_t n = chunk.begin; n < chunk.end; ++n)
-            chunk.curve->samples[n] = f(m_grid.u(n));
+        const auto expression = chunk.graph->expression_pool()->acquire();
+        for (std::size_t sample_index = chunk.begin; sample_index < chunk.end; ++sample_index)
+            chunk.curve->samples[sample_index] = expression(m_grid.u(sample_index));
     });
 }
 
-void Scene::buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform) {
-    m_pool->parallelFor(stale.size(), [&](std::size_t i) {
-        SampledCurve& curve = m_curves.at(stale[i]->id());
-        const auto f = stale[i]->expression_pool()->acquire();
-        curve.pieces =
-            plot::buildPolylines(m_grid, curve.samples, transform, [&f](double u) { return f(u); });
+void Scene::buildPolylines(std::span<const Graph* const> outdated, const PlotTransform& transform) {
+    m_pool->parallelFor(outdated.size(), [&](std::size_t i) {
+        SampledCurve& curve = m_curves.at(outdated[i]->id());
+        const auto expression = outdated[i]->expression_pool()->acquire();
+        curve.pieces = plot::buildPolylines(m_grid, curve.samples, transform,
+                                            [&expression](double u) { return expression(u); });
     });
 }
 
-void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTransform& transform) {
-    for (const Graph* graph : stale) {
+void Scene::traceParametric(std::span<const Graph* const> outdated,
+                            const PlotTransform& transform) {
+    for (const Graph* graph : outdated) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
         curve.samples.clear();
         curve.pieces.clear();
         curve.parameters.clear();
     }
-    m_pool->parallelFor(stale.size(), [&](std::size_t i) {
-        const Graph& graph = *stale[i];
-        const auto x = graph.expression_pool(0)->acquire();
-        const auto y = graph.expression_pool(1)->acquire();
+    m_pool->parallelFor(outdated.size(), [&](std::size_t i) {
+        const Graph& graph = *outdated[i];
+        const auto x_expression = graph.expression_pool(0)->acquire();
+        const auto y_expression = graph.expression_pool(1)->acquire();
         ParametricTrace trace =
-            plot::traceParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
+            plot::traceParametric([&](double t) { return Vec2d{x_expression(t), y_expression(t)}; },
+                                  graph.range(), transform);
         SampledCurve& curve = m_curves.at(graph.id());
         curve.pieces = std::move(trace.pieces);
         curve.parameters = std::move(trace.parameters);
     });
 }
 
-void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransform& transform) {
+void Scene::traceImplicit(std::span<const Graph* const> outdated, const PlotTransform& transform) {
     // One curve at a time, each evaluated in parallel: a curve's grid is
     // large, and loops nested in a pool task would run on one thread.
-    for (const Graph* graph : stale) {
+    for (const Graph* graph : outdated) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
         curve.samples.clear();
@@ -226,9 +231,9 @@ void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransfo
 
 std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                    const sf::FloatRect& area) const {
-    const auto f = graph.expression_pool()->acquire();
+    const auto expression = graph.expression_pool()->acquire();
     std::vector<Intersection> crossings;
-    const auto add = [&](Vec2d point) {
+    const auto add_crossing = [&](Vec2d point) {
         const sf::Vector2f screen = transform.toScreen(point);
         if (!area.contains(screen)) return;
         // A zero at u = 0 is also the value at 0: mark it once.
@@ -241,13 +246,13 @@ std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, const Plo
     // Zeros: where the function meets the u axis, v = 0.
     const std::vector<double> zeros(m_grid.count, 0.0);
     for (const Vec2d point : findIntersections(
-             m_grid, m_curves.at(graph.id()).samples, zeros, [&f](double u) { return f(u); },
-             [](double) { return 0.0; })) {
-        add({point.x, 0.0});
+             m_grid, m_curves.at(graph.id()).samples, zeros,
+             [&expression](double u) { return expression(u); }, [](double) { return 0.0; })) {
+        add_crossing({point.x, 0.0});
     }
 
     // The value at 0: where it meets the v axis, u = 0.
-    if (const double v = f(0.0); std::isfinite(v)) add({0.0, v});
+    if (const double v = expression(0.0); std::isfinite(v)) add_crossing({0.0, v});
     return crossings;
 }
 
@@ -262,9 +267,11 @@ std::vector<Intersection> Scene::findCurveAxisCrossings(const Graph& graph, cons
             const sf::Vector2f screen = transform.toScreen(point);
             if (!area.contains(screen)) continue;
             // A crossing at the origin is on both axes: mark it once.
-            const bool seen = std::ranges::any_of(
-                crossings, [&](const Intersection& other) { return (other.screen - screen).length() < 1.0f; });
-            if (!seen) crossings.push_back({point, screen, graph.id(), std::nullopt, graph.color()});
+            const bool is_duplicate = std::ranges::any_of(
+                crossings,
+                [&](const Intersection& other) { return (other.screen - screen).length() < 1.0f; });
+            if (!is_duplicate)
+                crossings.push_back({point, screen, graph.id(), std::nullopt, graph.color()});
         }
     }
     return crossings;
@@ -275,19 +282,20 @@ std::vector<Vec2d> Scene::findCurveIntersections(const Graph& first, const Graph
     if (first.isFunction() && second.isFunction()) {
         // Two functions share the sample grid: compare them sample by sample.
         // Leases from two different pools: each thread has its own copies.
-        const auto f = first.expression_pool()->acquire();
-        const auto g = second.expression_pool()->acquire();
+        const auto first_expression = first.expression_pool()->acquire();
+        const auto second_expression = second.expression_pool()->acquire();
         return findIntersections(
             m_grid, m_curves.at(first.id()).samples, m_curves.at(second.id()).samples,
-            [&f](double u) { return f(u); }, [&g](double u) { return g(u); });
+            [&first_expression](double u) { return first_expression(u); },
+            [&second_expression](double u) { return second_expression(u); });
     }
-    const LeasedShape a(first, m_curves.at(first.id()));
-    const LeasedShape b(second, m_curves.at(second.id()));
-    return plot::findCurveIntersections(a.shape(), b.shape(), transform);
+    const LeasedShape first_shape(first, m_curves.at(first.id()));
+    const LeasedShape second_shape(second, m_curves.at(second.id()));
+    return plot::findCurveIntersections(first_shape.shape(), second_shape.shape(), transform);
 }
 
-std::vector<Intersection> Scene::search(const Graph& first, const Graph* second,
-                                        const PlotTransform& transform) const {
+std::vector<Intersection> Scene::find_intersections_between(const Graph& first, const Graph* second,
+                                                            const PlotTransform& transform) const {
     const sf::FloatRect& canvas = transform.viewport().canvas();
     const sf::FloatRect area{canvas.position - sf::Vector2f(kMarkerMargin, kMarkerMargin),
                              canvas.size + sf::Vector2f(2.0f * kMarkerMargin, 2.0f * kMarkerMargin)};
@@ -304,43 +312,53 @@ std::vector<Intersection> Scene::search(const Graph& first, const Graph* second,
 }
 
 void Scene::updateIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform) {
-    struct Search {
+    struct GraphPair {
         const Graph* first;
         const Graph* second;  ///< null for the axes
-        SearchKey key;
+        GraphPairKey key;
     };
-    const auto version = [](const Graph& graph) { return Version{graph.id(), graph.revision()}; };
+    const auto make_version = [](const Graph& graph) {
+        return GraphVersion{graph.id(), graph.revision()};
+    };
 
     // Every pair, then every graph with the axes: also the order of the points.
-    std::vector<Search> wanted;
-    for (std::size_t a = 0; a < plotted.size(); ++a) {
-        for (std::size_t b = a + 1; b < plotted.size(); ++b) {
-            wanted.push_back({plotted[a], plotted[b], {version(*plotted[a]), version(*plotted[b])}});
+    std::vector<GraphPair> graph_pairs;
+    for (std::size_t first_index = 0; first_index < plotted.size(); ++first_index) {
+        for (std::size_t second_index = first_index + 1; second_index < plotted.size();
+             ++second_index) {
+            graph_pairs.push_back(
+                {plotted[first_index],
+                 plotted[second_index],
+                 {make_version(*plotted[first_index]), make_version(*plotted[second_index])}});
         }
     }
-    for (const Graph* graph : plotted) wanted.push_back({graph, nullptr, {version(*graph), std::nullopt}});
+    for (const Graph* graph : plotted)
+        graph_pairs.push_back({graph, nullptr, {make_version(*graph), std::nullopt}});
 
     // Keep the results that still hold; the others are of graphs that were
     // edited, hidden or removed. What is missing is searched for, one task each.
-    std::map<SearchKey, std::vector<Intersection>> found;
-    std::vector<std::pair<const Search*, std::vector<Intersection>*>> missing;
-    for (const Search& search : wanted) {
-        if (auto known = m_found.extract(search.key)) {
-            found.insert(std::move(known));
+    std::map<GraphPairKey, std::vector<Intersection>> intersections;
+    std::vector<std::pair<const GraphPair*, std::vector<Intersection>*>> uncached_pairs;
+    for (const GraphPair& graph_pair : graph_pairs) {
+        if (auto cached = m_cached_intersections.extract(graph_pair.key)) {
+            intersections.insert(std::move(cached));
         } else {
-            missing.emplace_back(&search, &found[search.key]);  // a map's elements stay where they are
+            uncached_pairs.emplace_back(
+                &graph_pair,
+                &intersections[graph_pair.key]);  // a map's elements stay where they are
         }
     }
-    m_pool->parallelFor(missing.size(), [&](std::size_t i) {
-        const auto& [search, points] = missing[i];
-        *points = this->search(*search->first, search->second, transform);
+    m_pool->parallelFor(uncached_pairs.size(), [&](std::size_t i) {
+        const auto& [graph_pair, points] = uncached_pairs[i];
+        *points =
+            this->find_intersections_between(*graph_pair->first, graph_pair->second, transform);
     });
-    m_found = std::move(found);
-    m_searchesRun = missing.size();
+    m_cached_intersections = std::move(intersections);
+    m_search_count = uncached_pairs.size();
 
     m_intersections.clear();
-    for (const Search& search : wanted) {
-        const std::vector<Intersection>& points = m_found.at(search.key);
+    for (const GraphPair& graph_pair : graph_pairs) {
+        const std::vector<Intersection>& points = m_cached_intersections.at(graph_pair.key);
         m_intersections.insert(m_intersections.end(), points.begin(), points.end());
     }
 }
