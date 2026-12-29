@@ -28,17 +28,17 @@ struct LiveResize::Impl {
 
     static LRESULT CALLBACK onMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR,
                                       DWORD_PTR data) {
-        const Impl& self = *reinterpret_cast<const Impl*>(data);
+        const Impl& live_resize = *reinterpret_cast<const Impl*>(data);
         switch (message) {
             case WM_ENTERSIZEMOVE: SetTimer(window, kTimerId, kFrameMilliseconds, nullptr); break;
             case WM_EXITSIZEMOVE: KillTimer(window, kTimerId); break;
             case WM_TIMER:
                 if (wParam != kTimerId) break;
-                self.redraw();
+                live_resize.redraw();
                 return 0;
             case WM_SIZE: {
                 const LRESULT result = DefSubclassProc(window, message, wParam, lParam);
-                if (wParam != SIZE_MINIMIZED) self.redraw();
+                if (wParam != SIZE_MINIMIZED) live_resize.redraw();
                 return result;
             }
             case WM_NCDESTROY:  // closed before this object is gone

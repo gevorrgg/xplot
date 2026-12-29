@@ -23,9 +23,9 @@ void openAtSize(sf::WindowBase& window, sf::Vector2u size, sf::Vector2u minimum,
 void adaptToScale(sf::WindowBase& window, sf::Vector2u minimum, float oldScale, float newScale);
 
 /// @p size, or less where it would fill more than most of a screen with
-/// @p usable pixels: the title bar and the edges stay within reach. Both in
+/// @p usable_screen pixels: the title bar and the edges stay within reach. Both in
 /// physical pixels.
-[[nodiscard]] sf::Vector2u fitToScreen(sf::Vector2u size, sf::Vector2u usable);
+[[nodiscard]] sf::Vector2u fitToScreen(sf::Vector2u size, sf::Vector2u usable_screen);
 
 namespace detail {
 

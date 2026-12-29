@@ -22,17 +22,18 @@ bool prefersFloatingSidebar() { return false; }
 const char* shortcutModifierName() { return "Ctrl"; }
 
 bool systemPrefersDark() {
-    DWORD light = 1;
-    DWORD size = sizeof(light);
-    const LSTATUS status =
-        RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
-    return status == ERROR_SUCCESS && light == 0;
+    DWORD light_theme_flag = 1;
+    DWORD flag_bytes = sizeof(light_theme_flag);
+    const LSTATUS status = RegGetValueW(
+        HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light_theme_flag, &flag_bytes);
+    return status == ERROR_SUCCESS && light_theme_flag == 0;
 }
 
 void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
-    const BOOL value = is_dark ? TRUE : FALSE;
-    DwmSetWindowAttribute(window.getNativeHandle(), kUseImmersiveDarkMode, &value, sizeof(value));
+    const BOOL use_dark_title_bar = is_dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(window.getNativeHandle(), kUseImmersiveDarkMode, &use_dark_title_bar,
+                          sizeof(use_dark_title_bar));
 }
 
 void extendIntoTitleBar(sf::WindowBase&) {}

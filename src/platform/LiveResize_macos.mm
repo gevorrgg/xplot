@@ -63,15 +63,15 @@ struct LiveResize::Impl {
 };
 
 LiveResize::LiveResize(sf::WindowBase& window, std::function<void()> redraw) : m_impl(std::make_unique<Impl>()) {
-    NSWindow* native = nativeWindow(window);
-    if (native == nil) return;
-    m_impl->window = native;
+    NSWindow* cocoa_window = nativeWindow(window);
+    if (cocoa_window == nil) return;
+    m_impl->window = cocoa_window;
     m_impl->redraw = std::move(redraw);
     // A frame and the window size it was drawn for do not always reach the
     // screen together. By default the system stretches the picture to fit
     // meanwhile, and all of it shakes as the edge moves; pinned to the top left
     // corner it stays still, and at most a sliver at the edge comes late.
-    native.contentView.layerContentsPlacement = NSViewLayerContentsPlacementTopLeft;
+    cocoa_window.contentView.layerContentsPlacement = NSViewLayerContentsPlacementTopLeft;
     m_impl->observe(NSWindowDidResizeNotification, &Impl::resized);
     m_impl->observe(NSWindowWillStartLiveResizeNotification, &Impl::startTimer);
     m_impl->observe(NSWindowDidEndLiveResizeNotification, &Impl::stopTimer);

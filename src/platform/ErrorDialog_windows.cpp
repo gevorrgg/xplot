@@ -12,19 +12,20 @@ namespace gc::platform::detail {
 namespace {
 
 /// UTF-8 → UTF-16 for the wide-character API.
-std::wstring toWide(std::string_view text) {
+std::wstring to_utf16(std::string_view text) {
     if (text.empty()) return {};
-    const int size = static_cast<int>(text.size());
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), size, nullptr, 0);
-    std::wstring wide(static_cast<std::size_t>(length), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), size, wide.data(), length);
-    return wide;
+    const int byte_count = static_cast<int>(text.size());
+    const int character_count =
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, nullptr, 0);
+    std::wstring utf16_text(static_cast<std::size_t>(character_count), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), byte_count, utf16_text.data(), character_count);
+    return utf16_text;
 }
 
 }  // namespace
 
 void showErrorDialog(std::string_view title, std::string_view message) {
-    MessageBoxW(nullptr, toWide(message).c_str(), toWide(title).c_str(), MB_OK | MB_ICONERROR);
+    MessageBoxW(nullptr, to_utf16(message).c_str(), to_utf16(title).c_str(), MB_OK | MB_ICONERROR);
 }
 
 }  // namespace gc::platform::detail

@@ -52,109 +52,119 @@ bool systemPrefersDark() {
         // the window's is): it changes as soon as the user switches, also
         // when Auto switches at sunset.
         if (NSApp == nil) return false;
-        NSAppearanceName match = [[NSApp effectiveAppearance]
+        NSAppearanceName appearance = [[NSApp effectiveAppearance]
             bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
-        return [match isEqualToString:NSAppearanceNameDarkAqua];
+        return [appearance isEqualToString:NSAppearanceNameDarkAqua];
     }
 }
 
 void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
     @autoreleasepool {
-        NSWindow* native = nativeWindow(window);
-        if (native == nil) return;
-        native.appearance = [NSAppearance
+        NSWindow* cocoa_window = nativeWindow(window);
+        if (cocoa_window == nil) return;
+        cocoa_window.appearance = [NSAppearance
             appearanceNamed:is_dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     }
 }
 
 void extendIntoTitleBar(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* native = nativeWindow(window);
-        if (native == nil) return;
-        native.styleMask |= NSWindowStyleMaskFullSizeContentView;
-        native.titlebarAppearsTransparent = YES;
-        native.titleVisibility = NSWindowTitleHidden;  // the sidebar's header names the app
+        NSWindow* cocoa_window = nativeWindow(window);
+        if (cocoa_window == nil) return;
+        cocoa_window.styleMask |= NSWindowStyleMaskFullSizeContentView;
+        cocoa_window.titlebarAppearsTransparent = YES;
+        cocoa_window.titleVisibility = NSWindowTitleHidden;  // the sidebar's header names the app
         // An empty toolbar in the unified style moves the window buttons in
         // from the corner, evenly (19 points each way), as in System Settings.
-        native.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
-        native.toolbarStyle = NSWindowToolbarStyleUnified;
+        cocoa_window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"XPlotTitleBar"];
+        cocoa_window.toolbarStyle = NSWindowToolbarStyleUnified;
 
-        [native layoutIfNeeded];
-        clearTitleBarBackground(native);
+        [cocoa_window layoutIfNeeded];
+        clearTitleBarBackground(cocoa_window);
         updateOpenGLSurface();  // the content view grew by the title bar's height
     }
 }
 
 TitleBar measure_title_bar(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* native = nativeWindow(window);
-        if (native == nil || (native.styleMask & NSWindowStyleMaskFullSizeContentView) == 0) return {};
+        NSWindow* cocoa_window = nativeWindow(window);
+        if (cocoa_window == nil ||
+            (cocoa_window.styleMask & NSWindowStyleMaskFullSizeContentView) == 0)
+            return {};
 
         // The three buttons' union in the title bar. The bar is at the top of
         // its window, but as the window enters full screen it is for a moment
         // elsewhere: measured from the bar, the buttons stay in their place.
-        NSArray<NSButton*>* buttons = windowButtons(native);
-        NSView* strip = buttons.firstObject.superview;
-        NSRect united = NSZeroRect;
+        NSArray<NSButton*>* buttons = windowButtons(cocoa_window);
+        NSView* title_bar_view = buttons.firstObject.superview;
+        NSRect buttons_area = NSZeroRect;
         for (NSButton* button in buttons) {
-            if (!button.hidden) united = NSUnionRect(united, [button convertRect:button.bounds toView:strip]);
+            if (!button.hidden)
+                buttons_area = NSUnionRect(buttons_area, [button convertRect:button.bounds
+                                                                      toView:title_bar_view]);
         }
-        if (NSIsEmptyRect(united)) return {};
-        CGFloat top = strip.flipped ? NSMinY(united) : NSHeight(strip.bounds) - NSMaxY(united);
+        if (NSIsEmptyRect(buttons_area)) return {};
+        CGFloat top = title_bar_view.flipped
+                          ? NSMinY(buttons_area)
+                          : NSHeight(title_bar_view.bounds) - NSMaxY(buttons_area);
 
         // In full screen the bar has a window of its own, which makes room for
         // the menu bar where that covers the app (on a screen without a notch).
-        const NSRect frame = native.frame;
-        if (strip.window != nil && strip.window != native) {
-            top += std::max(0.0, NSMaxY(frame) - NSMaxY(strip.window.frame));
+        const NSRect frame = cocoa_window.frame;
+        if (title_bar_view.window != nil && title_bar_view.window != cocoa_window) {
+            top += std::max(0.0, NSMaxY(frame) - NSMaxY(title_bar_view.window.frame));
         }
 
         // From the window's top left, in pixels.
-        const CGFloat scale = native.backingScaleFactor;
-        TitleBar bar;
-        bar.windowButtons = {{static_cast<float>(NSMinX(united) * scale), static_cast<float>(top * scale)},
-                             {static_cast<float>(NSWidth(united) * scale), static_cast<float>(NSHeight(united) * scale)}};
+        const CGFloat scale = cocoa_window.backingScaleFactor;
+        TitleBar measured_title_bar;
+        measured_title_bar.windowButtons = {
+            {static_cast<float>(NSMinX(buttons_area) * scale), static_cast<float>(top * scale)},
+            {static_cast<float>(NSWidth(buttons_area) * scale),
+             static_cast<float>(NSHeight(buttons_area) * scale)}};
         // A full-screen window cannot be moved.
-        if ((native.styleMask & NSWindowStyleMaskFullScreen) == 0) {
-            bar.height = static_cast<float>((NSHeight(frame) - NSHeight(native.contentLayoutRect)) * scale);
+        if ((cocoa_window.styleMask & NSWindowStyleMaskFullScreen) == 0) {
+            measured_title_bar.height = static_cast<float>(
+                (NSHeight(frame) - NSHeight(cocoa_window.contentLayoutRect)) * scale);
         }
-        return bar;
+        return measured_title_bar;
     }
 }
 
 void dragWindow(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* native = nativeWindow(window);
-        if (native == nil) return;
+        NSWindow* cocoa_window = nativeWindow(window);
+        if (cocoa_window == nil) return;
         NSEvent* event = [NSApp currentEvent];
-        const bool pressed = event != nil && event.type == NSEventTypeLeftMouseDown && event.window == native;
+        const bool is_pressed =
+            event != nil && event.type == NSEventTypeLeftMouseDown && event.window == cocoa_window;
 
-        if (pressed && event.clickCount == 2) {
+        if (is_pressed && event.clickCount == 2) {
             // As a double click on a title bar: Desktop & Dock → "Double-click
             // a window's title bar to" zoom (the default), minimise, or nothing.
             NSString* action = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleActionOnDoubleClick"];
             if ([action isEqualToString:@"Minimize"]) {
-                [native performMiniaturize:nil];
+                [cocoa_window performMiniaturize:nil];
             } else if (![action isEqualToString:@"None"]) {
-                [native performZoom:nil];
+                [cocoa_window performZoom:nil];
             }
             return;
         }
 
         // The press SFML reported may no longer be the current event; a
         // fresh one at the mouse serves the drag as well.
-        if (!pressed) {
+        if (!is_pressed) {
             event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
-                                       location:[native mouseLocationOutsideOfEventStream]
+                                       location:[cocoa_window mouseLocationOutsideOfEventStream]
                                   modifierFlags:0
                                       timestamp:[[NSProcessInfo processInfo] systemUptime]
-                                   windowNumber:native.windowNumber
+                                   windowNumber:cocoa_window.windowNumber
                                         context:nil
                                     eventNumber:0
                                      clickCount:1
                                        pressure:1.0f];
         }
-        [native performWindowDragWithEvent:event];
+        [cocoa_window performWindowDragWithEvent:event];
     }
 }
 

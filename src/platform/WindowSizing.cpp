@@ -30,11 +30,11 @@ void adaptToScale(sf::WindowBase& window, sf::Vector2u minimum, float oldScale, 
     detail::enlargeWindow(window, newScale / oldScale);
 }
 
-sf::Vector2u fitToScreen(sf::Vector2u size, sf::Vector2u usable) {
+sf::Vector2u fitToScreen(sf::Vector2u size, sf::Vector2u usable_screen) {
     // Nine tenths: the rest is for the window's frame and some space around.
-    const sf::Vector2u most = usable / 10u * 9u;
-    if (most.x == 0 || most.y == 0) return size;  // the screen is not known
-    return {std::min(size.x, most.x), std::min(size.y, most.y)};
+    const sf::Vector2u largest_size = usable_screen / 10u * 9u;
+    if (largest_size.x == 0 || largest_size.y == 0) return size;  // the screen is not known
+    return {std::min(size.x, largest_size.x), std::min(size.y, largest_size.y)};
 }
 
 }  // namespace gc::platform

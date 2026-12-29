@@ -9,8 +9,8 @@
 namespace gc::platform {
 
 bool isWindowVisible(const sf::WindowBase& window) {
-    const HWND native = window.getNativeHandle();
-    return IsWindowVisible(native) && !IsIconic(native);
+    const HWND window_handle = window.getNativeHandle();
+    return IsWindowVisible(window_handle) && !IsIconic(window_handle);
 }
 
 }  // namespace gc::platform

@@ -20,7 +20,7 @@ namespace {
 constexpr std::chrono::seconds kPollInterval{2};
 
 /// The output of @p command, or empty if it cannot run.
-std::string run(const char* command) {
+std::string run_command(const char* command) {
     std::string output;
     if (FILE* pipe = popen(command, "r")) {
         std::array<char, 256> buffer{};
@@ -34,16 +34,19 @@ bool containsDark(const std::string& text) {
     return text.find("dark") != std::string::npos || text.find("Dark") != std::string::npos;
 }
 
-bool queryDark() {
-    const std::string scheme = run("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
-    if (scheme.find("prefer-dark") != std::string::npos) return true;
-    if (scheme.find("prefer-light") != std::string::npos) return false;
-    if (containsDark(run("gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null"))) return true;
+bool query_dark_preference() {
+    const std::string color_scheme =
+        run_command("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
+    if (color_scheme.find("prefer-dark") != std::string::npos) return true;
+    if (color_scheme.find("prefer-light") != std::string::npos) return false;
+    if (containsDark(
+            run_command("gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null")))
+        return true;
     const char* gtkTheme = std::getenv("GTK_THEME");
     return gtkTheme != nullptr && containsDark(gtkTheme);
 }
 
-std::atomic<bool> g_dark{false};
+std::atomic<bool> g_is_dark{false};
 
 }  // namespace
 
@@ -54,17 +57,17 @@ const char* shortcutModifierName() { return "Ctrl"; }
 bool systemPrefersDark() {
     // Running gsettings takes milliseconds: read it once now, then keep it
     // fresh on a thread of its own so no frame waits for it.
-    static std::once_flag started;
-    std::call_once(started, [] {
-        g_dark = queryDark();
+    static std::once_flag polling_started;
+    std::call_once(polling_started, [] {
+        g_is_dark = query_dark_preference();
         std::thread([] {
             for (;;) {
                 std::this_thread::sleep_for(kPollInterval);
-                g_dark = queryDark();
+                g_is_dark = query_dark_preference();
             }
         }).detach();
     });
-    return g_dark;
+    return g_is_dark;
 }
 
 void setDarkTitleBar(sf::WindowBase&, bool) {
