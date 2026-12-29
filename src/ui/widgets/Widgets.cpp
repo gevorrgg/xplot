@@ -25,13 +25,13 @@ std::string labelWithId(std::string_view label, std::string_view id) {
     return text;
 }
 
-ImVec2 itemCenter() {
+ImVec2 find_item_center() {
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
     return {(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
 }
 
-bool enterPressed() {
+bool is_enter_pressed() {
     return ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
 }
 
@@ -85,7 +85,7 @@ void tooltip(std::string_view text) {
     // Tooltips are windows, and windows are square in this theme (the docked
     // panel must be): give them the buttons' corner radius instead.
     ImGui::SetNextWindowPos({x, y});
-    const Style rounded = Style().var(ImGuiStyleVar_WindowRounding, style.FrameRounding);
+    const Style rounded = Style().style_variable(ImGuiStyleVar_WindowRounding, style.FrameRounding);
     ImGui::BeginTooltip();
     {
         const Style body = Style().font(fonts().body);
@@ -104,9 +104,10 @@ Text::~Text() {
     Style style;
     if (m_font != nullptr) style.font(m_font);
     if (m_color) style.text(*m_color);
-    if (m_alignedToFrame) ImGui::AlignTextToFramePadding();
+    if (m_is_aligned_to_frame) ImGui::AlignTextToFramePadding();
 
-    const std::string text = m_wrapped ? wrapAtSpaces(m_text, ImGui::GetContentRegionAvail().x) : m_text;
+    const std::string text =
+        m_is_wrapped ? wrapAtSpaces(m_text, ImGui::GetContentRegionAvail().x) : m_text;
     ImGui::TextUnformatted(text.data(), text.data() + text.size());
 }
 
@@ -127,19 +128,19 @@ Text&& Text::title() && { return std::move(*this).font(fonts().title); }
 Text&& Text::math() && { return std::move(*this).font(fonts().math); }
 
 Text&& Text::wrapped() && {
-    m_wrapped = true;
+    m_is_wrapped = true;
     return std::move(*this);
 }
 
 Text&& Text::alignedToFrame() && {
-    m_alignedToFrame = true;
+    m_is_aligned_to_frame = true;
     return std::move(*this);
 }
 
 // --- Button ------------------------------------------------------------------
 
 Button::~Button() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 Button&& Button::id(std::string_view id) && {
@@ -153,7 +154,7 @@ Button&& Button::size(ImVec2 pixels) && {
 }
 
 Button&& Button::square() && {
-    m_square = true;
+    m_is_square = true;
     return std::move(*this);
 }
 
@@ -163,7 +164,7 @@ Button&& Button::fullWidth() && {
 }
 
 Button&& Button::ghost() && {
-    m_ghost = true;
+    m_is_ghost = true;
     return std::move(*this);
 }
 
@@ -183,7 +184,7 @@ Button&& Button::font(ImFont* font) && {
 }
 
 Button&& Button::repeat() && {
-    m_repeat = true;
+    m_is_repeating = true;
     return std::move(*this);
 }
 
@@ -195,29 +196,30 @@ Button&& Button::tooltip(std::string_view text) && {
 Button::operator bool() && { return draw(); }
 
 bool Button::draw() {
-    m_drawn = true;
-    bool clicked = false;
+    m_is_drawn = true;
+    bool was_clicked = false;
     {
         Style style;
         if (m_font != nullptr) style.font(m_font);
-        if (m_ghost) style.color(ImGuiCol_Button, kTransparent).color(ImGuiCol_Border, kTransparent);
+        if (m_is_ghost)
+            style.color(ImGuiCol_Button, kTransparent).color(ImGuiCol_Border, kTransparent);
         if (m_selected) style.color(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
         if (m_textColor) style.text(*m_textColor);
 
-        const float frame = ImGui::GetFrameHeight();
-        const ImVec2 size = m_square ? ImVec2{frame, frame} : m_size;
-        if (m_repeat) ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
-        clicked = ImGui::Button(labelWithId(m_label, m_id).c_str(), size);
-        if (m_repeat) ImGui::PopItemFlag();
+        const float button_size = ImGui::GetFrameHeight();
+        const ImVec2 size = m_is_square ? ImVec2{button_size, button_size} : m_size;
+        if (m_is_repeating) ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);
+        was_clicked = ImGui::Button(labelWithId(m_label, m_id).c_str(), size);
+        if (m_is_repeating) ImGui::PopItemFlag();
     }
     ui::tooltip(m_tooltip);  // in the regular style, not the button's
-    return clicked;
+    return was_clicked;
 }
 
 // --- IconButton --------------------------------------------------------------
 
 IconButton::~IconButton() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 IconButton&& IconButton::color(const ImVec4& color) && {
@@ -233,56 +235,59 @@ IconButton&& IconButton::tooltip(std::string_view text) && {
 IconButton::operator bool() && { return draw(); }
 
 bool IconButton::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     const float size = ImGui::GetFrameHeight();
-    const bool clicked = ImGui::InvisibleButton(labelWithId("", m_id).c_str(), {size, size});
-    drawIcon(ImGui::GetWindowDrawList(), m_icon, itemCenter(),
+    const bool was_clicked = ImGui::InvisibleButton(labelWithId("", m_id).c_str(), {size, size});
+    drawIcon(ImGui::GetWindowDrawList(), m_icon, find_item_center(),
              ImGui::GetColorU32(m_color.value_or(colors().textMuted)));
     ui::tooltip(m_tooltip);
-    return clicked;
+    return was_clicked;
 }
 
 // --- Segmented ---------------------------------------------------------------
 
 Segmented::~Segmented() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 float Segmented::width(std::initializer_list<std::string_view> labels) {
-    float total = 0.0f;
+    float total_width = 0.0f;
     for (const std::string_view label : labels) {
-        total += ImGui::CalcTextSize(label.data(), label.data() + label.size()).x +
-                 2.0f * ImGui::GetStyle().FramePadding.x;
+        total_width += ImGui::CalcTextSize(label.data(), label.data() + label.size()).x +
+                       2.0f * ImGui::GetStyle().FramePadding.x;
     }
-    return total;
+    return total_width;
 }
 
 Segmented::operator bool() && { return draw(); }
 
 bool Segmented::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     const IdScope id(m_id);
     // Joined: no gap between the buttons.
     const float rowSpacing = ImGui::GetStyle().ItemSpacing.y;
-    const Style joined = Style().var(ImGuiStyleVar_ItemSpacing, ImVec2{0.0f, rowSpacing});
+    const Style compact_style =
+        Style().style_variable(ImGuiStyleVar_ItemSpacing, ImVec2{0.0f, rowSpacing});
 
-    bool changed = false;
+    bool was_changed = false;
     for (std::size_t i = 0; i < m_labels.size(); ++i) {
         if (i > 0) ImGui::SameLine();
-        const bool chosen = static_cast<int>(i) == m_selected;
-        if (Button(m_labels[i]).selected(chosen).textColor(chosen ? colors().text : colors().textMuted) &&
-            !chosen) {
+        const bool is_chosen = static_cast<int>(i) == m_selected;
+        if (Button(m_labels[i])
+                .selected(is_chosen)
+                .textColor(is_chosen ? colors().text : colors().textMuted) &&
+            !is_chosen) {
             m_selected = static_cast<int>(i);
-            changed = true;
+            was_changed = true;
         }
     }
-    return changed;
+    return was_changed;
 }
 
 // --- Checkbox ----------------------------------------------------------------
 
 Checkbox::~Checkbox() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 Checkbox&& Checkbox::tooltip(std::string_view text) && {
@@ -293,16 +298,16 @@ Checkbox&& Checkbox::tooltip(std::string_view text) && {
 Checkbox::operator bool() && { return draw(); }
 
 bool Checkbox::draw() {
-    m_drawn = true;
-    const bool toggled = ImGui::Checkbox(m_label.c_str(), &m_value);
+    m_is_drawn = true;
+    const bool was_toggled = ImGui::Checkbox(m_label.c_str(), &m_value);
     ui::tooltip(m_tooltip);
-    return toggled;
+    return was_toggled;
 }
 
 // --- TextInput ---------------------------------------------------------------
 
 TextInput::~TextInput() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 TextInput&& TextInput::hint(std::string_view hint) && {
@@ -316,16 +321,16 @@ TextInput&& TextInput::widthPixels(float width) && {
 }
 
 TextInput&& TextInput::focus(bool focus) && {
-    m_focus = focus;
+    m_should_focus = focus;
     return std::move(*this);
 }
 
 TextInput::operator InputState() && { return draw(); }
 
 InputState TextInput::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     if (m_width) ImGui::SetNextItemWidth(*m_width);
-    if (m_focus) ImGui::SetKeyboardFocusHere();
+    if (m_should_focus) ImGui::SetKeyboardFocusHere();
 
     const std::string label = labelWithId("", m_id);
     InputState state;
@@ -333,14 +338,14 @@ InputState TextInput::draw() {
                             ? ImGui::InputText(label.c_str(), &m_text)
                             : ImGui::InputTextWithHint(label.c_str(), m_hint.c_str(), &m_text);
     state.was_deactivated = ImGui::IsItemDeactivated();
-    state.was_submitted = state.was_deactivated && enterPressed();
+    state.was_submitted = state.was_deactivated && is_enter_pressed();
     return state;
 }
 
 // --- NumberFields ------------------------------------------------------------
 
 NumberFields::~NumberFields() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 NumberFields&& NumberFields::fillWidth() && {
@@ -356,7 +361,7 @@ NumberFields&& NumberFields::widthPixels(float width) && {
 NumberFields::operator InputState() && { return draw(); }
 
 InputState NumberFields::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     if (m_width) ImGui::SetNextItemWidth(*m_width);
 
     // Plain text fields: one click to edit. While the text is not a number
@@ -367,14 +372,14 @@ InputState NumberFields::draw() {
                             static_cast<int>(m_values.size()), nullptr, nullptr, "%.6g",
                             ImGuiInputTextFlags_CharsScientific);
     state.was_deactivated = ImGui::IsItemDeactivated();
-    state.was_submitted = state.was_deactivated && enterPressed();
+    state.was_submitted = state.was_deactivated && is_enter_pressed();
     return state;
 }
 
 // --- Slider ------------------------------------------------------------------
 
 Slider::~Slider() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 Slider&& Slider::widthPixels(float width) && {
@@ -385,87 +390,94 @@ Slider&& Slider::widthPixels(float width) && {
 Slider::operator bool() && { return draw(); }
 
 bool Slider::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     if (m_width) ImGui::SetNextItemWidth(*m_width);
 
     // ImGui handles the input; the look is drawn here: a thin rail, filled
     // up to the value, and a round knob. ImGui's own frame and grab are
     // made invisible, but the grab keeps the knob's width so that values
     // map to the same positions.
-    const float knob = to_pixels(14.0f);
+    const float knob_size = to_pixels(14.0f);
     const float grabPadding = 2.0f;  // ImGui's fixed inset of the grab
-    bool changed = false;
+    bool was_changed = false;
     {
         const Style style = Style()
-                                .var(ImGuiStyleVar_GrabMinSize, knob)
-                                .var(ImGuiStyleVar_FrameBorderSize, 0.0f)
+                                .style_variable(ImGuiStyleVar_GrabMinSize, knob_size)
+                                .style_variable(ImGuiStyleVar_FrameBorderSize, 0.0f)
                                 .color(ImGuiCol_FrameBg, kTransparent)
                                 .color(ImGuiCol_FrameBgHovered, kTransparent)
                                 .color(ImGuiCol_FrameBgActive, kTransparent)
                                 .color(ImGuiCol_SliderGrab, kTransparent)
                                 .color(ImGuiCol_SliderGrabActive, kTransparent);
-        changed = ImGui::SliderScalar(labelWithId("", m_id).c_str(), ImGuiDataType_Double, &m_value, &m_min,
-                                      &m_max, "", ImGuiSliderFlags_NoRoundToFormat);
+        was_changed =
+            ImGui::SliderScalar(labelWithId("", m_id).c_str(), ImGuiDataType_Double, &m_value,
+                                &m_min, &m_max, "", ImGuiSliderFlags_NoRoundToFormat);
     }
 
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
-    const float y = (min.y + max.y) / 2.0f;
-    const float left = min.x + grabPadding + knob / 2.0f;
-    const float right = max.x - grabPadding - knob / 2.0f;
-    const double span = m_max - m_min;
-    const auto fraction = static_cast<float>(span > 0.0 ? std::clamp((m_value - m_min) / span, 0.0, 1.0) : 0.0);
-    const float x = left + (right - left) * fraction;
+    const float center_y = (min.y + max.y) / 2.0f;
+    const float left = min.x + grabPadding + knob_size / 2.0f;
+    const float right = max.x - grabPadding - knob_size / 2.0f;
+    const double range_width = m_max - m_min;
+    const auto knob_fraction = static_cast<float>(
+        range_width > 0.0 ? std::clamp((m_value - m_min) / range_width, 0.0, 1.0) : 0.0);
+    const float knob_x = left + (right - left) * knob_fraction;
 
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    const float rail = to_pixels(4.0f);
-    drawList->AddRectFilled({left, y - rail / 2.0f}, {right, y + rail / 2.0f}, ImGui::GetColorU32(ImGuiCol_Border),
-                            rail / 2.0f);
-    drawList->AddRectFilled({left, y - rail / 2.0f}, {x, y + rail / 2.0f},
-                            ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.6f), rail / 2.0f);
+    const float rail_thickness = to_pixels(4.0f);
+    drawList->AddRectFilled({left, center_y - rail_thickness / 2.0f},
+                            {right, center_y + rail_thickness / 2.0f},
+                            ImGui::GetColorU32(ImGuiCol_Border), rail_thickness / 2.0f);
+    drawList->AddRectFilled({left, center_y - rail_thickness / 2.0f},
+                            {knob_x, center_y + rail_thickness / 2.0f},
+                            ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.6f), rail_thickness / 2.0f);
 
-    const bool hot = ImGui::IsItemHovered() || ImGui::IsItemActive();
-    drawList->AddCircleFilled({x, y}, knob / 2.0f + (hot ? to_pixels(1.0f) : 0.0f),
+    const bool is_active = ImGui::IsItemHovered() || ImGui::IsItemActive();
+    drawList->AddCircleFilled({knob_x, center_y},
+                              knob_size / 2.0f + (is_active ? to_pixels(1.0f) : 0.0f),
                               ImGui::GetColorU32(ImGuiCol_SliderGrab));
-    drawList->AddCircleFilled({x, y}, knob / 2.0f - to_pixels(3.0f), IM_COL32(255, 255, 255, 255));
-    return changed;
+    drawList->AddCircleFilled({knob_x, center_y}, knob_size / 2.0f - to_pixels(3.0f),
+                              IM_COL32(255, 255, 255, 255));
+    return was_changed;
 }
 
 // --- Section -----------------------------------------------------------------
 
 Section::~Section() {
-    if (!m_drawn) draw();
+    if (!m_is_drawn) draw();
 }
 
 Section&& Section::openByDefault() && {
-    m_openByDefault = true;
+    m_is_open_by_default = true;
     return std::move(*this);
 }
 
 Section::operator bool() && { return draw(); }
 
 bool Section::draw() {
-    m_drawn = true;
+    m_is_drawn = true;
     const Style bold = Style().font(fonts().bold);
-    return ImGui::CollapsingHeader(m_title.c_str(), m_openByDefault ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+    return ImGui::CollapsingHeader(m_title.c_str(),
+                                   m_is_open_by_default ? ImGuiTreeNodeFlags_DefaultOpen : 0);
 }
 
 // --- FlowRow -----------------------------------------------------------------
 
-void FlowRow::next(float width) {
+void FlowRow::place_next(float width) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    if (!m_first && m_rowWidth + spacing + width <= ImGui::GetContentRegionAvail().x) {
+    if (!m_is_first && m_rowWidth + spacing + width <= ImGui::GetContentRegionAvail().x) {
         ImGui::SameLine();
         m_rowWidth += spacing + width;
     } else {
         m_rowWidth = width;
     }
-    m_first = false;
+    m_is_first = false;
 }
 
-void FlowRow::nextButton(std::string_view label) {
+void FlowRow::place_next_button(std::string_view label) {
     const float textWidth = ImGui::CalcTextSize(label.data(), label.data() + label.size(), true).x;
-    next(textWidth + 2.0f * ImGui::GetStyle().FramePadding.x);
+    place_next(textWidth + 2.0f * ImGui::GetStyle().FramePadding.x);
 }
 
 }  // namespace gc::ui

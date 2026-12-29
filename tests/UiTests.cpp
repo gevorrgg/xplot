@@ -190,14 +190,14 @@ TEST_F(ImGuiFixture, SegmentedChoosesTheClickedLabel) {
 TEST_F(ImGuiFixture, FlowRowWrapsWhenTheNextItemDoesNotFit) {
     frame([&] {
         FlowRow row;
-        row.nextButton("a");
+        row.place_next_button("a");
         Button("a");
         const float firstRow = ImGui::GetItemRectMin().y;
-        row.nextButton("b");
+        row.place_next_button("b");
         Button("b");
         EXPECT_FLOAT_EQ(ImGui::GetItemRectMin().y, firstRow);  // fits next to "a"
 
-        row.next(1000.0f);  // wider than the window
+        row.place_next(1000.0f);  // wider than the window
         ImGui::Dummy({1000.0f, 10.0f});
         EXPECT_GT(ImGui::GetItemRectMin().y, firstRow);
     });

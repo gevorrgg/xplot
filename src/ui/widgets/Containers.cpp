@@ -40,15 +40,15 @@ constexpr float kScrollbarOutset = 12.0f;
 
 /// A soft drop shadow: rounded rectangles growing outwards, each fainter.
 /// Drawn on ImGui's background list — above the plot, below every window.
-void drawShadow(const sf::FloatRect& box, float rounding, float alpha) {
+void drawShadow(const sf::FloatRect& bounds, float rounding, float alpha) {
     ImDrawList* drawList = ImGui::GetBackgroundDrawList();
     constexpr int kLayers = 10;
     for (int layer = kLayers; layer >= 1; --layer) {
         const float spread = to_pixels(1.6f) * static_cast<float>(layer);
         const float layerAlpha = alpha * 0.022f * static_cast<float>(kLayers - layer + 1) / kLayers;
-        const ImVec2 min{box.position.x - spread, box.position.y - spread + to_pixels(3.0f)};
-        const ImVec2 max{box.position.x + box.size.x + spread,
-                         box.position.y + box.size.y + spread + to_pixels(3.0f)};
+        const ImVec2 min{bounds.position.x - spread, bounds.position.y - spread + to_pixels(3.0f)};
+        const ImVec2 max{bounds.position.x + bounds.size.x + spread,
+                         bounds.position.y + bounds.size.y + spread + to_pixels(3.0f)};
         drawList->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, layerAlpha}),
                                 rounding + spread);
     }
@@ -60,16 +60,16 @@ void drawShadow(const sf::FloatRect& box, float rounding, float alpha) {
 
 Island::Island(std::string_view id, const IslandOptions& options) {
     const ImGuiViewport* screen = ImGui::GetMainViewport();
-    const sf::FloatRect& box = options.bounds;
-    ImGui::SetNextWindowPos({screen->Pos.x + box.position.x, screen->Pos.y + box.position.y});
-    ImGui::SetNextWindowSize({box.size.x, box.size.y});
+    const sf::FloatRect& bounds = options.bounds;
+    ImGui::SetNextWindowPos({screen->Pos.x + bounds.position.x, screen->Pos.y + bounds.position.y});
+    ImGui::SetNextWindowSize({bounds.size.x, bounds.size.y});
     if (options.lockContentWidth) {
         const float padding =
             options.padding ? to_pixels(options.padding->x) : ImGui::GetStyle().WindowPadding.x;
-        ImGui::SetNextWindowContentSize({box.size.x - 2.0f * padding, 0.0f});
+        ImGui::SetNextWindowContentSize({bounds.size.x - 2.0f * padding, 0.0f});
     }
     m_alpha.alpha(options.alpha);
-    if (options.shadow) drawShadow(box, to_pixels(options.rounding), options.alpha);
+    if (options.shadow) drawShadow(bounds, to_pixels(options.rounding), options.alpha);
 
     Style window;
     if (options.padding) window.padding(options.padding->x, options.padding->y);
@@ -80,8 +80,9 @@ Island::Island(std::string_view id, const IslandOptions& options) {
             .borderPixels(1.0f);  // a hairline: one physical pixel
     }
 
-    const std::string name(id);
-    ImGui::Begin(name.c_str(), nullptr, kIslandFlags | (options.scrollbar ? 0 : ImGuiWindowFlags_NoScrollbar));
+    const std::string window_name(id);
+    ImGui::Begin(window_name.c_str(), nullptr,
+                 kIslandFlags | (options.scrollbar ? 0 : ImGuiWindowFlags_NoScrollbar));
     window.restore();  // the window has taken it; its tooltips must not
 }
 
@@ -91,8 +92,8 @@ Island::~Island() { ImGui::End(); }
 
 Card::Card(std::string_view id, const CardOptions& options) : m_options(options) {
     const Style padding = Style().padding(kCardPaddingX, kCardPaddingY);
-    const std::string name(id);
-    ImGui::BeginChild(name.c_str(), {0.0f, 0.0f}, kCardFlags);
+    const std::string window_name(id);
+    ImGui::BeginChild(window_name.c_str(), {0.0f, 0.0f}, kCardFlags);
 }
 
 Card::~Card() {
@@ -113,9 +114,9 @@ void Card::drawAccent() const {
     // scrolled partly out of the list must not draw it over the header.
     ImVec2 clipMin = min;
     ImVec2 clipMax = max;
-    if (const ImGuiWindow* list = ImGui::GetCurrentWindow()->ParentWindow) {
-        clipMin = ImMax(clipMin, list->InnerClipRect.Min);
-        clipMax = ImMin(clipMax, list->InnerClipRect.Max);
+    if (const ImGuiWindow* parent_window = ImGui::GetCurrentWindow()->ParentWindow) {
+        clipMin = ImMax(clipMin, parent_window->InnerClipRect.Min);
+        clipMax = ImMin(clipMax, parent_window->InnerClipRect.Max);
     }
     if (clipMin.x >= clipMax.x || clipMin.y >= clipMax.y) return;  // scrolled out entirely
 
@@ -150,9 +151,9 @@ ScrollArea::ScrollArea(std::string_view id, ScrollState& state, float heightPixe
     const float contentWidth = ImGui::GetContentRegionAvail().x;
     ImGui::SetNextWindowContentSize({contentWidth, 0.0f});
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() - gap);
-    style.var(ImGuiStyleVar_WindowPadding, ImVec2{gap, 0.0f});
-    const std::string name(id);
-    ImGui::BeginChild(name.c_str(),
+    style.style_variable(ImGuiStyleVar_WindowPadding, ImVec2{gap, 0.0f});
+    const std::string window_name(id);
+    ImGui::BeginChild(window_name.c_str(),
                       {contentWidth + 2.0f * gap + to_pixels(kScrollbarOutset), heightPixels},
                       ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse);
@@ -172,15 +173,17 @@ void ScrollArea::updateScrollbarVisibility() {
     const ImVec2 size = ImGui::GetWindowSize();
     const float right = position.x + size.x;
     const float zoneLeft = right - ImGui::GetStyle().ScrollbarSize - to_pixels(kScrollbarReach);
-    const bool inZone = ImGui::GetScrollMaxY() > 0.0f && io.MousePos.x >= zoneLeft &&
-                        io.MousePos.x <= right + to_pixels(2.0f) && io.MousePos.y >= position.y &&
-                        io.MousePos.y <= position.y + size.y;
-    const bool dragging =
+    const bool is_mouse_near = ImGui::GetScrollMaxY() > 0.0f && io.MousePos.x >= zoneLeft &&
+                               io.MousePos.x <= right + to_pixels(2.0f) &&
+                               io.MousePos.y >= position.y && io.MousePos.y <= position.y + size.y;
+    const bool is_dragging =
         ImGui::GetActiveID() != 0 &&
         ImGui::GetActiveID() == ImGui::GetWindowScrollbarID(ImGui::GetCurrentWindow(), ImGuiAxis_Y);
 
-    const float step = io.DeltaTime / kScrollbarFadeSeconds;
-    m_state.scrollbarAlpha = std::clamp(m_state.scrollbarAlpha + ((inZone || dragging) ? step : -step), 0.0f, 1.0f);
+    const float fade_step = io.DeltaTime / kScrollbarFadeSeconds;
+    m_state.scrollbarAlpha = std::clamp(
+        m_state.scrollbarAlpha + ((is_mouse_near || is_dragging) ? fade_step : -fade_step), 0.0f,
+        1.0f);
 }
 
 void ScrollArea::scrollSmoothly() {
@@ -189,23 +192,26 @@ void ScrollArea::scrollSmoothly() {
     // a notch glides instead of jumping and a trackpad's stream of small
     // deltas stays fluid.
     const ImGuiIO& io = ImGui::GetIO();
-    const float current = ImGui::GetScrollY();
+    const float current_scroll = ImGui::GetScrollY();
 
     // Moved by something else — the scrollbar, or keyboard focus bringing
     // a field into view: continue from there.
-    if (m_state.applied && std::abs(current - *m_state.applied) > 0.5f) m_state.target = current;
+    if (m_state.last_applied_scroll &&
+        std::abs(current_scroll - *m_state.last_applied_scroll) > 0.5f)
+        m_state.target_scroll = current_scroll;
 
     if (io.MouseWheel != 0.0f && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) {
         // The same distance per notch as ImGui's own scrolling.
-        m_state.target -= io.MouseWheel * 5.0f * ImGui::GetFontSize();
+        m_state.target_scroll -= io.MouseWheel * 5.0f * ImGui::GetFontSize();
     }
-    m_state.target = std::clamp(m_state.target, 0.0f, ImGui::GetScrollMaxY());
+    m_state.target_scroll = std::clamp(m_state.target_scroll, 0.0f, ImGui::GetScrollMaxY());
 
-    const auto t = static_cast<float>(1.0 - std::exp(-static_cast<double>(io.DeltaTime) / kScrollSeconds));
-    float next = current + (m_state.target - current) * t;
-    if (std::abs(m_state.target - next) < 0.5f) next = m_state.target;
-    if (next != current) ImGui::SetScrollY(next);
-    m_state.applied = next;
+    const auto scroll_fraction =
+        static_cast<float>(1.0 - std::exp(-static_cast<double>(io.DeltaTime) / kScrollSeconds));
+    float next_scroll = current_scroll + (m_state.target_scroll - current_scroll) * scroll_fraction;
+    if (std::abs(m_state.target_scroll - next_scroll) < 0.5f) next_scroll = m_state.target_scroll;
+    if (next_scroll != current_scroll) ImGui::SetScrollY(next_scroll);
+    m_state.last_applied_scroll = next_scroll;
 }
 
 }  // namespace gc::ui

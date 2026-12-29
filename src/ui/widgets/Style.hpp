@@ -32,19 +32,31 @@ public:
 
     // --- Geometry (logical points) ------------------------------------------
     /// Padding inside windows, child windows and tooltips.
-    Style& padding(float x, float y) & { return var(ImGuiStyleVar_WindowPadding, px2(x, y)); }
+    Style& padding(float x, float y) & {
+        return style_variable(ImGuiStyleVar_WindowPadding, scale_vector(x, y));
+    }
     /// Padding inside buttons and fields.
-    Style& framePadding(float x, float y) & { return var(ImGuiStyleVar_FramePadding, px2(x, y)); }
+    Style& framePadding(float x, float y) & {
+        return style_variable(ImGuiStyleVar_FramePadding, scale_vector(x, y));
+    }
     /// Gap between neighbouring widgets.
-    Style& itemSpacing(float x, float y) & { return var(ImGuiStyleVar_ItemSpacing, px2(x, y)); }
+    Style& itemSpacing(float x, float y) & {
+        return style_variable(ImGuiStyleVar_ItemSpacing, scale_vector(x, y));
+    }
     /// Corner radius of windows.
-    Style& rounding(float radius) & { return var(ImGuiStyleVar_WindowRounding, px1(radius)); }
+    Style& rounding(float radius) & {
+        return style_variable(ImGuiStyleVar_WindowRounding, scale_number(radius));
+    }
     /// Corner radius of buttons and fields.
-    Style& frameRounding(float radius) & { return var(ImGuiStyleVar_FrameRounding, px1(radius)); }
+    Style& frameRounding(float radius) & {
+        return style_variable(ImGuiStyleVar_FrameRounding, scale_number(radius));
+    }
     /// Window border width in physical pixels (1 = a hairline).
-    Style& borderPixels(float width) & { return var(ImGuiStyleVar_WindowBorderSize, width); }
+    Style& borderPixels(float width) & {
+        return style_variable(ImGuiStyleVar_WindowBorderSize, width);
+    }
     /// Opacity of everything drawn, 0 … 1.
-    Style& alpha(float alpha) & { return var(ImGuiStyleVar_Alpha, alpha); }
+    Style& alpha(float alpha) & { return style_variable(ImGuiStyleVar_Alpha, alpha); }
 
     // --- Colors and font ----------------------------------------------------
     /// The color of one @p part of the interface.
@@ -58,8 +70,8 @@ public:
     /// @{
 
     /// Any other ImGui style variable; values in pixels, as ImGui takes them.
-    Style& var(ImGuiStyleVar variable, float value) &;
-    Style& var(ImGuiStyleVar variable, const ImVec2& value) &;
+    Style& style_variable(ImGuiStyleVar variable, float value) &;
+    Style& style_variable(ImGuiStyleVar variable, const ImVec2& value) &;
     /// @}
 
     /// @name On a temporary
@@ -76,8 +88,12 @@ public:
     Style&& color(ImGuiCol part, const ImVec4& value) && { return std::move(color(part, value)); }
     Style&& text(const ImVec4& value) && { return std::move(text(value)); }
     Style&& font(ImFont* value) && { return std::move(font(value)); }
-    Style&& var(ImGuiStyleVar variable, float value) && { return std::move(var(variable, value)); }
-    Style&& var(ImGuiStyleVar variable, const ImVec2& value) && { return std::move(var(variable, value)); }
+    Style&& style_variable(ImGuiStyleVar variable, float value) && {
+        return std::move(style_variable(variable, value));
+    }
+    Style&& style_variable(ImGuiStyleVar variable, const ImVec2& value) && {
+        return std::move(style_variable(variable, value));
+    }
     /// @}
 
     /// Restores the style now instead of at the end of the scope — e.g. right
@@ -85,12 +101,12 @@ public:
     void restore();
 
 private:
-    [[nodiscard]] static float px1(float points);
-    [[nodiscard]] static ImVec2 px2(float x, float y);
+    [[nodiscard]] static float scale_number(float points);
+    [[nodiscard]] static ImVec2 scale_vector(float x, float y);
 
-    int m_vars = 0;
-    int m_colors = 0;
-    int m_fonts = 0;
+    int m_variable_count = 0;
+    int m_color_count = 0;
+    int m_font_count = 0;
 };
 
 }  // namespace gc::ui

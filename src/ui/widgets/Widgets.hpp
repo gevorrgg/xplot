@@ -76,8 +76,8 @@ private:
     std::string m_text;
     std::optional<ImVec4> m_color;
     ImFont* m_font = nullptr;
-    bool m_wrapped = false;
-    bool m_alignedToFrame = false;
+    bool m_is_wrapped = false;
+    bool m_is_aligned_to_frame = false;
 };
 
 // --- Buttons -----------------------------------------------------------------
@@ -121,14 +121,14 @@ private:
     std::string m_label;
     std::string m_id;
     ImVec2 m_size{0.0f, 0.0f};
-    bool m_square = false;
-    bool m_ghost = false;
+    bool m_is_square = false;
+    bool m_is_ghost = false;
     bool m_selected = false;
-    bool m_repeat = false;
+    bool m_is_repeating = false;
     std::optional<ImVec4> m_textColor;
     ImFont* m_font = nullptr;
     std::string m_tooltip;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 /// A button that is just an icon: no frame and no hover effect, the size of
@@ -156,7 +156,7 @@ private:
     std::string m_id;
     std::optional<ImVec4> m_color;
     std::string m_tooltip;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 /// A row of joined buttons of which one is chosen, like ° | rad.
@@ -184,7 +184,7 @@ private:
     std::string m_id;
     std::vector<std::string_view> m_labels;
     int& m_selected;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 /// A check box with a label.
@@ -208,7 +208,7 @@ private:
     std::string m_label;
     bool& m_value;
     std::string m_tooltip;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 // --- Fields ------------------------------------------------------------------
@@ -246,8 +246,8 @@ private:
     std::string& m_text;
     std::string m_hint;
     std::optional<float> m_width;
-    bool m_focus = false;
-    bool m_drawn = false;
+    bool m_should_focus = false;
+    bool m_is_drawn = false;
 };
 
 /// A row of number fields side by side, e.g. the components of a vector.
@@ -275,7 +275,7 @@ private:
     std::string m_id;
     std::span<double> m_values;
     std::optional<float> m_width;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 /// A horizontal slider for a number between two bounds.
@@ -302,7 +302,7 @@ private:
     double m_min;
     double m_max;
     std::optional<float> m_width;
-    bool m_drawn = false;
+    bool m_is_drawn = false;
 };
 
 // --- Structure ---------------------------------------------------------------
@@ -326,8 +326,8 @@ private:
     bool draw();
 
     std::string m_title;
-    bool m_openByDefault = false;
-    bool m_drawn = false;
+    bool m_is_open_by_default = false;
+    bool m_is_drawn = false;
 };
 
 /// Lays out items of varying width in rows, starting a new row when the
@@ -336,19 +336,19 @@ private:
 /// @code
 /// FlowRow row;
 /// for (const auto& name : names) {
-///     row.nextButton(name);
+///     row.place_next_button(name);
 ///     if (Button(name)) …
 /// }
 /// @endcode
 class FlowRow {
 public:
     /// Places the next item, @p width pixels wide.
-    void next(float width);
+    void place_next(float width);
     /// Places the next item, a button labelled @p label in the current font.
-    void nextButton(std::string_view label);
+    void place_next_button(std::string_view label);
 
 private:
-    bool m_first = true;
+    bool m_is_first = true;
     float m_rowWidth = 0.0f;
 };
 

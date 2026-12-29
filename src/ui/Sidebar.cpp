@@ -134,7 +134,7 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
     ImGui::SetNextWindowPos({origin.x + strip.position.x, origin.y + strip.position.y});
     ImGui::SetNextWindowSize({strip.size.x, strip.size.y});
     Style window;
-    window.padding(0.0f, 0.0f).var(ImGuiStyleVar_WindowMinSize, ImVec2{1.0f, 1.0f});
+    window.padding(0.0f, 0.0f).style_variable(ImGuiStyleVar_WindowMinSize, ImVec2{1.0f, 1.0f});
     ImGui::Begin("##sidebarEdge", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus |

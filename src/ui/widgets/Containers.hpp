@@ -91,8 +91,9 @@ private:
 
 /// What a ScrollArea remembers between frames.
 struct ScrollState {
-    float target = 0.0f;           ///< where smooth scrolling is heading
-    std::optional<float> applied;  ///< the position set last frame, to notice other scrolling
+    float target_scroll = 0.0f;  ///< where smooth scrolling is heading
+    std::optional<float>
+        last_applied_scroll;       ///< the position set last frame, to notice other scrolling
     float scrollbarAlpha = 0.0f;   ///< 0 hidden … 1 shown
 };
 

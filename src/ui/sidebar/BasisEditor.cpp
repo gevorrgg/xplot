@@ -109,7 +109,7 @@ void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector 
 void BasisEditor::drawPresets(plot::AnimatedBasis& basis) {
     FlowRow row;
     for (const BasisPreset& preset : kBasisPresets) {
-        row.nextButton(preset.name);
+        row.place_next_button(preset.name);
         if (!Button(preset.name).tooltip(preset.hint)) continue;
 
         if (preset.swapsCurrent) {

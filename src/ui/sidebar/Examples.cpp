@@ -26,7 +26,7 @@ void drawExamples(plot::GraphList& graphs) {
     FlowRow row;
     for (const std::string_view example : kExamples) {
         const std::string label = math::toPrettyMath(example);
-        row.nextButton(label);
+        row.place_next_button(label);
         if (Button(label).id(example)) graphs.add(std::string(example));
     }
 }
