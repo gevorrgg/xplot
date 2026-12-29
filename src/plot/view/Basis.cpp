@@ -19,14 +19,15 @@ double shortestTurn(double radians) {
 }
 
 /// Inverse by the adjugate; the caller guarantees det m ≠ 0.
-Mat2 inverse(const Mat2& m) {
-    const double det = m.determinant();
-    return Mat2{m.d / det, -m.b / det, -m.c / det, m.a / det};
+Mat2 inverse(const Mat2& matrix) {
+    const double determinant = matrix.determinant();
+    return Mat2{matrix.d / determinant, -matrix.b / determinant, -matrix.c / determinant,
+                matrix.a / determinant};
 }
 
 /// Orientation-preserving path: polar decomposition, rotation the short way,
 /// stretches blended linearly. Requires det(from) and det(to) of one sign.
-std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double t);
+std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double progress);
 
 }  // namespace
 
@@ -41,8 +42,10 @@ std::string_view describe(BasisError error) {
 }
 
 std::expected<Basis, BasisError> Basis::make(Vec2d i, Vec2d j) {
-    const auto finite = [](Vec2d v) { return std::isfinite(v.x) && std::isfinite(v.y); };
-    if (!finite(i) || !finite(j)) return std::unexpected(BasisError::NotFinite);
+    const auto is_finite = [](Vec2d vector) {
+        return std::isfinite(vector.x) && std::isfinite(vector.y);
+    };
+    if (!is_finite(i) || !is_finite(j)) return std::unexpected(BasisError::NotFinite);
 
     const double iLength = i.length();
     const double jLength = j.length();
@@ -56,27 +59,27 @@ std::expected<Basis, BasisError> Basis::make(Vec2d i, Vec2d j) {
     return Basis(Mat2::fromColumns(i, j));
 }
 
-std::expected<Basis, BasisError> Basis::with(BasisVector basis_vector, Vec2d vector) const {
+std::expected<Basis, BasisError> Basis::with_vector(BasisVector basis_vector, Vec2d vector) const {
     return basis_vector == BasisVector::I ? make(vector, j()) : make(i(), vector);
 }
 
 Vec2d Basis::toCoordinates(Vec2d standard) const {
-    const double det = determinant();
-    return {standard.cross(j()) / det, i().cross(standard) / det};
+    const double basis_determinant = determinant();
+    return {standard.cross(j()) / basis_determinant, i().cross(standard) / basis_determinant};
 }
 
 namespace {
 
-std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double t) {
+std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double progress) {
     // A mirrored basis B is written as (B·F)·F with det(B·F) > 0, and only
     // the orientation-preserving part B·F is interpolated.
-    const bool mirrored = from.determinant() < 0.0;
-    const Mat2 flip = mirrored ? kFlipJ : Mat2::identity();
-    const PolarDecomposition a = polarDecompose(from.matrix() * flip);
-    const PolarDecomposition b = polarDecompose(to.matrix() * flip);
+    const bool is_mirrored = from.determinant() < 0.0;
+    const Mat2 flip = is_mirrored ? kFlipJ : Mat2::identity();
+    const PolarDecomposition start = polarDecompose(from.matrix() * flip);
+    const PolarDecomposition end = polarDecompose(to.matrix() * flip);
 
-    const double angle = a.angle + t * shortestTurn(b.angle - a.angle);
-    const Mat2 stretch = a.stretch * (1.0 - t) + b.stretch * t;
+    const double angle = start.angle + progress * shortestTurn(end.angle - start.angle);
+    const Mat2 stretch = start.stretch * (1.0 - progress) + end.stretch * progress;
     const Mat2 matrix = Mat2::rotation(angle) * stretch * flip;
 
     if (auto basis = Basis::make(matrix.column0(), matrix.column1())) return *basis;
@@ -102,28 +105,31 @@ constexpr double kMinFlipCosine = 0.02;
 /// own reflection means the rigid part has no rotation left to do: for
 /// "swap x ↔ y" (N = reflection in y = x, P = I) the motion is a pure turn
 /// about the diagonal.
-std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, double t) {
-    constexpr Mat2 kD{1.0, 0.0, 0.0, -1.0};
-    const Mat2 n = to.matrix() * inverse(from.matrix());
-    const PolarDecomposition dn = polarDecompose(kD * n);
-    const double phi = -dn.angle / 2.0;
-    const Mat2 reflection = Mat2::rotation(phi) * kD * Mat2::rotation(-phi);
+std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, double progress) {
+    constexpr Mat2 mirror{1.0, 0.0, 0.0, -1.0};
+    const Mat2 transition = to.matrix() * inverse(from.matrix());
+    const PolarDecomposition mirrored_transition = polarDecompose(mirror * transition);
+    const double mirror_angle = -mirrored_transition.angle / 2.0;
+    const Mat2 reflection = Mat2::rotation(mirror_angle) * mirror * Mat2::rotation(-mirror_angle);
 
-    const Mat2 c = reflection * to.matrix();
-    const auto unmirrored = Basis::make(c.column0(), c.column1());
-    if (!unmirrored) return std::nullopt;
-    const auto rigid = interpolateRigidly(from, *unmirrored, t);
-    if (!rigid) return std::nullopt;
+    const Mat2 unmirrored_matrix = reflection * to.matrix();
+    const auto unmirrored_target =
+        Basis::make(unmirrored_matrix.column0(), unmirrored_matrix.column1());
+    if (!unmirrored_target) return std::nullopt;
+    const auto unmirrored_basis = interpolateRigidly(from, *unmirrored_target, progress);
+    if (!unmirrored_basis) return std::nullopt;
 
     // Edge-on (cos πt ≈ 0) the vectors would be parallel: keep |cos| just
     // large enough for a valid basis. The sign still flips at t = ½, so the
     // turn is continuous to the eye.
-    const double cosine = std::cos(std::numbers::pi * t);
-    const double sign = t <= 0.5 ? 1.0 : -1.0;
+    const double cosine = std::cos(std::numbers::pi * progress);
+    const double sign = progress <= 0.5 ? 1.0 : -1.0;
     for (double magnitude = std::max(std::abs(cosine), kMinFlipCosine); magnitude <= 1.0;
          magnitude = std::min(1.0, magnitude * 1.5)) {
-        const Mat2 turn = Mat2::rotation(phi) * Mat2{1.0, 0.0, 0.0, sign * magnitude} * Mat2::rotation(-phi);
-        const Mat2 matrix = turn * rigid->matrix();
+        const Mat2 partial_mirror = Mat2::rotation(mirror_angle) *
+                                    Mat2{1.0, 0.0, 0.0, sign * magnitude} *
+                                    Mat2::rotation(-mirror_angle);
+        const Mat2 matrix = partial_mirror * unmirrored_basis->matrix();
         if (auto basis = Basis::make(matrix.column0(), matrix.column1())) return *basis;
         if (magnitude == 1.0) break;
     }
@@ -132,11 +138,12 @@ std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, 
 
 }  // namespace
 
-std::optional<Basis> Basis::interpolate(const Basis& from, const Basis& to, double t) {
-    if (t <= 0.0) return from;
-    if (t >= 1.0) return to;
-    if ((from.determinant() < 0.0) != (to.determinant() < 0.0)) return interpolateThroughFlip(from, to, t);
-    return interpolateRigidly(from, to, t);
+std::optional<Basis> Basis::interpolate(const Basis& from, const Basis& to, double progress) {
+    if (progress <= 0.0) return from;
+    if (progress >= 1.0) return to;
+    if ((from.determinant() < 0.0) != (to.determinant() < 0.0))
+        return interpolateThroughFlip(from, to, progress);
+    return interpolateRigidly(from, to, progress);
 }
 
 }  // namespace gc::plot

@@ -93,8 +93,9 @@ void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector 
     if (fields.was_changed) {
         // An edit that would make the vectors parallel (or zero) is refused,
         // so the plot always shows a valid basis.
-        if (const auto edited = basis.target().with(basis_vector, {components[0], components[1]})) {
-            basis.set(*edited);
+        if (const auto edited =
+                basis.target().with_vector(basis_vector, {components[0], components[1]})) {
+            basis.jump_to(*edited);
             m_basisError.reset();
         } else {
             m_basisError = edited.error();

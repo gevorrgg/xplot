@@ -61,8 +61,8 @@ public:
     [[nodiscard]] static std::expected<Basis, BasisError> make(Vec2d i, Vec2d j);
 
     /// The same basis with one vector replaced, if the result is valid.
-    [[nodiscard]] std::expected<Basis, BasisError> with(BasisVector basis_vector,
-                                                        Vec2d vector) const;
+    [[nodiscard]] std::expected<Basis, BasisError> with_vector(BasisVector basis_vector,
+                                                               Vec2d vector) const;
 
     /// The basis turned counter-clockwise by @p radians: R(θ)·B. Rotation
     /// keeps lengths and angles, so the result is always valid.
@@ -99,7 +99,7 @@ public:
     /// u = (w × ĵ) / det B and v = (î × w) / det B.
     [[nodiscard]] Vec2d toCoordinates(Vec2d standard) const;
 
-    /// A basis "between" @p from (t = 0) and @p to (t = 1), for animation.
+    /// A basis "between" @p from (progress = 0) and @p to (progress = 1), for animation.
     ///
     /// The matrices are not blended entry by entry: halfway between a
     /// rotation by +90° and one by −90° that would give the zero matrix.
@@ -116,7 +116,8 @@ public:
     ///
     /// Returns nothing only if an intermediate basis would violate the
     /// invariant (e.g. extremely flat stretches).
-    [[nodiscard]] static std::optional<Basis> interpolate(const Basis& from, const Basis& to, double t);
+    [[nodiscard]] static std::optional<Basis> interpolate(const Basis& from, const Basis& to,
+                                                          double progress);
 
     /// Exactly the same vectors, with no tolerance.
     [[nodiscard]] bool operator==(const Basis&) const = default;

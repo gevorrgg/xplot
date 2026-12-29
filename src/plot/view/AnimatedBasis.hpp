@@ -10,7 +10,7 @@ namespace gc::plot {
 /// Holds the basis the plot is drawn in and animates changes to it.
 ///
 /// Three ways to change it:
-///  - set() applies at once (typing the components);
+///  - jump_to() applies at once (typing the components);
 ///  - follow() glides after a moving target (dragging a vector): every frame
 ///    the basis covers the same fraction of the remaining distance, an
 ///    exponential approach with time constant kFollowSeconds. It smooths
@@ -40,7 +40,7 @@ public:
     [[nodiscard]] bool isAnimating() const { return m_current != m_target; }
 
     /// Switches to @p basis immediately, cancelling any animation.
-    void set(const Basis& basis);
+    void jump_to(const Basis& basis);
 
     /// Starts a smooth transition from the current basis to @p basis.
     void animateTo(const Basis& basis);

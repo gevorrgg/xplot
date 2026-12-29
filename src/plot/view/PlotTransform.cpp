@@ -45,13 +45,13 @@ CoordinateRange PlotTransform::visibleRange() const {
 double PlotTransform::pixelsPerUnitU() const { return screenMatrix().column0().length(); }
 
 double PlotTransform::pixelsBetweenULines() const {
-    const Mat2 m = screenMatrix();
-    return std::abs(m.determinant()) / m.column1().length();
+    const Mat2 matrix = screenMatrix();
+    return std::abs(matrix.determinant()) / matrix.column1().length();
 }
 
 double PlotTransform::pixelsBetweenVLines() const {
-    const Mat2 m = screenMatrix();
-    return std::abs(m.determinant()) / m.column0().length();
+    const Mat2 matrix = screenMatrix();
+    return std::abs(matrix.determinant()) / matrix.column0().length();
 }
 
 }  // namespace gc::plot

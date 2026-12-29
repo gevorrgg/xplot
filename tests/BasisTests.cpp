@@ -69,11 +69,11 @@ TEST(Basis, RejectsVectorsThatDoNotSpanThePlane) {
 }
 
 TEST(Basis, WithReplacesOneVector) {
-    const auto changed = Basis{}.with(BasisVector::J, {1.0, 1.0});
+    const auto changed = Basis{}.with_vector(BasisVector::J, {1.0, 1.0});
     ASSERT_TRUE(changed);
     EXPECT_EQ(changed->i(), Vec2d(1.0, 0.0));
     EXPECT_EQ(changed->j(), Vec2d(1.0, 1.0));
-    EXPECT_FALSE(Basis{}.with(BasisVector::J, {2.0, 0.0}));  // parallel to î
+    EXPECT_FALSE(Basis{}.with_vector(BasisVector::J, {2.0, 0.0}));  // parallel to î
 }
 
 TEST(BasisInterpolation, StartsAndEndsExactly) {
@@ -185,7 +185,7 @@ TEST(AnimatedBasis, SetCancelsTheAnimation) {
     basis.animateTo(makeBasis({2.0, 0.0}, {0.0, 2.0}));
     basis.update(0.01);
     const Basis dragged = makeBasis({1.0, 0.5}, {0.0, 1.0});
-    basis.set(dragged);
+    basis.jump_to(dragged);
     EXPECT_FALSE(basis.isAnimating());
     EXPECT_EQ(basis.current(), dragged);
 }
@@ -221,7 +221,7 @@ TEST(AnimatedBasis, SetStopsFollowing) {
     AnimatedBasis basis;
     basis.follow(Basis::make({2.0, 0.0}, {0.0, 1.0}).value());
     const Basis fixed = Basis::make({1.0, 1.0}, {0.0, 1.0}).value();
-    basis.set(fixed);
+    basis.jump_to(fixed);
     basis.update(0.1);
     EXPECT_EQ(basis.current(), fixed);
 }

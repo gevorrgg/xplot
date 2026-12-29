@@ -74,14 +74,17 @@ inline constexpr double kMaxPinchStep = 2.0;
     if (dominant == 0.0) return {1.0, 1.0};
 
     const auto weight = [dominant](double spread) {
-        const double t = std::clamp((spread / dominant - kFollowerDeadZone) / (kFollowerFull - kFollowerDeadZone),
-                                    0.0, 1.0);
-        return t * t * (3.0 - 2.0 * t);  // smoothstep: no jump at the thresholds
+        const double ramp = std::clamp(
+            (spread / dominant - kFollowerDeadZone) / (kFollowerFull - kFollowerDeadZone), 0.0,
+            1.0);
+        return ramp * ramp * (3.0 - 2.0 * ramp);  // smoothstep: no jump at the thresholds
     };
-    const double limit = std::log(kMaxPinchStep);
-    const double lx = std::clamp(weight(spreadX) * logRatio(before.x, after.x), -limit, limit);
-    const double ly = std::clamp(weight(spreadY) * logRatio(before.y, after.y), -limit, limit);
-    return {std::exp(lx), std::exp(ly)};
+    const double max_log_factor = std::log(kMaxPinchStep);
+    const double log_factor_x =
+        std::clamp(weight(spreadX) * logRatio(before.x, after.x), -max_log_factor, max_log_factor);
+    const double log_factor_y =
+        std::clamp(weight(spreadY) * logRatio(before.y, after.y), -max_log_factor, max_log_factor);
+    return {std::exp(log_factor_x), std::exp(log_factor_y)};
 }
 
 }  // namespace gc::plot::zoom
