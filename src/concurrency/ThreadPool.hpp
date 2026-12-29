@@ -37,17 +37,18 @@ public:
     /// Threads taking part in a loop: the workers plus the caller.
     [[nodiscard]] unsigned concurrency() const { return static_cast<unsigned>(m_workers.size()) + 1; }
 
-    /// Calls @p body(i) for every i in [0, count), in parallel and in no
+    /// Calls @p run_iteration(i) for every i in [0, @p iteration_count), in parallel and in no
     /// particular order, and returns when all calls have finished. If calls
     /// throw, the remaining indices are still processed and the first
     /// exception is rethrown here.
-    void parallelFor(std::size_t count, const std::function<void(std::size_t)>& body);
+    void parallelFor(std::size_t iteration_count,
+                     const std::function<void(std::size_t)>& run_iteration);
 
 private:
     void workerLoop(std::stop_token stop);
 
     std::mutex m_mutex;
-    std::condition_variable_any m_wake;
+    std::condition_variable_any m_task_added;
     std::queue<std::function<void()>> m_tasks;
     std::vector<std::jthread> m_workers;  // last member: joined first
 };
