@@ -10,7 +10,7 @@
 /// Text("Examples").bold();
 /// if (Button("Reset").tooltip("Back to the origin")) viewport.reset();
 /// if (IconButton(Icon::Sidebar, "hide").tooltip("Hide sidebar")) hide();
-/// const InputState field = TextInput("source", text).hint("e.g. sin(x)");
+/// const InputState source_input = TextInput("source", text).hint("e.g. sin(x)");
 /// @endcode
 ///
 /// The settings exist only on temporaries, so a widget cannot be kept in a

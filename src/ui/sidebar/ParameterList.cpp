@@ -22,10 +22,12 @@ constexpr float kBoundWidth = 52.0f;
 /// Largest magnitude a field accepts. A typed `1e999` is infinite, which a
 /// slider cannot span (ImGui asserts its bounds are within ±DBL_MAX/2) and
 /// which would turn every value into NaN.
-constexpr double kLargest = 1e15;
+constexpr double largest_value = 1e15;
 
-/// @p v as a number the slider can work with: finite and not huge.
-double tame(double v) { return std::isfinite(v) ? std::clamp(v, -kLargest, kLargest) : 0.0; }
+/// @p number as a number the slider can work with: finite and not huge.
+double clamp_to_finite(double number) {
+    return std::isfinite(number) ? std::clamp(number, -largest_value, largest_value) : 0.0;
+}
 
 void drawParameter(plot::Parameter& parameter) {
     const IdScope id(parameter.name);
@@ -41,14 +43,14 @@ void drawParameter(plot::Parameter& parameter) {
     ImGui::SameLine();
     Text(math::toPrettyMath(parameter.name) + " =").math().alignedToFrame();
     ImGui::SameLine();
-    const float bound = to_pixels(kBoundWidth);
+    const float field_width = to_pixels(kBoundWidth);
     const char* stepLabel = "step";
     const float stepLabelWidth = ImGui::CalcTextSize(stepLabel).x;
-    const InputState value = NumberFields("value", parameter.value)
-                                 .widthPixels(ImGui::GetContentRegionAvail().x - stepLabelWidth - bound -
-                                              2.0f * spacing);
-    if (value.was_changed) {
-        parameter.value = tame(parameter.value);
+    const InputState value_input = NumberFields("value", parameter.value)
+                                       .widthPixels(ImGui::GetContentRegionAvail().x -
+                                                    stepLabelWidth - field_width - 2.0f * spacing);
+    if (value_input.was_changed) {
+        parameter.value = clamp_to_finite(parameter.value);
         // A value typed beyond the bounds moves them.
         parameter.min = std::min(parameter.min, parameter.value);
         parameter.max = std::max(parameter.max, parameter.value);
@@ -58,26 +60,26 @@ void drawParameter(plot::Parameter& parameter) {
     Text(stepLabel).muted().alignedToFrame();
     tooltip("The slider moves in steps of this size; 0 moves it freely.");
     ImGui::SameLine();
-    const InputState step = NumberFields("step", parameter.step).widthPixels(bound);
-    if (step.was_changed) {
-        parameter.step = std::max(0.0, tame(parameter.step));
+    const InputState step_input = NumberFields("step", parameter.step).widthPixels(field_width);
+    if (step_input.was_changed) {
+        parameter.step = std::max(0.0, clamp_to_finite(parameter.step));
         parameter.value = parameter.snap_to_step(parameter.value);
     }
 
     // Row: [min] ────●──── [max]
-    const InputState min = NumberFields("min", parameter.min).widthPixels(bound);
+    const InputState min_input = NumberFields("min", parameter.min).widthPixels(field_width);
     ImGui::SameLine();
     if (Slider("slider", parameter.value, parameter.min, parameter.max)
-            .widthPixels(ImGui::GetContentRegionAvail().x - bound - spacing)) {
+            .widthPixels(ImGui::GetContentRegionAvail().x - field_width - spacing)) {
         parameter.value = parameter.snap_to_step(parameter.value);
         parameter.is_playing = false;  // the hand takes over
     }
     ImGui::SameLine();
-    const InputState max = NumberFields("max", parameter.max).widthPixels(bound);
+    const InputState max_input = NumberFields("max", parameter.max).widthPixels(field_width);
 
-    if (min.was_changed || max.was_changed) {
-        parameter.min = tame(parameter.min);
-        parameter.max = tame(parameter.max);
+    if (min_input.was_changed || max_input.was_changed) {
+        parameter.min = clamp_to_finite(parameter.min);
+        parameter.max = clamp_to_finite(parameter.max);
         if (parameter.min > parameter.max) std::swap(parameter.min, parameter.max);
         parameter.value = parameter.snap_to_step(parameter.value);
     }

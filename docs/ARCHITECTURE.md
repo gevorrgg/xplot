@@ -340,7 +340,7 @@ keeps the immediate mode and hides the stack:
 if (Button("Reset").tooltip("Back to the origin")) viewport.reset();
 if (Button("×").id("delete").square().ghost().textColor(palette::kTextMuted)) remove();
 Text(graph.error()).error().wrapped();
-const InputState field = TextInput("source", text).hint("e.g. sin(x)").focus(isNew);
+const InputState source_input = TextInput("source", text).hint("e.g. sin(x)").focus(should_focus);
 
 const Card card("##card", {.accent = graph.color()});   // ends at the closing brace
 const Style style = Style().padding(14, 12).rounding(9); // restored at the closing brace
@@ -357,7 +357,7 @@ const Style style = Style().padding(14, 12).rounding(9); // restored at the clos
 A widget is configured by a chain of calls on a temporary — the setters
 exist only on temporaries (`&&`-qualified), so it cannot be stored and drawn
 out of order — and drawn when its result is read (`if (Button(…))`,
-`const InputState s = TextInput(…)`) or, when it is not, by its destructor
+`const InputState source_input = TextInput(…)`) or, when it is not, by its destructor
 at the end of the statement. Containers begin in their constructor and end
 in their destructor, so their contents are the code in between. A window's
 style (`Island`) is restored right after `ImGui::Begin`, so it does not leak

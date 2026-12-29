@@ -58,9 +58,10 @@ void BasisEditor::draw(plot::AnimatedBasis& basis, bool& showBasisVectors) {
 
     // det B is the factor by which the basis scales areas; its sign tells
     // whether the plane keeps its orientation or appears mirrored.
-    const double det = basis.target().determinant();
-    Text(std::format("det = {}:  areas ×{}, {}", math::formatNumber(det), math::formatNumber(std::abs(det)),
-                     det > 0.0 ? "orientation kept" : "mirrored"))
+    const double determinant = basis.target().determinant();
+    Text(std::format("det = {}:  areas ×{}, {}", math::formatNumber(determinant),
+                     math::formatNumber(std::abs(determinant)),
+                     determinant > 0.0 ? "orientation kept" : "mirrored"))
         .muted()
         .wrapped();
     if (m_basisError) Text(plot::describe(*m_basisError)).error().wrapped();
@@ -75,13 +76,13 @@ void BasisEditor::draw(plot::AnimatedBasis& basis, bool& showBasisVectors) {
 
 void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector basis_vector) {
     // Row: [î] [x component] [y component]
-    const bool isI = basis_vector == plot::BasisVector::I;
-    const IdScope id(isI ? "i" : "j");
+    const bool is_vector_i = basis_vector == plot::BasisVector::I;
+    const IdScope id(is_vector_i ? "i" : "j");
 
-    Text(isI ? "î" : "ĵ")
+    Text(is_vector_i ? "î" : "ĵ")
         .bold()
-        .color(toImVec4(isI ? plot::canvasTheme(colors().is_dark).basisI
-                            : plot::canvasTheme(colors().is_dark).basisJ))
+        .color(toImVec4(is_vector_i ? plot::canvasTheme(colors().is_dark).basisI
+                                    : plot::canvasTheme(colors().is_dark).basisJ))
         .alignedToFrame();
     ImGui::SameLine(0.0f, to_pixels(10.0f));
 
@@ -89,21 +90,21 @@ void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector 
     // not make the numbers flicker. The value is applied as you type.
     const plot::Vec2d vector = basis.target().vector(basis_vector);
     std::array<double, 2> components{vector.x, vector.y};
-    const InputState fields = NumberFields("components", components).fillWidth();
-    if (fields.was_changed) {
+    const InputState input = NumberFields("components", components).fillWidth();
+    if (input.was_changed) {
         // An edit that would make the vectors parallel (or zero) is refused,
         // so the plot always shows a valid basis.
-        if (const auto edited =
+        if (const auto edited_basis =
                 basis.target().with_vector(basis_vector, {components[0], components[1]})) {
-            basis.jump_to(*edited);
+            basis.jump_to(*edited_basis);
             m_basisError.reset();
         } else {
-            m_basisError = edited.error();
+            m_basisError = edited_basis.error();
         }
     }
     // Leaving the field shows the last valid value again, so the
     // explanation of a refused value is no longer needed.
-    if (fields.was_deactivated) m_basisError.reset();
+    if (input.was_deactivated) m_basisError.reset();
 }
 
 void BasisEditor::drawPresets(plot::AnimatedBasis& basis) {
@@ -116,9 +117,9 @@ void BasisEditor::drawPresets(plot::AnimatedBasis& basis) {
             // From where the plane is heading, so that two quick clicks also
             // cancel out mid-animation.
             basis.animateTo(basis.target().swapped());
-        } else if (const auto target = plot::Basis::make(preset.i, preset.j)) {
+        } else if (const auto preset_basis = plot::Basis::make(preset.i, preset.j)) {
             // The fixed presets are valid bases by construction.
-            basis.animateTo(*target);
+            basis.animateTo(*preset_basis);
         }
         m_basisError.reset();
     }
@@ -127,46 +128,48 @@ void BasisEditor::drawPresets(plot::AnimatedBasis& basis) {
 void BasisEditor::drawRotation(plot::AnimatedBasis& basis) {
     // Row: [Rotate] [angle ..........] [° | rad]
     const ImGuiStyle& style = ImGui::GetStyle();
-    bool apply = false;
+    bool should_rotate = false;
     if (Button("Rotate").tooltip("Turn the whole plane by this angle:\n"
                                  "counter-clockwise if positive, clockwise if negative.\n"
                                  "Accepts expressions such as pi/6 or -45.")) {
-        apply = true;
+        should_rotate = true;
     }
 
     ImGui::SameLine();
     const float unitsWidth = Segmented::width({kDegrees, kRadians});
-    const InputState angle = TextInput("angle", m_angleText)
-                                 .hint(m_angleInRadians ? "e.g. pi/4" : "e.g. 45")
-                                 .widthPixels(ImGui::GetContentRegionAvail().x - unitsWidth - style.ItemSpacing.x);
-    if (angle.was_submitted) apply = true;
-    if (angle.was_changed) m_angleError.clear();
+    const InputState angle_input =
+        TextInput("angle", m_angleText)
+            .hint(m_angleInRadians ? "e.g. pi/4" : "e.g. 45")
+            .widthPixels(ImGui::GetContentRegionAvail().x - unitsWidth - style.ItemSpacing.x);
+    if (angle_input.was_submitted) should_rotate = true;
+    if (angle_input.was_changed) m_angleError.clear();
 
     ImGui::SameLine(0.0f, style.ItemSpacing.x);
-    int unit = m_angleInRadians ? 1 : 0;
-    if (Segmented("unit", {kDegrees, kRadians}, unit)) setAngleUnit(unit == 1);
+    int unit_index = m_angleInRadians ? 1 : 0;
+    if (Segmented("unit", {kDegrees, kRadians}, unit_index)) setAngleUnit(unit_index == 1);
 
-    if (apply) {
-        if (const auto value = math::evaluateConstant(m_angleText)) {
-            basis.rotateBy(m_angleInRadians ? *value : *value * std::numbers::pi / 180.0);
+    if (should_rotate) {
+        if (const auto entered_angle = math::evaluateConstant(m_angleText)) {
+            basis.rotateBy(m_angleInRadians ? *entered_angle
+                                            : *entered_angle * std::numbers::pi / 180.0);
             m_angleError.clear();
         } else {
-            m_angleError = value.error();
+            m_angleError = entered_angle.error();
         }
     }
     if (!m_angleError.empty()) Text(m_angleError).error().wrapped();
 }
 
-void BasisEditor::setAngleUnit(bool radians) {
-    if (radians == m_angleInRadians) return;
+void BasisEditor::setAngleUnit(bool use_radians) {
+    if (use_radians == m_angleInRadians) return;
     // Keep the angle, change its unit: 30° becomes pi/6. Text that is not
     // a number yet is left as typed.
-    if (const auto value = math::evaluateConstant(m_angleText)) {
-        m_angleText = radians ? formatRadians(*value * std::numbers::pi / 180.0)
-                              : formatDegrees(*value * 180.0 / std::numbers::pi);
+    if (const auto entered_angle = math::evaluateConstant(m_angleText)) {
+        m_angleText = use_radians ? formatRadians(*entered_angle * std::numbers::pi / 180.0)
+                                  : formatDegrees(*entered_angle * 180.0 / std::numbers::pi);
         m_angleError.clear();
     }
-    m_angleInRadians = radians;
+    m_angleInRadians = use_radians;
 }
 
 }  // namespace gc::ui

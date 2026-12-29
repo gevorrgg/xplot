@@ -33,11 +33,12 @@ void drawFooter(plot::Viewport& viewport, const std::optional<PointText>& cursor
         // One below the other, centred on the buttons: zoomed in far, both are
         // too long for one line. Painted, not laid out: a little taller than
         // the buttons, they would make the panel scroll.
-        const ImVec2 row = ImGui::GetCursorScreenPos();
-        const float middle = row.y + ImGui::GetFrameHeight() / 2.0f;
+        const ImVec2 text_position = ImGui::GetCursorScreenPos();
+        const float row_center_y = text_position.y + ImGui::GetFrameHeight() / 2.0f;
         const std::string text = std::format("x = {}\ny = {}", cursor->x, cursor->y);
-        ImGui::GetWindowDrawList()->AddText({row.x, std::round(middle - ImGui::GetTextLineHeight())},
-                                            ImGui::GetColorU32(colors().textMuted), text.c_str());
+        ImGui::GetWindowDrawList()->AddText(
+            {text_position.x, std::round(row_center_y - ImGui::GetTextLineHeight())},
+            ImGui::GetColorU32(colors().textMuted), text.c_str());
         ImGui::NewLine();
     }
 }

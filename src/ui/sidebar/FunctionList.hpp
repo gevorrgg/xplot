@@ -25,10 +25,11 @@ private:
     /// Edits that change the list, applied after the loop over it.
     struct PendingEdits {
         std::optional<std::size_t> removeIndex;
-        bool addEmpty = false;
+        bool should_add_graph = false;
     };
 
-    void drawCard(plot::Graph& graph, std::size_t index, PendingEdits& edits, const plot::Scene* scene);
+    void drawCard(plot::Graph& graph, std::size_t index, PendingEdits& pending_edits,
+                  const plot::Scene* scene);
 
     /// The new function whose field gets the keyboard cursor next frame.
     std::optional<plot::GraphId> m_focusRequest;

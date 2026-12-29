@@ -23,7 +23,7 @@ private:
     void drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector basis_vector);
     void drawPresets(plot::AnimatedBasis& basis);
     void drawRotation(plot::AnimatedBasis& basis);
-    void setAngleUnit(bool radians);
+    void setAngleUnit(bool use_radians);
 
     std::optional<plot::BasisError> m_basisError;  ///< why the last edit of î or ĵ was refused
 
