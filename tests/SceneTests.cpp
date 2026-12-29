@@ -111,8 +111,8 @@ TEST_F(SceneTest, RecomputesOnlyWhatChanged) {
     // A new view: everything is redone, on the new grid.
     viewport.zoomImmediately({400.0f, 300.0f}, 2.0);
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.grid().count, gc::plot::sampleGrid(transform).count);
-    EXPECT_DOUBLE_EQ(scene.grid().step, gc::plot::sampleGrid(transform).step);
+    EXPECT_EQ(scene.grid().count, gc::plot::make_sample_grid(transform).count);
+    EXPECT_DOUBLE_EQ(scene.grid().step, gc::plot::make_sample_grid(transform).step);
 }
 
 TEST_F(SceneTest, IntersectionsCanBePicked) {

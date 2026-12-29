@@ -29,28 +29,29 @@ struct SampleGrid {
     double step = 1.0;      ///< distance between samples, in units of u
     std::size_t count = 0;  ///< number of samples
 
-    /// u of sample @p n.
-    [[nodiscard]] double u(std::size_t n) const { return first + static_cast<double>(n) * step; }
+    /// u of sample @p sample_index.
+    [[nodiscard]] double u(std::size_t sample_index) const {
+        return first + static_cast<double>(sample_index) * step;
+    }
 };
 
 /// The sample grid for the current view.
-[[nodiscard]] SampleGrid sampleGrid(const PlotTransform& transform);
+[[nodiscard]] SampleGrid make_sample_grid(const PlotTransform& transform);
 
 /// Turns samples of y = f(x), drawn in basis coordinates — the curve
-/// u ↦ B·(u, f(u)) — into screen polylines. @p values[n] is f(grid.u(n)),
+/// u ↦ B·(u, f(u)) — into screen polylines. @p samples[n] is f(grid.u(n)),
 /// NaN where f is undefined.
 ///
 /// The curve is split into separate pieces where the function is undefined
 /// (`sqrt(x)` for x < 0) and across vertical asymptotes (`tan(x)`), so no
-/// false connecting lines are drawn. Given @p f, which evaluates the
+/// false connecting lines are drawn. Given @p function, which evaluates the
 /// function exactly, it is also split at jumps (`floor(x)`, `sign(x)`):
 /// where neighbouring points are a few pixels apart, the segment between
 /// them is halved, keeping the half that changes more, and if that does not
 /// bring the points together the function jumps there.
-[[nodiscard]] std::vector<ScreenPolyline> buildPolylines(const SampleGrid& grid,
-                                                         std::span<const double> values,
-                                                         const PlotTransform& transform,
-                                                         const std::function<double(double)>& f = {});
+[[nodiscard]] std::vector<ScreenPolyline> buildPolylines(
+    const SampleGrid& grid, std::span<const double> samples, const PlotTransform& transform,
+    const std::function<double(double)>& function = {});
 
 /// Traces the parametric curve t ↦ @p point(t), t ∈ @p range, given in
 /// basis coordinates, as screen polylines.

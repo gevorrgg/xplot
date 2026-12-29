@@ -36,24 +36,27 @@ struct CurveShape {
 };
 
 /// v = f(u): parameter u, equation v − f(u).
-[[nodiscard]] CurveShape functionShape(std::span<const ScreenPolyline> pieces, std::function<double(double)> f);
+[[nodiscard]] CurveShape make_function_shape(std::span<const ScreenPolyline> pieces,
+                                             std::function<double(double)> function);
 
 /// t ↦ p(t), with the t of every point of @p pieces.
-[[nodiscard]] CurveShape parametricShape(std::span<const ScreenPolyline> pieces,
-                                         std::span<const std::vector<double>> parameters,
-                                         std::function<Vec2d(double)> point);
+[[nodiscard]] CurveShape make_parametric_shape(std::span<const ScreenPolyline> pieces,
+                                               std::span<const std::vector<double>> parameters,
+                                               std::function<Vec2d(double)> point);
 
 /// F(u, v) = 0.
-[[nodiscard]] CurveShape implicitShape(std::span<const ScreenPolyline> pieces, std::function<double(Vec2d)> f);
+[[nodiscard]] CurveShape make_implicit_shape(std::span<const ScreenPolyline> pieces,
+                                             std::function<double(Vec2d)> function);
 
 /// One segment of an axis across the whole canvas: the u axis (v = 0) for
 /// @p axis 0, the v axis (u = 0) for 1.
-[[nodiscard]] std::vector<ScreenPolyline> axisPieces(int axis, const PlotTransform& transform);
+[[nodiscard]] std::vector<ScreenPolyline> make_axis_pieces(int axis,
+                                                           const PlotTransform& transform);
 
-/// The u axis (@p axis 0) or the v axis (1), drawn as @p pieces from axisPieces().
-[[nodiscard]] CurveShape axisShape(int axis, std::span<const ScreenPolyline> pieces);
+/// The u axis (@p axis 0) or the v axis (1), drawn as @p pieces from make_axis_pieces().
+[[nodiscard]] CurveShape make_axis_shape(int axis, std::span<const ScreenPolyline> pieces);
 
-/// Finds the points where curves @p a and @p b cross, in basis coordinates.
+/// Finds the points where curves @p first and @p second cross, in basis coordinates.
 ///
 /// Every crossing of their polylines on screen is a candidate; a spatial
 /// grid keeps the search linear in the number of segments. Each candidate
@@ -66,7 +69,8 @@ struct CurveShape {
 /// A candidate whose refined point lands more than a few pixels away is
 /// dropped. Points where the curves only touch, without crossing, are not
 /// found. At most @p limit points are returned.
-[[nodiscard]] std::vector<Vec2d> findCurveIntersections(const CurveShape& a, const CurveShape& b,
+[[nodiscard]] std::vector<Vec2d> findCurveIntersections(const CurveShape& first,
+                                                        const CurveShape& second,
                                                         const PlotTransform& transform,
                                                         std::size_t limit = 256);
 

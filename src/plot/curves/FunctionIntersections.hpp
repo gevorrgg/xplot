@@ -15,8 +15,8 @@ namespace gc::plot {
 /// Finds the points (u, v) where v = f(u) and v = g(u) meet within the
 /// sample grid.
 ///
-/// @p fSamples and @p gSamples are the two functions on @p grid (NaN where
-/// undefined); @p f and @p g evaluate them exactly, to refine each point to
+/// @p first_samples and @p second_samples are the two functions on @p grid (NaN where
+/// undefined); @p first and @p second evaluate them exactly, to refine each point to
 /// full precision. The difference d = f − g is scanned for
 ///  - sign changes — crossings, refined by bisection. A sign change that
 ///    does not shrink to d = 0 is a jump or an asymptote (`tan x` against
@@ -30,10 +30,10 @@ namespace gc::plot {
 /// there, so samples where d = 0 exactly over a run are ignored. At most
 /// @p limit points are returned, ordered by u.
 [[nodiscard]] std::vector<Vec2d> findIntersections(const SampleGrid& grid,
-                                                   std::span<const double> fSamples,
-                                                   std::span<const double> gSamples,
-                                                   const std::function<double(double)>& f,
-                                                   const std::function<double(double)>& g,
+                                                   std::span<const double> first_samples,
+                                                   std::span<const double> second_samples,
+                                                   const std::function<double(double)>& first,
+                                                   const std::function<double(double)>& second,
                                                    std::size_t limit = 256);
 
 }  // namespace gc::plot

@@ -15,7 +15,7 @@ namespace gc::plot {
 /// Side of the cells of the grid an implicit curve is traced on, in pixels.
 inline constexpr double kImplicitCellPixels = 6.0;
 
-/// Traces the curve F(u, v) = 0, with (u, v) the basis coordinates and @p f
+/// Traces the curve F(u, v) = 0, with (u, v) the basis coordinates and @p expression_pool
 /// the function F of x = u and y = v, as screen polylines over the canvas.
 ///
 /// Marching squares: F is evaluated at the corners of a grid of square
@@ -33,7 +33,7 @@ inline constexpr double kImplicitCellPixels = 6.0;
 /// values at its ends stay apart. Curves narrower than a cell, or touching
 /// zero without a sign change (`x^2 + y^2 = 0`, `(x - y)^2 = 0`), are not
 /// seen: the result is then empty.
-[[nodiscard]] std::vector<ScreenPolyline> traceImplicit(const math::ExpressionPool& f,
+[[nodiscard]] std::vector<ScreenPolyline> traceImplicit(const math::ExpressionPool& expression_pool,
                                                         const PlotTransform& transform,
                                                         concurrency::ThreadPool* threads = nullptr);
 

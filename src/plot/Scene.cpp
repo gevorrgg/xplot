@@ -29,15 +29,18 @@ public:
         : m_first(graph.expression_pool(0)->acquire()) {
         switch (graph.kind()) {
             case Graph::Kind::Function:
-                m_shape = functionShape(curve.pieces, [this](double u) { return m_first(u); });
+                m_shape =
+                    make_function_shape(curve.pieces, [this](double u) { return m_first(u); });
                 break;
             case Graph::Kind::Parametric:
                 m_second.emplace(graph.expression_pool(1)->acquire());
-                m_shape = parametricShape(curve.pieces, curve.parameters,
-                                          [this](double t) { return Vec2d{m_first(t), (*m_second)(t)}; });
+                m_shape = make_parametric_shape(curve.pieces, curve.parameters, [this](double t) {
+                    return Vec2d{m_first(t), (*m_second)(t)};
+                });
                 break;
             case Graph::Kind::Implicit:
-                m_shape = implicitShape(curve.pieces, [this](Vec2d p) { return m_first(p.x, p.y); });
+                m_shape = make_implicit_shape(curve.pieces,
+                                              [this](Vec2d p) { return m_first(p.x, p.y); });
                 break;
         }
     }
@@ -89,7 +92,7 @@ void Scene::resetIfTheViewChanged(const PlotTransform& transform) {
                        transform.viewport().canvas()};
     if (m_view && m_view->matches(view)) return;
     m_view = view;
-    m_grid = sampleGrid(transform);
+    m_grid = make_sample_grid(transform);
     m_curves.clear();
     m_intersectionInputs.clear();
     m_found.clear();
@@ -253,8 +256,9 @@ std::vector<Intersection> Scene::findCurveAxisCrossings(const Graph& graph, cons
     const LeasedShape curve(graph, m_curves.at(graph.id()));
     std::vector<Intersection> crossings;
     for (const int axis : {0, 1}) {
-        const std::vector<ScreenPolyline> pieces = axisPieces(axis, transform);
-        for (const Vec2d point : plot::findCurveIntersections(curve.shape(), axisShape(axis, pieces), transform)) {
+        const std::vector<ScreenPolyline> pieces = make_axis_pieces(axis, transform);
+        for (const Vec2d point : plot::findCurveIntersections(
+                 curve.shape(), make_axis_shape(axis, pieces), transform)) {
             const sf::Vector2f screen = transform.toScreen(point);
             if (!area.contains(screen)) continue;
             // A crossing at the origin is on both axes: mark it once.

@@ -25,109 +25,127 @@ constexpr double kTangentCandidate = 0.02;
 
 constexpr double kInverseGoldenRatio = 0.6180339887498949;
 
-bool isZero(double difference, double fValue, double gValue) {
-    return std::abs(difference) <= kRelativeTolerance * std::max({1.0, std::abs(fValue), std::abs(gValue)});
+bool isZero(double difference, double first_value, double second_value) {
+    return std::abs(difference) <=
+           kRelativeTolerance * std::max({1.0, std::abs(first_value), std::abs(second_value)});
 }
 
 bool haveOppositeSigns(double first, double second) { return (first < 0.0) != (second < 0.0); }
 
-/// The crossing inside [a, b], given f − g at a and b of opposite signs, if
+/// The crossing inside [left, right], given f − g of opposite signs at the endpoints, if
 /// it is a true root of f − g and not a jump.
-std::optional<double> refineCrossing(double a, double b, double differenceAtA, const Function& f, const Function& g) {
-    for (int i = 0; i < kBisectionSteps && a < b; ++i) {
-        const double mid = a + (b - a) / 2.0;
-        if (mid <= a || mid >= b) break;  // adjacent doubles
-        const double differenceAtMid = f(mid) - g(mid);
-        if (!std::isfinite(differenceAtMid)) return std::nullopt;  // undefined inside: a gap, not a crossing
-        if (differenceAtMid == 0.0) return mid;
-        if (!haveOppositeSigns(differenceAtMid, differenceAtA)) {
-            a = mid;
-            differenceAtA = differenceAtMid;
+std::optional<double> refineCrossing(double left, double right, double difference_at_left,
+                                     const Function& first, const Function& second) {
+    for (int i = 0; i < kBisectionSteps && left < right; ++i) {
+        const double middle = left + (right - left) / 2.0;
+        if (middle <= left || middle >= right) break;  // adjacent doubles
+        const double difference_at_middle = first(middle) - second(middle);
+        if (!std::isfinite(difference_at_middle))
+            return std::nullopt;  // undefined inside: a gap, not a crossing
+        if (difference_at_middle == 0.0) return middle;
+        if (!haveOppositeSigns(difference_at_middle, difference_at_left)) {
+            left = middle;
+            difference_at_left = difference_at_middle;
         } else {
-            b = mid;
+            right = middle;
         }
     }
     // Pick the end with the smaller |f − g| and check it really is a root:
     // across a jump |f − g| stays large however small the interval gets.
-    const double fAtA = f(a), gAtA = g(a), fAtB = f(b), gAtB = g(b);
-    const double u = std::abs(fAtA - gAtA) <= std::abs(fAtB - gAtB) ? a : b;
-    const double fAtU = f(u), gAtU = g(u);
-    if (!isZero(fAtU - gAtU, fAtU, gAtU) && !isZero(fAtA - gAtA, fAtA, gAtA) && !isZero(fAtB - gAtB, fAtB, gAtB)) {
+    const double first_at_left = first(left), second_at_left = second(left),
+                 first_at_right = first(right), second_at_right = second(right);
+    const double root =
+        std::abs(first_at_left - second_at_left) <= std::abs(first_at_right - second_at_right)
+            ? left
+            : right;
+    const double first_at_root = first(root), second_at_root = second(root);
+    if (!isZero(first_at_root - second_at_root, first_at_root, second_at_root) &&
+        !isZero(first_at_left - second_at_left, first_at_left, second_at_left) &&
+        !isZero(first_at_right - second_at_right, first_at_right, second_at_right)) {
         return std::nullopt;
     }
-    return u;
+    return root;
 }
 
 /// Where f − g becomes defined between @p outside (undefined) and @p inside
 /// (defined) — the edge of a domain, like x = 0 for sqrt(x) — if the curves
 /// meet exactly there. Such a point is no sign change, so the crossing
 /// search cannot see it.
-std::optional<double> refineDomainEdge(double outside, double inside, const Function& f, const Function& g) {
+std::optional<double> refineDomainEdge(double outside, double inside, const Function& first,
+                                       const Function& second) {
     for (int i = 0; i < kBisectionSteps; ++i) {
-        const double mid = outside + (inside - outside) / 2.0;
-        if (mid == outside || mid == inside) break;
-        if (std::isfinite(f(mid) - g(mid))) {
-            inside = mid;
+        const double middle = outside + (inside - outside) / 2.0;
+        if (middle == outside || middle == inside) break;
+        if (std::isfinite(first(middle) - second(middle))) {
+            inside = middle;
         } else {
-            outside = mid;
+            outside = middle;
         }
     }
-    const double fAtEdge = f(inside), gAtEdge = g(inside);
-    if (!isZero(fAtEdge - gAtEdge, fAtEdge, gAtEdge)) return std::nullopt;
+    const double first_at_edge = first(inside), second_at_edge = second(inside);
+    if (!isZero(first_at_edge - second_at_edge, first_at_edge, second_at_edge)) return std::nullopt;
     return inside;
 }
 
-/// The point of [a, b] where |f − g| is smallest, if f − g reaches zero
+/// The point of [left, right] where |f − g| is smallest, if f − g reaches zero
 /// there. Golden-section search.
-std::optional<double> refineTangent(double a, double b, const Function& f, const Function& g) {
-    const auto distanceAt = [&](double u) {
-        const double difference = f(u) - g(u);
+std::optional<double> refineTangent(double left, double right, const Function& first,
+                                    const Function& second) {
+    const auto distanceAt = [&](double root) {
+        const double difference = first(root) - second(root);
         return std::isfinite(difference) ? std::abs(difference) : HUGE_VAL;
     };
-    double lower = b - kInverseGoldenRatio * (b - a);
-    double upper = a + kInverseGoldenRatio * (b - a);
+    double lower = right - kInverseGoldenRatio * (right - left);
+    double upper = left + kInverseGoldenRatio * (right - left);
     double distanceAtLower = distanceAt(lower), distanceAtUpper = distanceAt(upper);
-    for (int i = 0; i < kGoldenSteps && b - a > 0.0; ++i) {
+    for (int i = 0; i < kGoldenSteps && right - left > 0.0; ++i) {
         if (distanceAtLower < distanceAtUpper) {
-            b = upper;
+            right = upper;
             upper = lower;
             distanceAtUpper = distanceAtLower;
-            lower = b - kInverseGoldenRatio * (b - a);
+            lower = right - kInverseGoldenRatio * (right - left);
             distanceAtLower = distanceAt(lower);
         } else {
-            a = lower;
+            left = lower;
             lower = upper;
             distanceAtLower = distanceAtUpper;
-            upper = a + kInverseGoldenRatio * (b - a);
+            upper = left + kInverseGoldenRatio * (right - left);
             distanceAtUpper = distanceAt(upper);
         }
     }
-    const double u = distanceAtLower < distanceAtUpper ? lower : upper;
-    const double fAtU = f(u), gAtU = g(u);
+    const double root = distanceAtLower < distanceAtUpper ? lower : upper;
+    const double first_at_root = first(root), second_at_root = second(root);
     // A tangent's |f − g| falls quadratically, so the search lands at about
     // √ε relative error in u and ε in the difference.
-    if (!std::isfinite(fAtU) || !std::isfinite(gAtU) || !isZero(fAtU - gAtU, fAtU, gAtU)) return std::nullopt;
-    return u;
+    if (!std::isfinite(first_at_root) || !std::isfinite(second_at_root) ||
+        !isZero(first_at_root - second_at_root, first_at_root, second_at_root))
+        return std::nullopt;
+    return root;
 }
 
 /// One scan of the samples for the points where f and g meet.
 class IntersectionSearch {
 public:
-    IntersectionSearch(const SampleGrid& grid, std::span<const double> fSamples, std::span<const double> gSamples,
-                       const Function& f, const Function& g)
+    IntersectionSearch(const SampleGrid& grid, std::span<const double> first_samples,
+                       std::span<const double> second_samples, const Function& first,
+                       const Function& second)
         : m_grid(grid),
-          m_fSamples(fSamples),
-          m_gSamples(gSamples),
-          m_f(f),
-          m_g(g),
-          m_count(std::min({grid.count, fSamples.size(), gSamples.size()})),
-          m_differences(m_count) {
-        for (std::size_t n = 0; n < m_count; ++n) m_differences[n] = fSamples[n] - gSamples[n];
+          m_first_samples(first_samples),
+          m_second_samples(second_samples),
+          m_first(first),
+          m_second(second),
+          m_sample_count(std::min({grid.count, first_samples.size(), second_samples.size()})),
+          m_differences(m_sample_count) {
+        for (std::size_t sample_index = 0; sample_index < m_sample_count; ++sample_index)
+            m_differences[sample_index] =
+                first_samples[sample_index] - second_samples[sample_index];
     }
 
     /// Looks at every sample in order, until @p limit points are found.
-    void run(std::size_t limit) {
-        for (std::size_t n = 0; n < m_count && m_roots.size() < limit; ++n) examineSample(n);
+    void find_roots(std::size_t limit) {
+        for (std::size_t sample_index = 0; sample_index < m_sample_count && m_roots.size() < limit;
+             ++sample_index)
+            examineSample(sample_index);
     }
 
     /// The points found, ordered by u; those where f is undefined dropped.
@@ -135,98 +153,114 @@ public:
         std::vector<Vec2d> result;
         result.reserve(m_roots.size());
         for (const double u : m_roots) {
-            const double v = m_f(u);
+            const double v = m_first(u);
             if (std::isfinite(v)) result.push_back({u, v});
         }
         return result;
     }
 
 private:
-    /// The kinds of meeting points, looked for at sample @p n and up to the
+    /// The kinds of meeting points, looked for at sample @p sample_index and up to the
     /// next, in this order. They are found sample by sample, not kind by
     /// kind, so the roots stay ordered by u.
-    void examineSample(std::size_t n) {
-        if (!isDefined(n)) return;
-        addDomainEdgeMeetings(n);
-        if (m_differences[n] == 0.0) {
-            addExactZero(n);
+    void examineSample(std::size_t sample_index) {
+        if (!isDefined(sample_index)) return;
+        addDomainEdgeMeetings(sample_index);
+        if (m_differences[sample_index] == 0.0) {
+            addExactZero(sample_index);
             return;
         }
-        if (hasSignChangeAfter(n)) {
-            addCrossingAfter(n);
+        if (hasSignChangeAfter(sample_index)) {
+            addCrossingAfter(sample_index);
             return;
         }
-        if (isTangentCandidate(n)) addTangentPoint(n);
+        if (isTangentCandidate(sample_index)) addTangentPoint(sample_index);
     }
 
-    [[nodiscard]] bool isDefined(std::size_t n) const { return std::isfinite(m_differences[n]); }
+    [[nodiscard]] bool isDefined(std::size_t sample_index) const {
+        return std::isfinite(m_differences[sample_index]);
+    }
 
-    void add(double u) {
+    void add_root(double u) {
         // The same point can be found from two neighbouring intervals.
         if (m_roots.empty() || u - m_roots.back() > m_grid.step / 2.0) m_roots.push_back(u);
     }
 
     /// Where a domain starts or ends, the curves may meet on its edge.
-    void addDomainEdgeMeetings(std::size_t n) {
-        if (n > 0 && !isDefined(n - 1)) {
-            if (const auto u = refineDomainEdge(m_grid.u(n - 1), m_grid.u(n), m_f, m_g)) add(*u);
+    void addDomainEdgeMeetings(std::size_t sample_index) {
+        if (sample_index > 0 && !isDefined(sample_index - 1)) {
+            if (const auto u = refineDomainEdge(m_grid.u(sample_index - 1), m_grid.u(sample_index),
+                                                m_first, m_second))
+                add_root(*u);
         }
-        if (n + 1 < m_count && !isDefined(n + 1)) {
-            if (const auto u = refineDomainEdge(m_grid.u(n + 1), m_grid.u(n), m_f, m_g)) add(*u);
+        if (sample_index + 1 < m_sample_count && !isDefined(sample_index + 1)) {
+            if (const auto u = refineDomainEdge(m_grid.u(sample_index + 1), m_grid.u(sample_index),
+                                                m_first, m_second))
+                add_root(*u);
         }
     }
 
     /// An exact zero at a sample: a root, unless the curves coincide around
     /// it (then no point is isolated).
-    void addExactZero(std::size_t n) {
-        const bool zeroBefore = n > 0 && m_differences[n - 1] == 0.0;
-        const bool zeroAfter = n + 1 < m_count && m_differences[n + 1] == 0.0;
-        if (!zeroBefore && !zeroAfter) add(m_grid.u(n));
+    void addExactZero(std::size_t sample_index) {
+        const bool is_zero_before = sample_index > 0 && m_differences[sample_index - 1] == 0.0;
+        const bool is_zero_after =
+            sample_index + 1 < m_sample_count && m_differences[sample_index + 1] == 0.0;
+        if (!is_zero_before && !is_zero_after) add_root(m_grid.u(sample_index));
     }
 
-    [[nodiscard]] bool hasSignChangeAfter(std::size_t n) const {
-        return n + 1 < m_count && isDefined(n + 1) && m_differences[n + 1] != 0.0 &&
-               haveOppositeSigns(m_differences[n], m_differences[n + 1]);
+    [[nodiscard]] bool hasSignChangeAfter(std::size_t sample_index) const {
+        return sample_index + 1 < m_sample_count && isDefined(sample_index + 1) &&
+               m_differences[sample_index + 1] != 0.0 &&
+               haveOppositeSigns(m_differences[sample_index], m_differences[sample_index + 1]);
     }
 
-    void addCrossingAfter(std::size_t n) {
-        if (const auto u = refineCrossing(m_grid.u(n), m_grid.u(n + 1), m_differences[n], m_f, m_g)) add(*u);
+    void addCrossingAfter(std::size_t sample_index) {
+        if (const auto u = refineCrossing(m_grid.u(sample_index), m_grid.u(sample_index + 1),
+                                          m_differences[sample_index], m_first, m_second))
+            add_root(*u);
     }
 
-    /// |f − g| has a local minimum at sample @p n without changing sign,
+    /// |f − g| has a local minimum at sample @p sample_index without changing sign,
     /// and it is small compared to how fast f changes.
-    [[nodiscard]] bool isTangentCandidate(std::size_t n) const {
-        if (n == 0 || n + 1 >= m_count || !isDefined(n - 1) || !isDefined(n + 1)) return false;
-        const double before = m_differences[n - 1], here = m_differences[n], after = m_differences[n + 1];
-        const double distance = std::abs(here);
+    [[nodiscard]] bool isTangentCandidate(std::size_t sample_index) const {
+        if (sample_index == 0 || sample_index + 1 >= m_sample_count ||
+            !isDefined(sample_index - 1) || !isDefined(sample_index + 1))
+            return false;
+        const double before = m_differences[sample_index - 1],
+                     current = m_differences[sample_index], after = m_differences[sample_index + 1];
+        const double distance = std::abs(current);
         if (distance > std::abs(before) || distance > std::abs(after)) return false;
-        if (haveOppositeSigns(before, here) || haveOppositeSigns(after, here)) return false;
-        const double slope = std::max(std::abs(after - here), std::abs(here - before));
-        const double scale = std::max({std::abs(m_fSamples[n]), std::abs(m_gSamples[n]), 1.0});
+        if (haveOppositeSigns(before, current) || haveOppositeSigns(after, current)) return false;
+        const double slope = std::max(std::abs(after - current), std::abs(current - before));
+        const double scale = std::max({std::abs(m_first_samples[sample_index]),
+                                       std::abs(m_second_samples[sample_index]), 1.0});
         return distance <= std::max(slope, kTangentCandidate * scale * m_grid.step);
     }
 
-    void addTangentPoint(std::size_t n) {
-        if (const auto u = refineTangent(m_grid.u(n - 1), m_grid.u(n + 1), m_f, m_g)) add(*u);
+    void addTangentPoint(std::size_t sample_index) {
+        if (const auto u = refineTangent(m_grid.u(sample_index - 1), m_grid.u(sample_index + 1),
+                                         m_first, m_second))
+            add_root(*u);
     }
 
     const SampleGrid& m_grid;
-    std::span<const double> m_fSamples;
-    std::span<const double> m_gSamples;
-    const Function& m_f;
-    const Function& m_g;
-    std::size_t m_count;
+    std::span<const double> m_first_samples;
+    std::span<const double> m_second_samples;
+    const Function& m_first;
+    const Function& m_second;
+    std::size_t m_sample_count;
     std::vector<double> m_differences;  ///< f − g at every sample
     std::vector<double> m_roots;        ///< u of the points found, ascending
 };
 
 }  // namespace
 
-std::vector<Vec2d> findIntersections(const SampleGrid& grid, std::span<const double> fSamples,
-                                     std::span<const double> gSamples, const Function& f, const Function& g,
-                                     std::size_t limit) {
-    IntersectionSearch search(grid, fSamples, gSamples, f, g);
-    search.run(limit);
+std::vector<Vec2d> findIntersections(const SampleGrid& grid, std::span<const double> first_samples,
+                                     std::span<const double> second_samples, const Function& first,
+                                     const Function& second, std::size_t limit) {
+    IntersectionSearch search(grid, first_samples, second_samples, first, second);
+    search.find_roots(limit);
     return search.points();
 }
 
