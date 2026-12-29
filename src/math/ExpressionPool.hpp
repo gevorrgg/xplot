@@ -56,7 +56,7 @@ public:
 
     /// Sets the parameter values (in the order of Expression::parameters())
     /// that copies acquired from now on use.
-    void setParameters(std::span<const double> values);
+    void setParameters(std::span<const double> parameter_values);
 
 private:
     void release(std::unique_ptr<Expression> expression) const;
@@ -64,7 +64,7 @@ private:
     mutable std::mutex m_mutex;
     std::vector<double> m_parameters;
     Expression m_prototype;  ///< only cloned, under the mutex
-    mutable std::vector<std::unique_ptr<Expression>> m_idle;
+    mutable std::vector<std::unique_ptr<Expression>> m_free_expressions;
 };
 
 }  // namespace gc::math

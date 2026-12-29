@@ -15,34 +15,34 @@ constexpr std::string_view kDot = "·";        // ·
 constexpr std::string_view kThinSpace = " ";  //
 
 /// Encodes a Unicode code point as UTF-8.
-std::string utf8(char32_t cp) {
-    std::string out;
-    if (cp < 0x80) {
-        out += static_cast<char>(cp);
-    } else if (cp < 0x800) {
-        out += static_cast<char>(0xC0 | (cp >> 6));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
-    } else if (cp < 0x10000) {
-        out += static_cast<char>(0xE0 | (cp >> 12));
-        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
+std::string to_utf8(char32_t code_point) {
+    std::string utf8_text;
+    if (code_point < 0x80) {
+        utf8_text += static_cast<char>(code_point);
+    } else if (code_point < 0x800) {
+        utf8_text += static_cast<char>(0xC0 | (code_point >> 6));
+        utf8_text += static_cast<char>(0x80 | (code_point & 0x3F));
+    } else if (code_point < 0x10000) {
+        utf8_text += static_cast<char>(0xE0 | (code_point >> 12));
+        utf8_text += static_cast<char>(0x80 | ((code_point >> 6) & 0x3F));
+        utf8_text += static_cast<char>(0x80 | (code_point & 0x3F));
     } else {
-        out += static_cast<char>(0xF0 | (cp >> 18));
-        out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (cp & 0x3F));
+        utf8_text += static_cast<char>(0xF0 | (code_point >> 18));
+        utf8_text += static_cast<char>(0x80 | ((code_point >> 12) & 0x3F));
+        utf8_text += static_cast<char>(0x80 | ((code_point >> 6) & 0x3F));
+        utf8_text += static_cast<char>(0x80 | (code_point & 0x3F));
     }
-    return out;
+    return utf8_text;
 }
 
-std::optional<char32_t> superscriptOf(char c) {
-    switch (c) {
+std::optional<char32_t> find_superscript(char character) {
+    switch (character) {
         case '0': return U'⁰';
         case '1': return U'¹';
         case '2': return U'²';
         case '3': return U'³';
         case '4': case '5': case '6': case '7': case '8': case '9':
-            return static_cast<char32_t>(U'⁴' + (c - '4'));
+            return static_cast<char32_t>(U'⁴' + (character - '4'));
         case '+': return U'⁺';
         case '-': return U'⁻';
         case '=': return U'⁼';
@@ -55,27 +55,27 @@ std::optional<char32_t> superscriptOf(char c) {
     }
 }
 
-std::string_view binaryOperatorGlyph(std::string_view op) {
-    if (op == "+") return " + ";
-    if (op == "-") return " − ";
-    if (op == "*") return kDot;
-    if (op == "/") return "/";
-    if (op == "<=") return " ≤ ";
-    if (op == ">=") return " ≥ ";
-    if (op == "!=") return " ≠ ";
-    if (op == "==") return " = ";
-    if (op == "<") return " < ";
-    if (op == ">") return " > ";
-    if (op == "&&") return " ∧ ";
-    if (op == "||") return " ∨ ";
-    if (op == "?") return " ? ";
-    if (op == ":") return " : ";
-    if (op == "!") return "¬";
-    return op;
+std::string_view format_operator(std::string_view symbol) {
+    if (symbol == "+") return " + ";
+    if (symbol == "-") return " − ";
+    if (symbol == "*") return kDot;
+    if (symbol == "/") return "/";
+    if (symbol == "<=") return " ≤ ";
+    if (symbol == ">=") return " ≥ ";
+    if (symbol == "!=") return " ≠ ";
+    if (symbol == "==") return " = ";
+    if (symbol == "<") return " < ";
+    if (symbol == ">") return " > ";
+    if (symbol == "&&") return " ∧ ";
+    if (symbol == "||") return " ∨ ";
+    if (symbol == "?") return " ? ";
+    if (symbol == ":") return " : ";
+    if (symbol == "!") return "¬";
+    return symbol;
 }
 
 /// Display names of functions; anything not listed is shown as typed.
-std::string_view functionGlyph(std::string_view name) {
+std::string_view format_function_name(std::string_view name) {
     if (name == "sqrt") return "√";   // √
     if (name == "cbrt") return "∛";   // ∛
     if (name == "log" || name == "ln") return "ln";
@@ -86,15 +86,15 @@ std::string_view functionGlyph(std::string_view name) {
 
 std::optional<std::string> toSubscript(std::string_view digits) {
     if (digits.empty()) return std::nullopt;
-    std::string out;
-    for (const char c : digits) {
-        if (c < '0' || c > '9') return std::nullopt;
-        out += utf8(U'₀' + static_cast<char32_t>(c - '0'));
+    std::string subscript;
+    for (const char character : digits) {
+        if (character < '0' || character > '9') return std::nullopt;
+        subscript += to_utf8(U'₀' + static_cast<char32_t>(character - '0'));
     }
-    return out;
+    return subscript;
 }
 
-std::string valueGlyph(std::string_view name) {
+std::string format_name(std::string_view name) {
     if (name == "pi") return "π";   // π
     if (name == "tau") return "τ";  // τ
     // A parameter with a subscript: a1 and a_1 → 𝑎₁; other subscripts stay
@@ -108,17 +108,18 @@ std::string valueGlyph(std::string_view name) {
     return toMathItalic(name);
 }
 
-/// Index of the `)` matching the `(` at @p open, or std::nullopt.
-std::optional<std::size_t> matchingParen(std::span<const Token> tokens, std::size_t open) {
+/// Index of the `)` matching the `(` at @p open_position, or std::nullopt.
+std::optional<std::size_t> find_closing_paren(std::span<const Token> tokens,
+                                              std::size_t open_position) {
     int depth = 0;
-    for (std::size_t i = open; i < tokens.size(); ++i) {
+    for (std::size_t i = open_position; i < tokens.size(); ++i) {
         if (tokens[i].kind == TokenKind::LeftParen) ++depth;
         if (tokens[i].kind == TokenKind::RightParen && --depth == 0) return i;
     }
     return std::nullopt;
 }
 
-bool isAtom(const Token& token) {
+bool is_single_operand(const Token& token) {
     return token.kind == TokenKind::Number ||
            (token.kind == TokenKind::Identifier &&
             (math::is_variable(token.text) || math::is_constant(token.text) ||
@@ -126,212 +127,242 @@ bool isAtom(const Token& token) {
 }
 
 /// Walks the token list once and builds the pretty string.
-class Printer {
+class FormulaPrinter {
 public:
-    explicit Printer(std::span<const Token> tokens) : m_tokens(tokens) {}
+    explicit FormulaPrinter(std::span<const Token> tokens) : m_tokens(tokens) {}
 
-    std::string run() {
-        while (m_pos < m_tokens.size()) step();
-        return std::move(m_out);
+    std::string print_formula() {
+        while (m_position < m_tokens.size()) print_token();
+        return std::move(m_output);
     }
 
 private:
     /// What was printed last; decides unary minus and spacing.
-    enum class Last { Nothing, Operand, Operator, OpenParen };
+    enum class Previous { Nothing, Operand, Operator, OpenParen };
 
-    const Token& at(std::size_t i) const { return m_tokens[i]; }
-    bool has(std::size_t i) const { return i < m_tokens.size(); }
+    const Token& token_at(std::size_t i) const { return m_tokens[i]; }
+    bool has_token(std::size_t i) const { return i < m_tokens.size(); }
 
-    void step() {
-        const Token& token = at(m_pos);
+    void print_token() {
+        const Token& token = token_at(m_position);
         switch (token.kind) {
-            case TokenKind::Number: emitOperand(token.text); break;
-            case TokenKind::Identifier: identifier(token); break;
-            case TokenKind::LeftParen: openParen(")"); break;
-            case TokenKind::RightParen: closeParen(); break;
-            case TokenKind::Comma: emit(", ", Last::OpenParen); break;
-            case TokenKind::Operator: op(token.text); break;
-            case TokenKind::Unknown: emitOperand(token.text); break;
+            case TokenKind::Number:
+                append_operand(token.text);
+                break;
+            case TokenKind::Identifier:
+                print_name(token);
+                break;
+            case TokenKind::LeftParen:
+                print_open_paren(")");
+                break;
+            case TokenKind::RightParen:
+                print_close_paren();
+                break;
+            case TokenKind::Comma:
+                append(", ", Previous::OpenParen);
+                break;
+            case TokenKind::Operator:
+                print_operator(token.text);
+                break;
+            case TokenKind::Unknown:
+                append_operand(token.text);
+                break;
         }
-        ++m_pos;
+        ++m_position;
     }
 
-    void identifier(const Token& token) {
-        const bool isCall = has(m_pos + 1) && at(m_pos + 1).kind == TokenKind::LeftParen &&
+    void print_name(const Token& token) {
+        const bool isCall = has_token(m_position + 1) &&
+                            token_at(m_position + 1).kind == TokenKind::LeftParen &&
                             !math::is_variable(token.text) && !math::is_constant(token.text) &&
                             !math::is_parameter(token.text);
         if (!isCall) {
-            emitOperand(valueGlyph(token.text));
+            append_operand(format_name(token.text));
             return;
         }
 
-        if (m_last == Last::Operand) m_out += kThinSpace;  // 2 sin(x)
+        if (m_previous == Previous::Operand) m_output += kThinSpace;  // 2 sin(x)
 
         if (token.text == "abs") {
-            ++m_pos;  // the call's "(" becomes "|"
-            m_out += "|";
-            m_closers.push_back("|");
-            m_last = Last::OpenParen;
+            ++m_position;  // the call's "(" becomes "|"
+            m_output += "|";
+            m_closing_texts.push_back("|");
+            m_previous = Previous::OpenParen;
             return;
         }
 
-        m_out += functionGlyph(token.text);
-        m_last = Last::Operator;
+        m_output += format_function_name(token.text);
+        m_previous = Previous::Operator;
 
         const bool isRoot = token.text == "sqrt" || token.text == "cbrt";
         if (!isRoot) return;
 
         // √x instead of √(x) when the argument is a single symbol.
-        if (has(m_pos + 3) && isAtom(at(m_pos + 2)) && at(m_pos + 3).kind == TokenKind::RightParen) {
-            emitOperand(valueGlyph(at(m_pos + 2).text));
-            m_pos += 3;
+        if (has_token(m_position + 3) && is_single_operand(token_at(m_position + 2)) &&
+            token_at(m_position + 3).kind == TokenKind::RightParen) {
+            append_operand(format_name(token_at(m_position + 2).text));
+            m_position += 3;
             return;
         }
 
         // √|x| instead of √(|x|): the bars already group the argument.
-        if (has(m_pos + 3) && at(m_pos + 2).text == "abs") {
-            const auto rootClose = matchingParen(m_tokens, m_pos + 1);
-            const auto absClose = matchingParen(m_tokens, m_pos + 3);
-            if (rootClose && absClose && *absClose + 1 == *rootClose) {
-                ++m_pos;                   // skip the root's "("
-                m_closers.emplace_back();  // ...and print nothing for its ")"
+        if (has_token(m_position + 3) && token_at(m_position + 2).text == "abs") {
+            const auto closing_root_paren = find_closing_paren(m_tokens, m_position + 1);
+            const auto closing_abs_paren = find_closing_paren(m_tokens, m_position + 3);
+            if (closing_root_paren && closing_abs_paren &&
+                *closing_abs_paren + 1 == *closing_root_paren) {
+                ++m_position;                    // skip the root's "("
+                m_closing_texts.emplace_back();  // ...and print nothing for its ")"
             }
         }
     }
 
-    void openParen(std::string closer) {
-        m_out += "(";
-        m_closers.push_back(std::move(closer));
-        m_last = Last::OpenParen;
+    void print_open_paren(std::string closing_text) {
+        m_output += "(";
+        m_closing_texts.push_back(std::move(closing_text));
+        m_previous = Previous::OpenParen;
     }
 
-    void closeParen() {
-        if (m_closers.empty()) {
-            m_out += ")";
+    void print_close_paren() {
+        if (m_closing_texts.empty()) {
+            m_output += ")";
         } else {
-            m_out += m_closers.back();
-            m_closers.pop_back();
+            m_output += m_closing_texts.back();
+            m_closing_texts.pop_back();
         }
-        m_last = Last::Operand;
+        m_previous = Previous::Operand;
     }
 
-    void op(std::string_view text) {
-        const bool unary = m_last != Last::Operand;
+    void print_operator(std::string_view symbol) {
+        const bool is_unary = m_previous != Previous::Operand;
 
-        if (text == "^" && !isInPowerChain() && trySuperscript()) return;
+        if (symbol == "^" && !isInPowerChain() && try_print_superscript()) return;
 
-        if (unary && (text == "-" || text == "+")) {
-            emit(text == "-" ? kMinus : "+", Last::Operator);
+        if (is_unary && (symbol == "-" || symbol == "+")) {
+            append(symbol == "-" ? kMinus : "+", Previous::Operator);
             return;
         }
 
         // 2*x → 2x,  2*(x+1) → 2(x+1)
-        if (text == "*" && m_pos > 0 && at(m_pos - 1).kind == TokenKind::Number && has(m_pos + 1) &&
-            (at(m_pos + 1).kind == TokenKind::Identifier || at(m_pos + 1).kind == TokenKind::LeftParen)) {
-            return;  // keep m_last == Operand so a following function gets a thin space
+        if (symbol == "*" && m_position > 0 && token_at(m_position - 1).kind == TokenKind::Number &&
+            has_token(m_position + 1) &&
+            (token_at(m_position + 1).kind == TokenKind::Identifier ||
+             token_at(m_position + 1).kind == TokenKind::LeftParen)) {
+            return;  // keep m_previous == Previous::Operand so a following function gets a thin
+                     // space
         }
 
-        emit(binaryOperatorGlyph(text), Last::Operator);
+        append(format_operator(symbol), Previous::Operator);
     }
 
     /// Index of the last token of the exponent after the `^` at @p caret:
     /// a group `(…)`, a call `sin(…)`, a signed atom `-2` or one token.
-    std::optional<std::size_t> exponentEnd(std::size_t caret) const {
-        const std::size_t first = caret + 1;
-        if (!has(first)) return std::nullopt;
-        if (at(first).kind == TokenKind::LeftParen) return matchingParen(m_tokens, first);
-        if (at(first).text == "-" || at(first).text == "+") return has(first + 1) ? std::optional(first + 1) : std::nullopt;
-        if (at(first).kind == TokenKind::Identifier && has(first + 1) && at(first + 1).kind == TokenKind::LeftParen) {
-            return matchingParen(m_tokens, first + 1);
+    std::optional<std::size_t> find_exponent_end(std::size_t caret) const {
+        const std::size_t exponent_start = caret + 1;
+        if (!has_token(exponent_start)) return std::nullopt;
+        if (token_at(exponent_start).kind == TokenKind::LeftParen)
+            return find_closing_paren(m_tokens, exponent_start);
+        if (token_at(exponent_start).text == "-" || token_at(exponent_start).text == "+")
+            return has_token(exponent_start + 1) ? std::optional(exponent_start + 1) : std::nullopt;
+        if (token_at(exponent_start).kind == TokenKind::Identifier &&
+            has_token(exponent_start + 1) &&
+            token_at(exponent_start + 1).kind == TokenKind::LeftParen) {
+            return find_closing_paren(m_tokens, exponent_start + 1);
         }
-        return first;
+        return exponent_start;
     }
 
-    /// True if the `^` at m_pos is one of a chain `a^b^c`, which is
+    /// True if the `^` at m_position is one of a chain `a^b^c`, which is
     /// a^(b^c). Printed as superscripts, `x^2^3` would read x²³ — x to the
     /// 23rd — so every `^` of the chain is printed as typed.
     bool isInPowerChain() {
-        if (m_plainCaretsUntil && m_pos <= *m_plainCaretsUntil) return true;
-        std::size_t caret = m_pos;
-        bool chained = false;
-        while (const auto end = exponentEnd(caret)) {
-            if (!has(*end + 1) || at(*end + 1).text != "^") break;
-            caret = *end + 1;
-            chained = true;
+        if (m_last_chain_caret && m_position <= *m_last_chain_caret) return true;
+        std::size_t caret = m_position;
+        bool is_chain = false;
+        while (const auto exponent_end = find_exponent_end(caret)) {
+            if (!has_token(*exponent_end + 1) || token_at(*exponent_end + 1).text != "^") break;
+            caret = *exponent_end + 1;
+            is_chain = true;
         }
-        if (chained) m_plainCaretsUntil = caret;
-        return chained;
+        if (is_chain) m_last_chain_caret = caret;
+        return is_chain;
     }
 
-    /// Handles the exponent after `^` at m_pos. On success prints it as
+    /// Handles the exponent after `^` at m_position. On success prints it as
     /// superscript, advances past it and returns true.
-    bool trySuperscript() {
-        std::size_t first = m_pos + 1;
-        std::size_t last = first;  // inclusive
-        if (!has(first)) return false;
+    bool try_print_superscript() {
+        std::size_t exponent_start = m_position + 1;
+        std::size_t exponent_end = exponent_start;  // inclusive
+        if (!has_token(exponent_start)) return false;
 
-        if (at(first).kind == TokenKind::LeftParen) {
-            const auto close = matchingParen(m_tokens, first);
-            if (!close || *close == first + 1) return false;
-            ++first;
-            last = *close - 1;
-        } else if (at(first).text == "-" || at(first).text == "+") {
-            if (!has(first + 1) || !isAtom(at(first + 1))) return false;
-            last = first + 1;
-        } else if (!isAtom(at(first))) {
+        if (token_at(exponent_start).kind == TokenKind::LeftParen) {
+            const auto closing_paren = find_closing_paren(m_tokens, exponent_start);
+            if (!closing_paren || *closing_paren == exponent_start + 1) return false;
+            ++exponent_start;
+            exponent_end = *closing_paren - 1;
+        } else if (token_at(exponent_start).text == "-" || token_at(exponent_start).text == "+") {
+            if (!has_token(exponent_start + 1) || !is_single_operand(token_at(exponent_start + 1)))
+                return false;
+            exponent_end = exponent_start + 1;
+        } else if (!is_single_operand(token_at(exponent_start))) {
             return false;
         }
 
-        std::string raw;
-        for (std::size_t i = first; i <= last; ++i) raw += at(i).text;
+        std::string exponent_text;
+        for (std::size_t i = exponent_start; i <= exponent_end; ++i)
+            exponent_text += token_at(i).text;
 
-        const auto superscript = toSuperscript(raw);
+        const auto superscript = toSuperscript(exponent_text);
         if (!superscript) return false;
 
-        m_out += *superscript;
-        m_last = Last::Operand;
-        m_pos = (at(m_pos + 1).kind == TokenKind::LeftParen) ? last + 1 : last;
+        m_output += *superscript;
+        m_previous = Previous::Operand;
+        m_position = (token_at(m_position + 1).kind == TokenKind::LeftParen) ? exponent_end + 1
+                                                                             : exponent_end;
         return true;
     }
 
-    void emitOperand(std::string_view text) { emit(text, Last::Operand); }
+    void append_operand(std::string_view text) { append(text, Previous::Operand); }
 
-    void emit(std::string_view text, Last kind) {
-        m_out += text;
-        m_last = kind;
+    void append(std::string_view text, Previous appended) {
+        m_output += text;
+        m_previous = appended;
     }
 
     std::span<const Token> m_tokens;
-    std::size_t m_pos = 0;
-    std::string m_out;
-    std::vector<std::string> m_closers;  ///< what each open "(" prints when closed
-    Last m_last = Last::Nothing;
-    std::optional<std::size_t> m_plainCaretsUntil;  ///< the last `^` of a chain being printed as typed
+    std::size_t m_position = 0;
+    std::string m_output;
+    std::vector<std::string> m_closing_texts;  ///< what each open "(" prints when closed
+    Previous m_previous = Previous::Nothing;
+    std::optional<std::size_t>
+        m_last_chain_caret;  ///< the last `^` of a chain being printed as typed
 };
 
 }  // namespace
 
 std::string toPrettyMath(std::string_view source) {
     const std::vector<Token> tokens = tokenize(stripDefinitionPrefix(source));
-    return Printer(tokens).run();
+    return FormulaPrinter(tokens).print_formula();
 }
 
 std::optional<std::string> toSuperscript(std::string_view text) {
-    std::string out;
-    for (const char c : text) {
-        const auto cp = superscriptOf(c);
-        if (!cp) return std::nullopt;
-        out += utf8(*cp);
+    std::string superscript;
+    for (const char character : text) {
+        const auto code_point = find_superscript(character);
+        if (!code_point) return std::nullopt;
+        superscript += to_utf8(*code_point);
     }
-    return out;
+    return superscript;
 }
 
 std::string toMathItalic(std::string_view name) {
     if (name.size() != 1) return std::string(name);
-    const char c = name[0];
-    if (c == 'h') return utf8(U'ℎ');  // the italic h lives in Letterlike Symbols
-    if (c >= 'a' && c <= 'z') return utf8(U'\U0001D44E' + static_cast<char32_t>(c - 'a'));
-    if (c >= 'A' && c <= 'Z') return utf8(U'\U0001D434' + static_cast<char32_t>(c - 'A'));
+    const char character = name[0];
+    if (character == 'h') return to_utf8(U'ℎ');  // the italic h lives in Letterlike Symbols
+    if (character >= 'a' && character <= 'z')
+        return to_utf8(U'\U0001D44E' + static_cast<char32_t>(character - 'a'));
+    if (character >= 'A' && character <= 'Z')
+        return to_utf8(U'\U0001D434' + static_cast<char32_t>(character - 'A'));
     return std::string(name);
 }
 

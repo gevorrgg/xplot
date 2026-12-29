@@ -237,7 +237,7 @@ without a direction, and SFML reports none on Linux, so there the zoom is
 always uniform.
 
 **Smooth zoom.** The mouse wheel changes the *target* scale, and
-`Viewport::update(dt)` moves the current scale towards it exponentially in log
+`Viewport::update(elapsed_seconds)` moves the current scale towards it exponentially in log
 space every frame. This is independent of the frame rate, and the point under the
 cursor stays put.
 
@@ -522,7 +522,7 @@ One frame:
    animations advanced by it would move in uneven steps. The average of the
    last six frames is used instead (capped at 0.1 s after a stall; started
    anew after a pause, so that animations do not jump).
-   `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
+   `ImGui::SFML::Update()`, `Viewport::update(elapsed_seconds)`, `AnimatedBasis::update(elapsed_seconds)`
    and `Parameters::animate(elapsed_seconds)`; `Parameters::sync_with_graphs()` hands the values to the
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
@@ -574,8 +574,8 @@ them individually.
 
 ## How to add…
 
-- **A new function** — `registerExtensions()` in `math/Expression.cpp`, optionally
-  a glyph in `functionGlyph()` in `math/Formatter.cpp`, and a line in the help
+- **A new function** — `define_constants_and_functions()` in `math/Expression.cpp`, optionally
+  a glyph in `format_function_name()` in `math/Formatter.cpp`, and a line in the help
   table `kSyntax` in `ui/sidebar/SyntaxHelp.cpp`.
 - **A new constant** — the same places plus `math::is_constant()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.

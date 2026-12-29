@@ -65,7 +65,7 @@ public:
     /// Value of parameter @p index (an index into parameters()).
     [[nodiscard]] double parameter(std::size_t index) const;
     /// Gives parameter @p index (an index into parameters()) a new value.
-    void setParameter(std::size_t index, double value);
+    void setParameter(std::size_t index, double parameter_value);
 
 private:
     struct Impl;

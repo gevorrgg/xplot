@@ -18,15 +18,29 @@ namespace {
 
 // --- Extra functions registered with muparser ------------------------------
 
-double cot(double v) { return 1.0 / std::tan(v); }
-double sec(double v) { return 1.0 / std::cos(v); }
-double csc(double v) { return 1.0 / std::sin(v); }
-double cbrt(double v) { return std::cbrt(v); }
-double floor(double v) { return std::floor(v); }
-double ceil(double v) { return std::ceil(v); }
-double round(double v) { return std::round(v); }
+double cot(double x) {
+    return 1.0 / std::tan(x);
+}
+double sec(double x) {
+    return 1.0 / std::cos(x);
+}
+double csc(double x) {
+    return 1.0 / std::sin(x);
+}
+double cbrt(double x) {
+    return std::cbrt(x);
+}
+double floor(double x) {
+    return std::floor(x);
+}
+double ceil(double x) {
+    return std::ceil(x);
+}
+double round(double x) {
+    return std::round(x);
+}
 
-void registerExtensions(mu::Parser& parser) {
+void define_constants_and_functions(mu::Parser& parser) {
     parser.DefineConst("pi", std::numbers::pi);
     parser.DefineConst("e", std::numbers::e);
     parser.DefineConst("tau", 2.0 * std::numbers::pi);
@@ -43,9 +57,9 @@ void registerExtensions(mu::Parser& parser) {
 /// The message for a token muparser does not know. It reports the rest
 /// of the expression from there on (`! ` for `x!`), so only its first
 /// token is named.
-std::string describeUnknown(const std::string& rest) {
-    const std::vector<Token> tokens = tokenize(rest);
-    if (tokens.empty()) return std::format("Unknown name '{}'", rest);
+std::string describe_unknown_text(const std::string& unparsed_text) {
+    const std::vector<Token> tokens = tokenize(unparsed_text);
+    if (tokens.empty()) return std::format("Unknown name '{}'", unparsed_text);
     const Token& token = tokens.front();
     if (token.text == "!") return "Factorial '!' is not supported";
     if (token.kind == TokenKind::Identifier) return std::format("Unknown name '{}'", token.text);
@@ -53,11 +67,11 @@ std::string describeUnknown(const std::string& rest) {
 }
 
 /// Translates a muparser error into a short message for the user.
-std::string describe(const mu::Parser::exception_type& error) {
+std::string describe_error(const mu::Parser::exception_type& error) {
     switch (error.GetCode()) {
         case mu::ecUNASSIGNABLE_TOKEN:
         case mu::ecUNEXPECTED_VAR:
-            return describeUnknown(error.GetToken());
+            return describe_unknown_text(error.GetToken());
         case mu::ecUNEXPECTED_EOF:
             return "Unexpected end of expression";
         case mu::ecMISSING_PARENS:
@@ -100,9 +114,9 @@ bool needsImplicitMultiplication(const Token& left, const Token& right) {
 }
 
 /// True when two tokens would merge into one if printed without a space.
-bool wouldMerge(const Token& left, const Token& right) {
-    const auto isWordLike = [](const Token& t) {
-        return t.kind == TokenKind::Number || t.kind == TokenKind::Identifier;
+bool needs_space_between(const Token& left, const Token& right) {
+    const auto isWordLike = [](const Token& token) {
+        return token.kind == TokenKind::Number || token.kind == TokenKind::Identifier;
     };
     return isWordLike(left) && isWordLike(right);
 }
@@ -145,17 +159,18 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
     // before any is defined, so the values never move.
     for (const Token& token : tokenize(syntax)) {
         const std::string& name = token.text;
-        const bool parameter = token.kind == TokenKind::Identifier && math::is_parameter(name) &&
-                               std::ranges::find(variables, name) == variables.end() &&
-                               name != "x" && name != "y";
-        if (parameter && std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
+        const bool is_user_parameter =
+            token.kind == TokenKind::Identifier && math::is_parameter(name) &&
+            std::ranges::find(variables, name) == variables.end() && name != "x" && name != "y";
+        if (is_user_parameter &&
+            std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
             impl->parameterNames.push_back(name);
         }
     }
     impl->parameterValues.assign(impl->parameterNames.size(), 1.0);
 
     try {
-        registerExtensions(impl->parser);
+        define_constants_and_functions(impl->parser);
         impl->variableNames = std::move(variables);
         for (std::size_t i = 0; i < impl->variableNames.size(); ++i) {
             impl->parser.DefineVar(impl->variableNames[i], &impl->variables.at(i));
@@ -168,7 +183,7 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
         // muparser parses lazily: the first evaluation reports syntax errors.
         static_cast<void>(impl->parser.Eval());
     } catch (const mu::Parser::exception_type& error) {
-        return std::unexpected(describe(error));
+        return std::unexpected(describe_error(error));
     }
     return Expression(std::move(impl));
 }
@@ -186,7 +201,9 @@ std::span<const std::string> Expression::parameters() const { return m_impl->par
 
 double Expression::parameter(std::size_t index) const { return m_impl->parameterValues.at(index); }
 
-void Expression::setParameter(std::size_t index, double value) { m_impl->parameterValues.at(index) = value; }
+void Expression::setParameter(std::size_t index, double parameter_value) {
+    m_impl->parameterValues.at(index) = parameter_value;
+}
 
 double Expression::operator()(double x) const {
     m_impl->variables[0] = x;
@@ -209,13 +226,14 @@ std::expected<double, std::string> evaluateConstant(std::string_view source) {
         return std::unexpected(std::format("Unknown name '{}'", expression->parameters().front()));
     }
     // A constant gives the same value wherever it is evaluated.
-    const double value = (*expression)(0.0);
-    const double elsewhere = (*expression)(1.7);
-    if (value != elsewhere && !(std::isnan(value) && std::isnan(elsewhere))) {
+    const double value_at_zero = (*expression)(0.0);
+    const double value_elsewhere = (*expression)(1.7);
+    if (value_at_zero != value_elsewhere &&
+        !(std::isnan(value_at_zero) && std::isnan(value_elsewhere))) {
         return std::unexpected("Enter a number, not a function of x.");
     }
-    if (!std::isfinite(value)) return std::unexpected("Not a finite number.");
-    return value;
+    if (!std::isfinite(value_at_zero)) return std::unexpected("Not a finite number.");
+    return value_at_zero;
 }
 
 // --- Source preprocessing ---------------------------------------------------
@@ -232,11 +250,11 @@ bool isPartOfComparison(std::string_view source, std::size_t position) {
 /// Positions of the `=` signs of @p source that are not part of `<=`,
 /// `>=`, `==` or `!=`.
 std::vector<std::size_t> findEqualsSigns(std::string_view source) {
-    std::vector<std::size_t> signs;
+    std::vector<std::size_t> equals_positions;
     for (std::size_t i = 0; i < source.size(); ++i) {
-        if (source[i] == '=' && !isPartOfComparison(source, i)) signs.push_back(i);
+        if (source[i] == '=' && !isPartOfComparison(source, i)) equals_positions.push_back(i);
     }
-    return signs;
+    return equals_positions;
 }
 
 }  // namespace
@@ -244,70 +262,76 @@ std::vector<std::size_t> findEqualsSigns(std::string_view source) {
 std::size_t countEqualsSigns(std::string_view source) { return findEqualsSigns(source).size(); }
 
 std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
-    const std::vector<std::size_t> signs = findEqualsSigns(source);
-    if (signs.size() != 1) return std::nullopt;  // none, or a = b = c
-    return std::pair{source.substr(0, signs[0]), source.substr(signs[0] + 1)};
+    const std::vector<std::size_t> equals_positions = findEqualsSigns(source);
+    if (equals_positions.size() != 1) return std::nullopt;  // none, or a = b = c
+    return std::pair{source.substr(0, equals_positions[0]), source.substr(equals_positions[0] + 1)};
 }
 
 std::optional<std::pair<std::string_view, std::string_view>> split_coordinates(
     std::string_view source) {
-    const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    const auto isSpace = [](char character) {
+        return std::isspace(static_cast<unsigned char>(character)) != 0;
+    };
     while (!source.empty() && isSpace(source.front())) source.remove_prefix(1);
     while (!source.empty() && isSpace(source.back())) source.remove_suffix(1);
     if (source.size() < 2 || source.front() != '(' || source.back() != ')') return std::nullopt;
 
     // One comma directly inside the outer parentheses, which must enclose
     // everything: `(a, b)` but not `(a, b) + (c, d)` or `max(a, b)`.
-    std::optional<std::size_t> comma;
+    std::optional<std::size_t> comma_position;
     int depth = 0;
     for (std::size_t i = 0; i < source.size(); ++i) {
-        const char c = source[i];
-        if (c == '(') ++depth;
-        if (c == ')' && --depth == 0 && i + 1 != source.size()) return std::nullopt;
-        if (c == ',' && depth == 1) {
-            if (comma) return std::nullopt;
-            comma = i;
+        const char character = source[i];
+        if (character == '(') ++depth;
+        if (character == ')' && --depth == 0 && i + 1 != source.size()) return std::nullopt;
+        if (character == ',' && depth == 1) {
+            if (comma_position) return std::nullopt;
+            comma_position = i;
         }
     }
-    if (!comma) return std::nullopt;
-    return std::pair{source.substr(1, *comma - 1), source.substr(*comma + 1, source.size() - *comma - 2)};
+    if (!comma_position) return std::nullopt;
+    return std::pair{source.substr(1, *comma_position - 1),
+                     source.substr(*comma_position + 1, source.size() - *comma_position - 2)};
 }
 
 std::string_view stripDefinitionPrefix(std::string_view source) {
-    const std::size_t equals = source.find('=');
-    if (equals == std::string_view::npos) return source;
-    if (isPartOfComparison(source, equals)) return source;  // a comparison, not a definition
+    const std::size_t equals_position = source.find('=');
+    if (equals_position == std::string_view::npos) return source;
+    if (isPartOfComparison(source, equals_position))
+        return source;  // a comparison, not a definition
 
-    const std::vector<Token> leftSide = tokenize(source.substr(0, equals));
-    const bool isY = leftSide.size() == 1 && leftSide[0].text == "y";
+    const std::vector<Token> leftSide = tokenize(source.substr(0, equals_position));
+    const bool is_definition_of_y = leftSide.size() == 1 && leftSide[0].text == "y";
     // `f(x) =` (or `y(x) =`) names a new function; `sin(x) =`, `abs(x) =`,
     // `x(x) =` or `pi(x) =` are already something, so the text is an
     // equation in x.
-    const auto namesNewFunction = [](const std::string& name) {
+    const auto is_new_function_name = [](const std::string& name) {
         return !math::is_function(name) && !math::is_constant(name) && name != "x";
     };
-    const bool isFunctionOfX = leftSide.size() == 4 && leftSide[0].kind == TokenKind::Identifier &&
-                               namesNewFunction(leftSide[0].text) && leftSide[1].kind == TokenKind::LeftParen &&
-                               leftSide[2].text == "x" && leftSide[3].kind == TokenKind::RightParen;
+    const bool is_function_definition =
+        leftSide.size() == 4 && leftSide[0].kind == TokenKind::Identifier &&
+        is_new_function_name(leftSide[0].text) && leftSide[1].kind == TokenKind::LeftParen &&
+        leftSide[2].text == "x" && leftSide[3].kind == TokenKind::RightParen;
 
-    return (isY || isFunctionOfX) ? source.substr(equals + 1) : source;
+    return (is_definition_of_y || is_function_definition) ? source.substr(equals_position + 1)
+                                                          : source;
 }
 
 std::string toParserSyntax(std::string_view source) {
     const std::vector<Token> tokens = tokenize(stripDefinitionPrefix(source));
 
-    std::string result;
+    std::string parser_text;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         if (i > 0) {
             if (needsImplicitMultiplication(tokens[i - 1], tokens[i])) {
-                result += '*';
-            } else if (wouldMerge(tokens[i - 1], tokens[i])) {
-                result += ' ';
+                parser_text += '*';
+            } else if (needs_space_between(tokens[i - 1], tokens[i])) {
+                parser_text += ' ';
             }
         }
-        result += tokens[i].text;
+        parser_text += tokens[i].text;
     }
-    return result;
+    return parser_text;
 }
 
 }  // namespace gc::math

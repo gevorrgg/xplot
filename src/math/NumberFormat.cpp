@@ -13,7 +13,7 @@ namespace {
 constexpr std::string_view kMinus = "−";
 
 /// Below this a computed value is taken for a rounding error of 0.
-constexpr double kZero = 1e-12;
+constexpr double zero_threshold = 1e-12;
 
 /// formatNumber() writes 10ⁿ plainly for n from kMinPlainExponent up to, but
 /// not including, kMaxPlainExponent (more if the digits asked for reach further).
@@ -21,13 +21,13 @@ constexpr int kMinPlainExponent = -4;
 constexpr int kMaxPlainExponent = 6;
 
 /// Replaces a leading ASCII hyphen with a typographic minus.
-std::string withTypographicMinus(std::string text) {
+std::string replace_minus(std::string text) {
     if (!text.empty() && text.front() == '-') text.replace(0, 1, kMinus);
     return text;
 }
 
 /// `1.50` → `1.5`, `2.00` → `2`; `100` stays.
-std::string withoutTrailingZeros(std::string text) {
+std::string remove_trailing_zeros(std::string text) {
     if (!text.contains('.')) return text;
     text.erase(text.find_last_not_of('0') + 1);
     if (text.back() == '.') text.pop_back();
@@ -36,45 +36,46 @@ std::string withoutTrailingZeros(std::string text) {
 
 }  // namespace
 
-int find_decimal_exponent(double value) {
-    return static_cast<int>(std::floor(std::log10(std::abs(value)) + 1e-9));
+int find_decimal_exponent(double number) {
+    return static_cast<int>(std::floor(std::log10(std::abs(number)) + 1e-9));
 }
 
-std::string formatFixed(double value, int decimals) {
-    return withTypographicMinus(std::format("{:.{}f}", value, decimals));
+std::string formatFixed(double number, int decimals) {
+    return replace_minus(std::format("{:.{}f}", number, decimals));
 }
 
-std::string formatScientific(double value, int decimals) {
-    const std::string text = std::format("{:.{}e}", value, decimals);  // -1.250e+08
-    const std::size_t e = text.find('e');
-    if (e == std::string::npos) return withTypographicMinus(text);  // inf, nan
+std::string formatScientific(double number, int decimals) {
+    const std::string text = std::format("{:.{}e}", number, decimals);  // -1.250e+08
+    const std::size_t exponent_position = text.find('e');
+    if (exponent_position == std::string::npos) return replace_minus(text);  // inf, nan
 
-    const std::string factor = withoutTrailingZeros(text.substr(0, e));
-    const int exponent = std::stoi(text.substr(e + 1));
-    const std::string power = "10" + toSuperscript(std::to_string(exponent)).value_or("");
-    if (factor == "1") return power;
-    if (factor == "-1") return withTypographicMinus("-" + power);
-    return withTypographicMinus(factor + "·" + power);
+    const std::string mantissa = remove_trailing_zeros(text.substr(0, exponent_position));
+    const int exponent = std::stoi(text.substr(exponent_position + 1));
+    const std::string power_of_ten = "10" + toSuperscript(std::to_string(exponent)).value_or("");
+    if (mantissa == "1") return power_of_ten;
+    if (mantissa == "-1") return replace_minus("-" + power_of_ten);
+    return replace_minus(mantissa + "·" + power_of_ten);
 }
 
-std::string formatNumber(double value, int significantDigits) {
-    if (std::abs(value) < kZero) return "0";
-    if (!std::isfinite(value)) return withTypographicMinus(std::format("{}", value));
+std::string formatNumber(double number, int significantDigits) {
+    if (std::abs(number) < zero_threshold) return "0";
+    if (!std::isfinite(number)) return replace_minus(std::format("{}", number));
 
-    const int exponent = find_decimal_exponent(value);
+    const int exponent = find_decimal_exponent(number);
     if (exponent < kMinPlainExponent || exponent >= std::max(kMaxPlainExponent, significantDigits)) {
-        return formatScientific(value, significantDigits - 1);
+        return formatScientific(number, significantDigits - 1);
     }
     const int decimals = std::max(0, significantDigits - 1 - exponent);
-    return withTypographicMinus(withoutTrailingZeros(std::format("{:.{}f}", value, decimals)));
+    return replace_minus(remove_trailing_zeros(std::format("{:.{}f}", number, decimals)));
 }
 
-int choose_significant_digits(double value, double resolution) {
-    constexpr int kFewest = 4;
-    constexpr int kMost = 15;
-    if (value == 0.0 || !std::isfinite(value) || !std::isfinite(resolution) || resolution <= 0.0) return kFewest;
-    return std::clamp(find_decimal_exponent(value) - find_decimal_exponent(resolution) + 1, kFewest,
-                      kMost);
+int choose_significant_digits(double number, double resolution) {
+    constexpr int fewest_digits = 4;
+    constexpr int most_digits = 15;
+    if (number == 0.0 || !std::isfinite(number) || !std::isfinite(resolution) || resolution <= 0.0)
+        return fewest_digits;
+    return std::clamp(find_decimal_exponent(number) - find_decimal_exponent(resolution) + 1,
+                      fewest_digits, most_digits);
 }
 
 }  // namespace gc::math
