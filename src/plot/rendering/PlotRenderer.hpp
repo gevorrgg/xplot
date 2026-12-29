@@ -69,23 +69,24 @@ private:
     void drawCurves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
     void drawIntersections(sf::RenderTarget& target, const Scene& scene) const;
     void drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
-                         BasisVector basis_vector, bool active) const;
+                         BasisVector basis_vector, bool is_active) const;
     void drawHighlight(sf::RenderTarget& target, const CurvePoint& point) const;
 
     /// Places @p label next to @p anchor, pushed away from it along the unit
-    /// vector @p away, and keeps it inside the canvas.
-    void placeLabel(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas) const;
+    /// vector @p away_direction, and keeps it inside the canvas.
+    void placeLabel(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                    const sf::FloatRect& canvas) const;
 
     /// placeLabel(), but on the other side of @p anchor if an intersection
     /// marker of @p scene would cover the label on the first — unless one
     /// covers it there too.
-    void placeLabelClearOfMarkers(sf::Text& label, Vec2d anchor, Vec2d away, const sf::FloatRect& canvas,
-                                  const Scene& scene) const;
+    void placeLabelClearOfMarkers(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                                  const sf::FloatRect& canvas, const Scene& scene) const;
     /// True if an intersection marker of @p scene overlaps @p label.
     [[nodiscard]] bool isCoveredByMarker(const sf::Text& label, const Scene& scene) const;
 
     /// Converts a size in logical points to physical pixels.
-    [[nodiscard]] float px(float points) const { return points * m_pixelScale; }
+    [[nodiscard]] float to_pixels(float points) const { return points * m_pixelScale; }
 
     [[nodiscard]] sf::Text makeLabel(const std::string& utf8, sf::Color color, float size) const;
 

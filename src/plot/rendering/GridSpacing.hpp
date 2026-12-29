@@ -18,10 +18,10 @@ struct GridSpacing {
 /// 1 and 5 are split in 5 minor steps, a step of 2 in 4.
 [[nodiscard]] GridSpacing chooseGridSpacing(double pixelsPerUnit, double minMajorPixels = 90.0);
 
-/// Formats an axis label for @p value on a grid with step @p step:
+/// Formats an axis label for @p coordinate on a grid with step @p step:
 /// just enough digits to tell neighbouring labels apart, a real minus sign,
 /// and scientific notation for very large steps (`2·10⁶`) and, on very fine
 /// grids, for values near zero (`2·10⁻⁵`, but `1.00002`).
-[[nodiscard]] std::string formatTickLabel(double value, double step);
+[[nodiscard]] std::string formatTickLabel(double coordinate, double step);
 
 }  // namespace gc::plot

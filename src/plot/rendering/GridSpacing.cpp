@@ -24,17 +24,17 @@ GridSpacing chooseGridSpacing(double pixelsPerUnit, double minMajorPixels) {
     return {.major = magnitude, .minor = magnitude / 5.0};  // unreachable in practice
 }
 
-std::string formatTickLabel(double value, double step) {
-    if (std::abs(value) < step * 1e-6) return "0";
+std::string formatTickLabel(double coordinate, double step) {
+    if (std::abs(coordinate) < step * 1e-6) return "0";
 
     // A fine grid far from zero numbers ordinary values: 1.00002, not 1.00002·10⁰.
-    const bool tiny = step < 1e-4 && std::abs(value) < 1e-3 * (1.0 - 1e-9);
+    const bool is_tiny = step < 1e-4 && std::abs(coordinate) < 1e-3 * (1.0 - 1e-9);
     const int stepExponent = math::find_decimal_exponent(step);
-    if (step >= 1e5 || tiny) {
+    if (step >= 1e5 || is_tiny) {
         return math::formatScientific(
-            value, std::max(0, math::find_decimal_exponent(value) - stepExponent));
+            coordinate, std::max(0, math::find_decimal_exponent(coordinate) - stepExponent));
     }
-    return math::formatFixed(value, std::max(0, -stepExponent));
+    return math::formatFixed(coordinate, std::max(0, -stepExponent));
 }
 
 }  // namespace gc::plot
