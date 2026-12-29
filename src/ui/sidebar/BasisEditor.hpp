@@ -20,7 +20,7 @@ public:
     void draw(plot::AnimatedBasis& basis, bool& showBasisVectors);
 
 private:
-    void drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector which);
+    void drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector basis_vector);
     void drawPresets(plot::AnimatedBasis& basis);
     void drawRotation(plot::AnimatedBasis& basis);
     void setAngleUnit(bool radians);

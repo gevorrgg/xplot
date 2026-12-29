@@ -25,7 +25,7 @@ namespace gc::plot {
 /// One function sampled on the scene's grid, or a parametric or implicit curve traced.
 struct SampledCurve {
     std::uint64_t revision = 0;          ///< Graph::revision() it was sampled from
-    std::vector<double> values;          ///< f(grid.u(n)); NaN where undefined; empty for other curves
+    std::vector<double> samples;  ///< f(grid.u(n)); NaN where undefined; empty for other curves
     std::vector<ScreenPolyline> pieces;  ///< ready to draw
     std::vector<std::vector<double>> parameters;  ///< t of every point of pieces; parametric curves only
 };
@@ -69,7 +69,7 @@ public:
     void update(const GraphList& graphs, const PlotTransform& transform);
 
     /// The samples of graph @p id, or null if it is not plotted.
-    [[nodiscard]] const SampledCurve* curve(GraphId id) const;
+    [[nodiscard]] const SampledCurve* find_curve(GraphId id) const;
 
     /// Intersections of every pair of visible graphs and their crossings
     /// with the axes, inside the canvas.
@@ -77,7 +77,7 @@ public:
 
     /// How many searches for intersections the last update() ran — one per
     /// pair of graphs, one per graph for the axes; 0 if all were up to date.
-    [[nodiscard]] std::size_t searchesRun() const { return m_searchesRun; }
+    [[nodiscard]] std::size_t search_count() const { return m_searchesRun; }
 
     /// Where the functions were sampled by the last update.
     [[nodiscard]] const SampleGrid& grid() const { return m_grid; }

@@ -29,15 +29,15 @@ float ThemeSwitch::opacity() const {
 }
 
 sf::FloatRect ThemeSwitch::bounds(sf::Vector2f windowSize) const {
-    const float size = px(kButtonSize);
-    const float top = m_rowCenter ? *m_rowCenter - size / 2.0f : px(m_margin);
-    return {{windowSize.x - px(m_margin) - size, top}, {size, size}};
+    const float size = to_pixels(kButtonSize);
+    const float top = m_rowCenter ? *m_rowCenter - size / 2.0f : to_pixels(m_margin);
+    return {{windowSize.x - to_pixels(m_margin) - size, top}, {size, size}};
 }
 
 bool ThemeSwitch::mouseInCorner(sf::Vector2f windowSize) const {
     if (!ImGui::IsMousePosValid()) return false;
     const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const float corner = px(kCornerSize);
+    const float corner = to_pixels(kCornerSize);
     return mouse.x >= windowSize.x - corner && mouse.x <= windowSize.x && mouse.y >= 0.0f && mouse.y <= corner;
 }
 
@@ -45,8 +45,8 @@ bool ThemeSwitch::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
     return opacity() > 0.0f && bounds(windowSize).contains(point);
 }
 
-void ThemeSwitch::draw(double dtSeconds, sf::Vector2f windowSize) {
-    const double dt = std::clamp(dtSeconds, 0.0, 0.1);
+void ThemeSwitch::draw(double elapsed_seconds, sf::Vector2f windowSize) {
+    const double dt = std::clamp(elapsed_seconds, 0.0, 0.1);
     m_mouseNear = mouseInCorner(windowSize);
     if (m_mouseNear) {
         m_stay = std::max(m_stay, kLingerSeconds);

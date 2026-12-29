@@ -121,7 +121,7 @@ TEST(Graph, EquationInXAndYIsAnImplicitCurve) {
     EXPECT_EQ(circle.kind(), Graph::Kind::Implicit);
     EXPECT_EQ(circle.prettyText(), "\U0001D465² + \U0001D466² = 1");
 
-    const auto f = circle.evaluators()->acquire();
+    const auto f = circle.expression_pool()->acquire();
     EXPECT_NEAR(f(0.6, 0.8), 0.0, 1e-12);  // left side minus right side
 
     EXPECT_EQ(Graph(2, "x = 3", sf::Color::Red).kind(), Graph::Kind::Implicit);

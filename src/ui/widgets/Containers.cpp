@@ -44,10 +44,11 @@ void drawShadow(const sf::FloatRect& box, float rounding, float alpha) {
     ImDrawList* drawList = ImGui::GetBackgroundDrawList();
     constexpr int kLayers = 10;
     for (int layer = kLayers; layer >= 1; --layer) {
-        const float spread = px(1.6f) * static_cast<float>(layer);
+        const float spread = to_pixels(1.6f) * static_cast<float>(layer);
         const float layerAlpha = alpha * 0.022f * static_cast<float>(kLayers - layer + 1) / kLayers;
-        const ImVec2 min{box.position.x - spread, box.position.y - spread + px(3.0f)};
-        const ImVec2 max{box.position.x + box.size.x + spread, box.position.y + box.size.y + spread + px(3.0f)};
+        const ImVec2 min{box.position.x - spread, box.position.y - spread + to_pixels(3.0f)};
+        const ImVec2 max{box.position.x + box.size.x + spread,
+                         box.position.y + box.size.y + spread + to_pixels(3.0f)};
         drawList->AddRectFilled(min, max, ImGui::GetColorU32({0.10f, 0.12f, 0.20f, layerAlpha}),
                                 rounding + spread);
     }
@@ -63,11 +64,12 @@ Island::Island(std::string_view id, const IslandOptions& options) {
     ImGui::SetNextWindowPos({screen->Pos.x + box.position.x, screen->Pos.y + box.position.y});
     ImGui::SetNextWindowSize({box.size.x, box.size.y});
     if (options.lockContentWidth) {
-        const float padding = options.padding ? px(options.padding->x) : ImGui::GetStyle().WindowPadding.x;
+        const float padding =
+            options.padding ? to_pixels(options.padding->x) : ImGui::GetStyle().WindowPadding.x;
         ImGui::SetNextWindowContentSize({box.size.x - 2.0f * padding, 0.0f});
     }
     m_alpha.alpha(options.alpha);
-    if (options.shadow) drawShadow(box, px(options.rounding), options.alpha);
+    if (options.shadow) drawShadow(box, to_pixels(options.rounding), options.alpha);
 
     Style window;
     if (options.padding) window.padding(options.padding->x, options.padding->y);
@@ -104,7 +106,7 @@ void Card::drawAccent() const {
     // Drawn from inside the card: ImGui renders child windows on top of
     // their parent, so a strip drawn by the parent would be hidden.
     const ImVec2 min = ImGui::GetWindowPos();
-    const ImVec2 max{min.x + px(kCardAccentWidth), min.y + ImGui::GetWindowSize().y};
+    const ImVec2 max{min.x + to_pixels(kCardAccentWidth), min.y + ImGui::GetWindowSize().y};
 
     // Clipped to the strip and to the list the card is in: the card's own
     // clip rectangle excludes its padding, where the strip is, but a card
@@ -140,7 +142,7 @@ ScrollArea::ScrollArea(std::string_view id, ScrollState& state, float heightPixe
     // Reaches into the window's right padding and pads its own content by
     // the gap on both sides, starting that much further left, so the
     // content stays aligned with what is above it.
-    const float gap = px(kScrollbarGap);
+    const float gap = to_pixels(kScrollbarGap);
     // The content keeps the width of what is above it whether or not the
     // scrollbar shows (it lives in the outset): opening a section that makes
     // the list scroll, or a taller window that makes it stop, leaves every
@@ -150,7 +152,8 @@ ScrollArea::ScrollArea(std::string_view id, ScrollState& state, float heightPixe
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() - gap);
     style.var(ImGuiStyleVar_WindowPadding, ImVec2{gap, 0.0f});
     const std::string name(id);
-    ImGui::BeginChild(name.c_str(), {contentWidth + 2.0f * gap + px(kScrollbarOutset), heightPixels},
+    ImGui::BeginChild(name.c_str(),
+                      {contentWidth + 2.0f * gap + to_pixels(kScrollbarOutset), heightPixels},
                       ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse);
     style.restore();
@@ -168,9 +171,9 @@ void ScrollArea::updateScrollbarVisibility() {
     const ImVec2 position = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
     const float right = position.x + size.x;
-    const float zoneLeft = right - ImGui::GetStyle().ScrollbarSize - px(kScrollbarReach);
+    const float zoneLeft = right - ImGui::GetStyle().ScrollbarSize - to_pixels(kScrollbarReach);
     const bool inZone = ImGui::GetScrollMaxY() > 0.0f && io.MousePos.x >= zoneLeft &&
-                        io.MousePos.x <= right + px(2.0f) && io.MousePos.y >= position.y &&
+                        io.MousePos.x <= right + to_pixels(2.0f) && io.MousePos.y >= position.y &&
                         io.MousePos.y <= position.y + size.y;
     const bool dragging =
         ImGui::GetActiveID() != 0 &&

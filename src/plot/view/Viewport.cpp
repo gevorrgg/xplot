@@ -108,7 +108,7 @@ sf::Vector2f Viewport::focusCenter() const {
     return {static_cast<float>(center.x), static_cast<float>(center.y)};
 }
 
-void Viewport::update(double dtSeconds) {
+void Viewport::update(double elapsed_seconds) {
     const Vec2d remaining{std::log(m_targetScale.x / m_scale.x), std::log(m_targetScale.y / m_scale.y)};
     if (std::abs(remaining.x) < kZoomTolerance && std::abs(remaining.y) < kZoomTolerance) {
         setScaleAround(m_targetScale, m_zoomAnchor);
@@ -117,7 +117,7 @@ void Viewport::update(double dtSeconds) {
 
     // Exponential approach in log-space, per axis: frame-rate independent
     // and smooth, and the ratio between the axes changes evenly too.
-    const double t = 1.0 - std::exp(-kZoomSmoothing * dtSeconds);
+    const double t = 1.0 - std::exp(-kZoomSmoothing * elapsed_seconds);
     setScaleAround({m_scale.x * std::exp(remaining.x * t), m_scale.y * std::exp(remaining.y * t)},
                    m_zoomAnchor);
 }

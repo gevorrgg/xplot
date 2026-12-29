@@ -249,7 +249,8 @@ std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::
     return std::pair{source.substr(0, signs[0]), source.substr(signs[0] + 1)};
 }
 
-std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source) {
+std::optional<std::pair<std::string_view, std::string_view>> split_coordinates(
+    std::string_view source) {
     const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
     while (!source.empty() && isSpace(source.front())) source.remove_prefix(1);
     while (!source.empty() && isSpace(source.back())) source.remove_suffix(1);

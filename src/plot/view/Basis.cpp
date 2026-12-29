@@ -56,8 +56,8 @@ std::expected<Basis, BasisError> Basis::make(Vec2d i, Vec2d j) {
     return Basis(Mat2::fromColumns(i, j));
 }
 
-std::expected<Basis, BasisError> Basis::with(BasisVector which, Vec2d vector) const {
-    return which == BasisVector::I ? make(vector, j()) : make(i(), vector);
+std::expected<Basis, BasisError> Basis::with(BasisVector basis_vector, Vec2d vector) const {
+    return basis_vector == BasisVector::I ? make(vector, j()) : make(i(), vector);
 }
 
 Vec2d Basis::toCoordinates(Vec2d standard) const {

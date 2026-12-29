@@ -30,14 +30,16 @@ bool systemPrefersDark() {
     return status == ERROR_SUCCESS && light == 0;
 }
 
-void setDarkTitleBar(sf::WindowBase& window, bool dark) {
-    const BOOL value = dark ? TRUE : FALSE;
+void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
+    const BOOL value = is_dark ? TRUE : FALSE;
     DwmSetWindowAttribute(window.getNativeHandle(), kUseImmersiveDarkMode, &value, sizeof(value));
 }
 
 void extendIntoTitleBar(sf::WindowBase&) {}
 
-TitleBar titleBar(const sf::WindowBase&) { return {}; }
+TitleBar measure_title_bar(const sf::WindowBase&) {
+    return {};
+}
 
 void dragWindow(sf::WindowBase&) {}
 

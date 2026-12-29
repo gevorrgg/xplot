@@ -16,7 +16,7 @@ ImVec4 withAlpha(ImVec4 color, float alpha) {
 }
 
 constexpr UiColors kLight{
-    .dark = false,
+    .is_dark = false,
     .text = {0.13f, 0.14f, 0.18f, 1.0f},
     .textMuted = {0.50f, 0.52f, 0.59f, 1.0f},
     .textFaint = {0.70f, 0.71f, 0.76f, 1.0f},
@@ -28,7 +28,7 @@ constexpr UiColors kLight{
 };
 
 constexpr UiColors kDark{
-    .dark = true,
+    .is_dark = true,
     .text = {0.91f, 0.92f, 0.95f, 1.0f},
     .textMuted = {0.60f, 0.62f, 0.68f, 1.0f},
     .textFaint = {0.40f, 0.42f, 0.48f, 1.0f},
@@ -45,7 +45,9 @@ const UiColors* g_colors = &kLight;
 
 const UiColors& colors() { return *g_colors; }
 
-sf::Color displayColor(sf::Color graphColor) { return plot::adaptToBackground(graphColor, g_colors->dark); }
+sf::Color displayColor(sf::Color graphColor) {
+    return plot::adaptToBackground(graphColor, g_colors->is_dark);
+}
 
 void applyTheme(float pixelScale) {
     ImGuiStyle& style = ImGui::GetStyle();
@@ -72,16 +74,18 @@ void applyTheme(float pixelScale) {
     style.SeparatorTextBorderSize = 1.0f;
     style.SeparatorTextPadding = {0.0f, 4.0f};
 
-    setDarkTheme(g_colors->dark);
+    setDarkTheme(g_colors->is_dark);
 
     style.ScaleAllSizes(pixelScale);
 }
 
-void setDarkTheme(bool dark) {
-    g_colors = dark ? &kDark : &kLight;
+void setDarkTheme(bool is_dark) {
+    g_colors = is_dark ? &kDark : &kLight;
     const UiColors& ui = *g_colors;
     // Light value, dark value.
-    const auto pick = [dark](ImVec4 light, ImVec4 darkValue) { return dark ? darkValue : light; };
+    const auto pick = [is_dark](ImVec4 light, ImVec4 darkValue) {
+        return is_dark ? darkValue : light;
+    };
 
     ImVec4* c = ImGui::GetStyle().Colors;
     c[ImGuiCol_Text] = ui.text;
@@ -116,7 +120,7 @@ void setDarkTheme(bool dark) {
     c[ImGuiCol_CheckMark] = ui.accent;
     c[ImGuiCol_SliderGrab] = ui.accent;
     c[ImGuiCol_SliderGrabActive] = ui.accent;
-    c[ImGuiCol_TextSelectedBg] = withAlpha(ui.accent, dark ? 0.35f : 0.22f);
+    c[ImGuiCol_TextSelectedBg] = withAlpha(ui.accent, is_dark ? 0.35f : 0.22f);
     c[ImGuiCol_NavCursor] = ui.accent;
     c[ImGuiCol_ResizeGrip] = rgb(0, 0, 0, 0.0f);
     c[ImGuiCol_ResizeGripHovered] = rgb(0, 0, 0, 0.0f);

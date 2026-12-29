@@ -73,7 +73,9 @@ void setDarkTitleBar(sf::WindowBase&, bool) {
 
 void extendIntoTitleBar(sf::WindowBase&) {}
 
-TitleBar titleBar(const sf::WindowBase&) { return {}; }
+TitleBar measure_title_bar(const sf::WindowBase&) {
+    return {};
+}
 
 void dragWindow(sf::WindowBase&) {}
 

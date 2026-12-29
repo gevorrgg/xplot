@@ -29,9 +29,10 @@ std::string formatTickLabel(double value, double step) {
 
     // A fine grid far from zero numbers ordinary values: 1.00002, not 1.00002·10⁰.
     const bool tiny = step < 1e-4 && std::abs(value) < 1e-3 * (1.0 - 1e-9);
-    const int stepExponent = math::decimalExponent(step);
+    const int stepExponent = math::find_decimal_exponent(step);
     if (step >= 1e5 || tiny) {
-        return math::formatScientific(value, std::max(0, math::decimalExponent(value) - stepExponent));
+        return math::formatScientific(
+            value, std::max(0, math::find_decimal_exponent(value) - stepExponent));
     }
     return math::formatFixed(value, std::max(0, -stepExponent));
 }

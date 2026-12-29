@@ -58,11 +58,12 @@ bool systemPrefersDark() {
     }
 }
 
-void setDarkTitleBar(sf::WindowBase& window, bool dark) {
+void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
     @autoreleasepool {
         NSWindow* native = nativeWindow(window);
         if (native == nil) return;
-        native.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        native.appearance = [NSAppearance
+            appearanceNamed:is_dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     }
 }
 
@@ -84,7 +85,7 @@ void extendIntoTitleBar(sf::WindowBase& window) {
     }
 }
 
-TitleBar titleBar(const sf::WindowBase& window) {
+TitleBar measure_title_bar(const sf::WindowBase& window) {
     @autoreleasepool {
         NSWindow* native = nativeWindow(window);
         if (native == nil || (native.styleMask & NSWindowStyleMaskFullSizeContentView) == 0) return {};

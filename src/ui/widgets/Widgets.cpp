@@ -94,7 +94,9 @@ void tooltip(std::string_view text) {
     ImGui::EndTooltip();
 }
 
-void verticalSpace(float points) { ImGui::Dummy({0.0f, px(points)}); }
+void verticalSpace(float points) {
+    ImGui::Dummy({0.0f, to_pixels(points)});
+}
 
 // --- Text --------------------------------------------------------------------
 
@@ -327,10 +329,11 @@ InputState TextInput::draw() {
 
     const std::string label = labelWithId("", m_id);
     InputState state;
-    state.changed = m_hint.empty() ? ImGui::InputText(label.c_str(), &m_text)
-                                   : ImGui::InputTextWithHint(label.c_str(), m_hint.c_str(), &m_text);
-    state.deactivated = ImGui::IsItemDeactivated();
-    state.submitted = state.deactivated && enterPressed();
+    state.was_changed = m_hint.empty()
+                            ? ImGui::InputText(label.c_str(), &m_text)
+                            : ImGui::InputTextWithHint(label.c_str(), m_hint.c_str(), &m_text);
+    state.was_deactivated = ImGui::IsItemDeactivated();
+    state.was_submitted = state.was_deactivated && enterPressed();
     return state;
 }
 
@@ -359,11 +362,12 @@ InputState NumberFields::draw() {
     // Plain text fields: one click to edit. While the text is not a number
     // ImGui keeps the old value.
     InputState state;
-    state.changed = ImGui::InputScalarN(labelWithId("", m_id).c_str(), ImGuiDataType_Double,
-                                        m_values.data(), static_cast<int>(m_values.size()), nullptr,
-                                        nullptr, "%.6g", ImGuiInputTextFlags_CharsScientific);
-    state.deactivated = ImGui::IsItemDeactivated();
-    state.submitted = state.deactivated && enterPressed();
+    state.was_changed =
+        ImGui::InputScalarN(labelWithId("", m_id).c_str(), ImGuiDataType_Double, m_values.data(),
+                            static_cast<int>(m_values.size()), nullptr, nullptr, "%.6g",
+                            ImGuiInputTextFlags_CharsScientific);
+    state.was_deactivated = ImGui::IsItemDeactivated();
+    state.was_submitted = state.was_deactivated && enterPressed();
     return state;
 }
 
@@ -388,7 +392,7 @@ bool Slider::draw() {
     // up to the value, and a round knob. ImGui's own frame and grab are
     // made invisible, but the grab keeps the knob's width so that values
     // map to the same positions.
-    const float knob = px(14.0f);
+    const float knob = to_pixels(14.0f);
     const float grabPadding = 2.0f;  // ImGui's fixed inset of the grab
     bool changed = false;
     {
@@ -414,15 +418,16 @@ bool Slider::draw() {
     const float x = left + (right - left) * fraction;
 
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    const float rail = px(4.0f);
+    const float rail = to_pixels(4.0f);
     drawList->AddRectFilled({left, y - rail / 2.0f}, {right, y + rail / 2.0f}, ImGui::GetColorU32(ImGuiCol_Border),
                             rail / 2.0f);
     drawList->AddRectFilled({left, y - rail / 2.0f}, {x, y + rail / 2.0f},
                             ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.6f), rail / 2.0f);
 
     const bool hot = ImGui::IsItemHovered() || ImGui::IsItemActive();
-    drawList->AddCircleFilled({x, y}, knob / 2.0f + (hot ? px(1.0f) : 0.0f), ImGui::GetColorU32(ImGuiCol_SliderGrab));
-    drawList->AddCircleFilled({x, y}, knob / 2.0f - px(3.0f), IM_COL32(255, 255, 255, 255));
+    drawList->AddCircleFilled({x, y}, knob / 2.0f + (hot ? to_pixels(1.0f) : 0.0f),
+                              ImGui::GetColorU32(ImGuiCol_SliderGrab));
+    drawList->AddCircleFilled({x, y}, knob / 2.0f - to_pixels(3.0f), IM_COL32(255, 255, 255, 255));
     return changed;
 }
 

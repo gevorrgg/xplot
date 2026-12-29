@@ -73,26 +73,27 @@ void BasisEditor::draw(plot::AnimatedBasis& basis, bool& showBasisVectors) {
                  "Near round values they click into place; hold Shift to move them freely.");
 }
 
-void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector which) {
+void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector basis_vector) {
     // Row: [î] [x component] [y component]
-    const bool isI = which == plot::BasisVector::I;
+    const bool isI = basis_vector == plot::BasisVector::I;
     const IdScope id(isI ? "i" : "j");
 
     Text(isI ? "î" : "ĵ")
         .bold()
-        .color(toImVec4(isI ? plot::canvasTheme(colors().dark).basisI : plot::canvasTheme(colors().dark).basisJ))
+        .color(toImVec4(isI ? plot::canvasTheme(colors().is_dark).basisI
+                            : plot::canvasTheme(colors().is_dark).basisJ))
         .alignedToFrame();
-    ImGui::SameLine(0.0f, px(10.0f));
+    ImGui::SameLine(0.0f, to_pixels(10.0f));
 
     // Shows where the basis is heading, so an animation in progress does
     // not make the numbers flicker. The value is applied as you type.
-    const plot::Vec2d vector = basis.target().vector(which);
+    const plot::Vec2d vector = basis.target().vector(basis_vector);
     std::array<double, 2> components{vector.x, vector.y};
     const InputState fields = NumberFields("components", components).fillWidth();
-    if (fields.changed) {
+    if (fields.was_changed) {
         // An edit that would make the vectors parallel (or zero) is refused,
         // so the plot always shows a valid basis.
-        if (const auto edited = basis.target().with(which, {components[0], components[1]})) {
+        if (const auto edited = basis.target().with(basis_vector, {components[0], components[1]})) {
             basis.set(*edited);
             m_basisError.reset();
         } else {
@@ -101,7 +102,7 @@ void BasisEditor::drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector 
     }
     // Leaving the field shows the last valid value again, so the
     // explanation of a refused value is no longer needed.
-    if (fields.deactivated) m_basisError.reset();
+    if (fields.was_deactivated) m_basisError.reset();
 }
 
 void BasisEditor::drawPresets(plot::AnimatedBasis& basis) {
@@ -137,8 +138,8 @@ void BasisEditor::drawRotation(plot::AnimatedBasis& basis) {
     const InputState angle = TextInput("angle", m_angleText)
                                  .hint(m_angleInRadians ? "e.g. pi/4" : "e.g. 45")
                                  .widthPixels(ImGui::GetContentRegionAvail().x - unitsWidth - style.ItemSpacing.x);
-    if (angle.submitted) apply = true;
-    if (angle.changed) m_angleError.clear();
+    if (angle.was_submitted) apply = true;
+    if (angle.was_changed) m_angleError.clear();
 
     ImGui::SameLine(0.0f, style.ItemSpacing.x);
     int unit = m_angleInRadians ? 1 : 0;

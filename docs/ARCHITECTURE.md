@@ -47,7 +47,7 @@ code that differs between operating systems.
 | File | Responsibility |
 |------|----------------|
 | `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses, and runs of unknown letters into one-letter names (`ax` → `a x`). Evaluates nothing. |
-| `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `splitPair()` recognises a parametric curve `(f(t), g(t))`. |
+| `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `split_coordinates()` recognises a parametric curve `(f(t), g(t))`. |
 | `Formatter`  | `toPrettyMath(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
 | `NumberFormat` | Numbers for axis labels and readouts: a real minus sign, `2·10⁻⁵` for `2e-05`, as many digits as asked for. |
 | `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused, with the latest parameter values. |
@@ -92,7 +92,7 @@ the parameter values are sized once before muparser sees them, and
 | File | Responsibility |
 |------|----------------|
 | `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compileOfXY`): source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
-| `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap()` keeps the slider and the sweep on min + k·step) and a play state. `sync()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
+| `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap_to_step()` keeps the slider and the sweep on min + k·step) and a play state. `sync_with_graphs()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
 
 **`plot/curves/` — how curves are computed**
@@ -221,7 +221,7 @@ lines separately and adapts on its own. Magnify events say *how much* the
 fingers spread but not along which axis, so the view also receives indirect
 trackpad touches (`allowedTouchTypes |= NSTouchTypeMaskIndirect`), and each
 pinch step carries the offset between the same two fingers before and after
-it, in trackpad points. `zoom::pinchFactors` zooms each axis by how much the
+it, in trackpad points. `zoom::compute_pinch_factors` zooms each axis by how much the
 fingers spread along it:
 
     factorₓ = (|afterₓ| + s) / (|beforeₓ| + s),   likewise for y   (s = 6 pt ≈ 2 mm)
@@ -348,7 +348,7 @@ const Style style = Style().padding(14, 12).rounding(9); // restored at the clos
 
 | File | Responsibility |
 |------|----------------|
-| `Context`    | The fonts and the display scale every widget uses; `px()` converts logical points to pixels. Installed once by `Application`. |
+| `Context`    | The fonts and the display scale every widget uses; `to_pixels()` converts logical points to pixels. Installed once by `Application`. |
 | `Style`      | Scoped style changes: pushed by the chain, popped by the destructor (or `restore()`), in logical points. |
 | `Widgets`    | `Text`, `Button`, `IconButton`, `Segmented`, `Checkbox`, `TextInput`, `NumberFields`, `Section`, `FlowRow`, `IdScope`, `Indented`, and the anchored `tooltip()`. |
 | `Containers` | `Island` (the floating windows), `Card` (a function's box with its color strip), `ScrollArea` (smooth scrolling, auto-hiding scrollbar). |
@@ -523,7 +523,7 @@ One frame:
    last six frames is used instead (capped at 0.1 s after a stall; started
    anew after a pause, so that animations do not jump).
    `ImGui::SFML::Update()`, `Viewport::update(dt)`, `AnimatedBasis::update(dt)`
-   and `Parameters::animate(dt)`; `Parameters::sync()` hands the values to the
+   and `Parameters::animate(elapsed_seconds)`; `Parameters::sync_with_graphs()` hands the values to the
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
    curve point under the cursor.
@@ -581,7 +581,7 @@ them individually.
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
 - **An animation** — a state advanced by the frame's dt and an `isAnimating()`,
   added to `Application::pace()`; otherwise it stops a second after the last input.
-- **Something sized in pixels** — in the interface, `px()` is enough. Anything
+- **Something sized in pixels** — in the interface, `to_pixels()` is enough. Anything
   that stores the scale gets a `setPixelScale()` called from
   `Application::applyPixelScale()`.
 - **An OS feature** — `platform/Feature.hpp` and one source file per OS, listed in

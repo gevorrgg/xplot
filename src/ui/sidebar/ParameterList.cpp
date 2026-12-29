@@ -33,21 +33,21 @@ void drawParameter(plot::Parameter& parameter) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
 
     // Row: [▶] 𝑎 = [value]   step [ ]
-    if (IconButton(parameter.playing ? Icon::Pause : Icon::Play, "play")
+    if (IconButton(parameter.is_playing ? Icon::Pause : Icon::Play, "play")
             .color(colors().accent)
-            .tooltip(parameter.playing ? "Pause" : "Play: sweep between the bounds")) {
-        parameter.playing = !parameter.playing;
+            .tooltip(parameter.is_playing ? "Pause" : "Play: sweep between the bounds")) {
+        parameter.is_playing = !parameter.is_playing;
     }
     ImGui::SameLine();
     Text(math::toPrettyMath(parameter.name) + " =").math().alignedToFrame();
     ImGui::SameLine();
-    const float bound = px(kBoundWidth);
+    const float bound = to_pixels(kBoundWidth);
     const char* stepLabel = "step";
     const float stepLabelWidth = ImGui::CalcTextSize(stepLabel).x;
     const InputState value = NumberFields("value", parameter.value)
                                  .widthPixels(ImGui::GetContentRegionAvail().x - stepLabelWidth - bound -
                                               2.0f * spacing);
-    if (value.changed) {
+    if (value.was_changed) {
         parameter.value = tame(parameter.value);
         // A value typed beyond the bounds moves them.
         parameter.min = std::min(parameter.min, parameter.value);
@@ -59,9 +59,9 @@ void drawParameter(plot::Parameter& parameter) {
     tooltip("The slider moves in steps of this size; 0 moves it freely.");
     ImGui::SameLine();
     const InputState step = NumberFields("step", parameter.step).widthPixels(bound);
-    if (step.changed) {
+    if (step.was_changed) {
         parameter.step = std::max(0.0, tame(parameter.step));
-        parameter.value = parameter.snap(parameter.value);
+        parameter.value = parameter.snap_to_step(parameter.value);
     }
 
     // Row: [min] ────●──── [max]
@@ -69,17 +69,17 @@ void drawParameter(plot::Parameter& parameter) {
     ImGui::SameLine();
     if (Slider("slider", parameter.value, parameter.min, parameter.max)
             .widthPixels(ImGui::GetContentRegionAvail().x - bound - spacing)) {
-        parameter.value = parameter.snap(parameter.value);
-        parameter.playing = false;  // the hand takes over
+        parameter.value = parameter.snap_to_step(parameter.value);
+        parameter.is_playing = false;  // the hand takes over
     }
     ImGui::SameLine();
     const InputState max = NumberFields("max", parameter.max).widthPixels(bound);
 
-    if (min.changed || max.changed) {
+    if (min.was_changed || max.was_changed) {
         parameter.min = tame(parameter.min);
         parameter.max = tame(parameter.max);
         if (parameter.min > parameter.max) std::swap(parameter.min, parameter.max);
-        parameter.value = parameter.snap(parameter.value);
+        parameter.value = parameter.snap_to_step(parameter.value);
     }
 }
 

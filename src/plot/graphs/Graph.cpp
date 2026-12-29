@@ -42,8 +42,8 @@ Vec2d Graph::evaluatePoint(double t) const {
     return {m_parts[0].expression(t), m_parts[1].expression(t)};
 }
 
-const math::ExpressionPool* Graph::evaluators(std::size_t part) const {
-    return part < m_parts.size() ? m_parts[part].evaluators.get() : nullptr;
+const math::ExpressionPool* Graph::expression_pool(std::size_t formula_index) const {
+    return formula_index < m_parts.size() ? m_parts[formula_index].expression_pool.get() : nullptr;
 }
 
 void Graph::setRange(TRange range) {
@@ -67,7 +67,7 @@ void Graph::setParameters(const std::function<double(const std::string&)>& value
                 partChanged = true;
             }
         }
-        if (partChanged) part.evaluators->setParameters(values);
+        if (partChanged) part.expression_pool->setParameters(values);
         changed = changed || partChanged;
     }
     if (changed) ++m_revision;
@@ -117,7 +117,7 @@ void Graph::compile() {
     std::vector<std::string> sources{m_source};
     std::string_view variable = "x";
     const auto equation = math::splitEquation(m_source);
-    if (const auto pair = math::splitPair(m_source)) {
+    if (const auto pair = math::split_coordinates(m_source)) {
         m_kind = Kind::Parametric;
         sources = {std::string(pair->first), std::string(pair->second)};
         variable = "t";
@@ -139,8 +139,8 @@ void Graph::compile() {
             m_error = std::move(compiled.error());
             return;
         }
-        auto evaluators = std::make_unique<math::ExpressionPool>(*compiled);
-        parts.push_back({std::move(*compiled), std::move(evaluators)});
+        auto expression_pool = std::make_unique<math::ExpressionPool>(*compiled);
+        parts.push_back({std::move(*compiled), std::move(expression_pool)});
     }
     m_parts = std::move(parts);
 

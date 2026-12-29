@@ -55,7 +55,7 @@ std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Sce
 
     for (const Graph& graph : graphs) {
         if (!graph.isPlottable() || graph.isFunction()) continue;
-        const SampledCurve* curve = scene.curve(graph.id());
+        const SampledCurve* curve = scene.find_curve(graph.id());
         if (curve == nullptr) continue;
 
         // The closest point of each segment: segments are a few pixels
@@ -106,19 +106,19 @@ std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& sc
     return best;
 }
 
-sf::Vector2f basisVectorTip(const PlotTransform& transform, BasisVector which) {
-    return transform.toScreen(which == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
+sf::Vector2f locate_basis_vector_tip(const PlotTransform& transform, BasisVector basis_vector) {
+    return transform.toScreen(basis_vector == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
 }
 
 std::optional<BasisVector> findBasisHandleNear(const PlotTransform& transform, sf::Vector2f cursor,
                                                float maxDistance) {
     std::optional<BasisVector> best;
     float bestDistance = maxDistance;
-    for (const BasisVector which : {BasisVector::I, BasisVector::J}) {
-        const float distance = (basisVectorTip(transform, which) - cursor).length();
+    for (const BasisVector basis_vector : {BasisVector::I, BasisVector::J}) {
+        const float distance = (locate_basis_vector_tip(transform, basis_vector) - cursor).length();
         if (distance <= bestDistance) {
             bestDistance = distance;
-            best = which;
+            best = basis_vector;
         }
     }
     return best;

@@ -24,7 +24,7 @@ namespace gc::platform {
 
 /// Draws the window's title bar dark or light, to match the app's theme,
 /// where the platform lets an app choose (macOS, Windows 10 and newer).
-void setDarkTitleBar(sf::WindowBase& window, bool dark);
+void setDarkTitleBar(sf::WindowBase& window, bool is_dark);
 
 /// The title bar the app draws under (extendIntoTitleBar()) as it is now, in
 /// pixels from the window's top left.
@@ -54,7 +54,7 @@ void extendIntoTitleBar(sf::WindowBase& window);
 /// Where the title bar and the window buttons are now. Empty where the app
 /// does not draw under the title bar. Lay out for it every frame, as it
 /// changes when the window enters and leaves full screen.
-[[nodiscard]] TitleBar titleBar(const sf::WindowBase& window);
+[[nodiscard]] TitleBar measure_title_bar(const sf::WindowBase& window);
 
 /// What a press on the title bar does, for a press on the strip the app
 /// draws under: moves the window by dragging, or — on a double click — zooms

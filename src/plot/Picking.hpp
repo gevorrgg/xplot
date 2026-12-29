@@ -56,7 +56,8 @@ struct CurvePoint {
 
 /// Screen position of the tip of a basis vector, i.e. of the point with
 /// coordinates (1, 0) for î or (0, 1) for ĵ.
-[[nodiscard]] sf::Vector2f basisVectorTip(const PlotTransform& transform, BasisVector which);
+[[nodiscard]] sf::Vector2f locate_basis_vector_tip(const PlotTransform& transform,
+                                                   BasisVector basis_vector);
 
 /// The basis vector whose tip is within @p maxDistance pixels of @p cursor
 /// (the closer one if both are).

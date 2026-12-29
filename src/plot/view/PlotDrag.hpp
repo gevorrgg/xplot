@@ -42,7 +42,7 @@ public:
     [[nodiscard]] std::optional<BasisVector> vector() const { return m_vector; }
 
 private:
-    void moveVector(BasisVector which, sf::Vector2f tip, bool snap);
+    void moveVector(BasisVector basis_vector, sf::Vector2f tip, bool snap);
 
     /// Pulls @p tip (world coordinates) onto a round coordinate when it is
     /// within a few pixels of one, per axis; elsewhere it moves freely.

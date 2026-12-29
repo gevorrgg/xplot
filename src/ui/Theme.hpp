@@ -17,7 +17,7 @@ void applyTheme(float pixelScale);
 
 /// Switches the interface to the dark or the light colors: ImGui's style
 /// colors and colors(). Call between frames or before anything is drawn.
-void setDarkTheme(bool dark);
+void setDarkTheme(bool is_dark);
 
 /// Converts an SFML color to ImGui's packed 32-bit format.
 [[nodiscard]] ImU32 toImU32(sf::Color color, float alpha = 1.0f);
@@ -30,7 +30,7 @@ void setDarkTheme(bool dark);
 
 /// Named colors used directly by widgets, for the current theme.
 struct UiColors {
-    bool dark;         ///< true for the dark theme
+    bool is_dark;      ///< true for the dark theme
     ImVec4 text;       ///< ordinary text
     ImVec4 textMuted;  ///< secondary text
     ImVec4 textFaint;  ///< hints, barely there

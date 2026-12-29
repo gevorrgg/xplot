@@ -11,8 +11,8 @@ constexpr double kDarkMinimumLightness = 0.64;
 
 }  // namespace
 
-sf::Color adaptToBackground(sf::Color color, bool dark) {
-    if (!dark) return color;
+sf::Color adaptToBackground(sf::Color color, bool is_dark) {
+    if (!is_dark) return color;
     const double r = color.r / 255.0, g = color.g / 255.0, b = color.b / 255.0;
     const double high = std::max({r, g, b});
     const double low = std::min({r, g, b});

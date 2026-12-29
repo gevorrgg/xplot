@@ -21,11 +21,11 @@ void drawFooter(plot::Viewport& viewport, const std::optional<PointText>& cursor
     const sf::Vector2f plotCenter = viewport.focusCenter();
     ImGui::SameLine();
     if (Button("−").id("zoomOut").square().repeat().tooltip("Zoom out (− key)")) {
-        viewport.zoom(plotCenter, plot::zoom::factor(-plot::zoom::kPerStep));
+        viewport.zoom(plotCenter, plot::zoom::compute_factor(-plot::zoom::exponent_per_step));
     }
     ImGui::SameLine();
     if (Button("+").id("zoomIn").square().repeat().tooltip("Zoom in (+ key)")) {
-        viewport.zoom(plotCenter, plot::zoom::factor(plot::zoom::kPerStep));
+        viewport.zoom(plotCenter, plot::zoom::compute_factor(plot::zoom::exponent_per_step));
     }
 
     if (cursor) {

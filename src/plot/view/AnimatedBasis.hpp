@@ -54,8 +54,8 @@ public:
     /// Called again with a new target, it continues from where it is.
     void follow(const Basis& basis);
 
-    /// Advances the animation by @p dtSeconds.
-    void update(double dtSeconds);
+    /// Advances the animation by @p elapsed_seconds.
+    void update(double elapsed_seconds);
 
 private:
     Basis m_start;

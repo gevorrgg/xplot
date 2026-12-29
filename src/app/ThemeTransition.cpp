@@ -100,9 +100,9 @@ float ThemeTransition::radiusAt(double progress, float finalRadius) {
     return static_cast<float>(eased) * finalRadius;
 }
 
-void ThemeTransition::draw(sf::RenderTarget& target, double dtSeconds) {
+void ThemeTransition::draw(sf::RenderTarget& target, double elapsed_seconds) {
     if (!m_progress || !m_shader || !m_snapshot) return;
-    *m_progress += std::clamp(dtSeconds, 0.0, 0.1) / kSeconds;
+    *m_progress += std::clamp(elapsed_seconds, 0.0, 0.1) / kSeconds;
     if (*m_progress >= 1.0) {
         m_progress.reset();
         return;

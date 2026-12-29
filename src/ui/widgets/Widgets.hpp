@@ -215,9 +215,9 @@ private:
 
 /// What happened to a field this frame.
 struct InputState {
-    bool changed = false;      ///< the value was edited
-    bool submitted = false;    ///< Enter was pressed to leave it
-    bool deactivated = false;  ///< the user left it (Enter, Tab or a click elsewhere)
+    bool was_changed = false;      ///< the value was edited
+    bool was_submitted = false;    ///< Enter was pressed to leave it
+    bool was_deactivated = false;  ///< the user left it (Enter, Tab or a click elsewhere)
 };
 
 /// A single-line text field.

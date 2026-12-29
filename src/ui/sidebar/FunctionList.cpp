@@ -36,16 +36,17 @@ void drawColorSwatch(plot::Graph& graph) {
     const ImVec2 c{(min.x + max.x) / 2.0f, (min.y + max.y) / 2.0f};
     if (ImGui::IsItemHovered()) drawList->AddCircleFilled(c, size / 2.0f, toImU32(displayColor(graph.color()), 0.15f));
     if (graph.isVisible()) {
-        drawList->AddCircleFilled(c, px(8.0f), toImU32(displayColor(graph.color())));
+        drawList->AddCircleFilled(c, to_pixels(8.0f), toImU32(displayColor(graph.color())));
     } else {
-        drawList->AddCircle(c, px(7.5f), toImU32(displayColor(graph.color())), 0, px(2.0f));  // a ring: hidden
+        drawList->AddCircle(c, to_pixels(7.5f), toImU32(displayColor(graph.color())), 0,
+                            to_pixels(2.0f));  // a ring: hidden
     }
 
     if (!ImGui::BeginPopup("##color")) return;
     Text("Graph color").muted();
 
     constexpr std::size_t kPerRow = 4;
-    const float chip = px(32.0f);
+    const float chip = to_pixels(32.0f);
     for (std::size_t i = 0; i < plot::kGraphColors.size(); ++i) {
         if (i % kPerRow != 0) ImGui::SameLine();
         const IdScope id(static_cast<int>(i));
@@ -70,7 +71,7 @@ void drawColorSwatch(plot::Graph& graph) {
 /// in view.
 bool isImplicitCurveNotFound(const plot::Graph& graph, const plot::Scene* scene) {
     if (scene == nullptr || graph.kind() != plot::Graph::Kind::Implicit || !graph.isPlottable()) return false;
-    const plot::SampledCurve* curve = scene->curve(graph.id());
+    const plot::SampledCurve* curve = scene->find_curve(graph.id());
     return curve != nullptr && curve->pieces.empty();
 }
 
@@ -107,7 +108,7 @@ void drawFormulaPreview(plot::Graph& graph, const plot::Scene* scene) {
     ImGui::SameLine();
     std::array<double, 2> range{graph.range().min, graph.range().max};
     const InputState edit = NumberFields("t range", range).fillWidth();
-    if (edit.changed) graph.setRange({range[0], range[1]});
+    if (edit.was_changed) graph.setRange({range[0], range[1]});
 }
 
 }  // namespace
@@ -142,8 +143,8 @@ void FunctionList::drawCard(plot::Graph& graph, std::size_t index, PendingEdits&
                                  .hint("e.g. sin(x) or 2x^2 - 1")
                                  .widthPixels(ImGui::GetContentRegionAvail().x - 2.0f * (buttonSize + spacing))
                                  .focus(focus);
-    if (field.changed) graph.setSource(std::move(text));
-    if (field.submitted) edits.addEmpty = true;
+    if (field.was_changed) graph.setSource(std::move(text));
+    if (field.was_submitted) edits.addEmpty = true;
 
     ImGui::SameLine();
     const bool visible = graph.isVisible();

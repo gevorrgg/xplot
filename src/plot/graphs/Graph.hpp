@@ -80,17 +80,17 @@ public:
     [[nodiscard]] bool isPlottable() const { return m_visible && !m_parts.empty(); }
 
     /// Evaluates the function at @p x; NaN if it does not compile or is a
-    /// parametric curve. Not thread-safe: from other threads use evaluators().
+    /// parametric curve. Not thread-safe: from other threads use expression_pool().
     [[nodiscard]] double evaluate(double x) const;
 
     /// The point of a parametric curve at @p t; NaNs if it does not compile
     /// or is a function. Not thread-safe.
     [[nodiscard]] Vec2d evaluatePoint(double t) const;
 
-    /// Copies of the function — or of a parametric curve's x(t) (@p part 0)
-    /// and y(t) (part 1), or of an implicit curve's F(x, y) − G(x, y) — for
+    /// Copies of the function — or of a parametric curve's x(t) (@p formula_index 0)
+    /// and y(t) (index 1), or of an implicit curve's F(x, y) − G(x, y) — for
     /// evaluating on several threads at once; null if it does not compile.
-    [[nodiscard]] const math::ExpressionPool* evaluators(std::size_t part = 0) const;
+    [[nodiscard]] const math::ExpressionPool* expression_pool(std::size_t formula_index = 0) const;
 
     /// Where t runs for a parametric curve.
     [[nodiscard]] TRange range() const { return m_range; }
@@ -109,7 +109,7 @@ public:
     [[nodiscard]] std::uint64_t revision() const { return m_revision; }
 
     /// The color chosen for the curve; a dark canvas draws it lighter
-    /// (CanvasTheme::curve()).
+    /// (CanvasTheme::adapt_curve_color()).
     [[nodiscard]] sf::Color color() const { return m_color; }
     /// Changes the color; nothing is recomputed.
     void setColor(sf::Color color) { m_color = color; }
@@ -123,7 +123,7 @@ private:
     /// One compiled expression: the function, or x(t) or y(t).
     struct Part {
         math::Expression expression;
-        std::unique_ptr<math::ExpressionPool> evaluators;
+        std::unique_ptr<math::ExpressionPool> expression_pool;
     };
 
     void compile();

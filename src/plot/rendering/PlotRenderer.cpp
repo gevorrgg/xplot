@@ -112,9 +112,9 @@ void PlotRenderer::draw(sf::RenderTarget& target, const PlotTransform& transform
     drawCurves(target, graphs, scene);
     drawIntersections(target, scene);
 
-    if (overlay.visible) {
-        for (const BasisVector which : {BasisVector::I, BasisVector::J}) {
-            drawBasisVector(target, transform, which, overlay.active == which);
+    if (overlay.are_vectors_visible) {
+        for (const BasisVector basis_vector : {BasisVector::I, BasisVector::J}) {
+            drawBasisVector(target, transform, basis_vector, overlay.active_vector == basis_vector);
         }
     }
     if (highlight) drawHighlight(target, *highlight);
@@ -261,12 +261,13 @@ void PlotRenderer::drawCurves(sf::RenderTarget& target, const GraphList& graphs,
                               const Scene& scene) const {
     // In list order, so later graphs are drawn on top of earlier ones.
     for (const Graph& graph : graphs) {
-        const SampledCurve* curve = scene.curve(graph.id());
+        const SampledCurve* curve = scene.find_curve(graph.id());
         if (curve == nullptr) continue;
 
         sf::VertexArray triangles(sf::PrimitiveType::Triangles);
         for (const ScreenPolyline& piece : curve->pieces) {
-            appendThickPolyline(triangles, piece, px(kCurveWidth), m_theme->curve(graph.color()));
+            appendThickPolyline(triangles, piece, px(kCurveWidth),
+                                m_theme->adapt_curve_color(graph.color()));
         }
         target.draw(triangles);
     }
@@ -280,17 +281,18 @@ void PlotRenderer::drawIntersections(sf::RenderTarget& target, const Scene& scen
     marker.setFillColor(m_theme->intersectionFill);
     marker.setOutlineThickness(px(kIntersectionRing));
     for (const Intersection& point : scene.intersections()) {
-        marker.setOutlineColor(point.ring ? m_theme->curve(*point.ring) : m_theme->intersection);
+        marker.setOutlineColor(point.ring ? m_theme->adapt_curve_color(*point.ring)
+                                          : m_theme->intersection);
         marker.setPosition(point.screen);
         target.draw(marker);
     }
 }
 
 void PlotRenderer::drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
-                                   BasisVector which, bool active) const {
-    const sf::Color color = which == BasisVector::I ? m_theme->basisI : m_theme->basisJ;
+                                   BasisVector basis_vector, bool active) const {
+    const sf::Color color = basis_vector == BasisVector::I ? m_theme->basisI : m_theme->basisJ;
     const sf::Vector2f origin = transform.toScreen({0.0, 0.0});
-    const sf::Vector2f tip = basisVectorTip(transform, which);
+    const sf::Vector2f tip = locate_basis_vector_tip(transform, basis_vector);
     const sf::Vector2f arrow = tip - origin;
     const float length = arrow.length();
     if (length < 1.0f) return;
@@ -327,7 +329,7 @@ void PlotRenderer::drawBasisVector(sf::RenderTarget& target, const PlotTransform
     target.draw(head);
 
     // "î" / "ĵ" just beyond the tip.
-    sf::Text name = makeLabel(which == BasisVector::I ? "î" : "ĵ", color, kVectorLabelSize);
+    sf::Text name = makeLabel(basis_vector == BasisVector::I ? "î" : "ĵ", color, kVectorLabelSize);
     name.setStyle(sf::Text::Bold);
     placeLabel(name, Vec2d(tip), Vec2d(direction), transform.viewport().canvas());
     target.draw(name);
@@ -339,7 +341,8 @@ void PlotRenderer::drawHighlight(sf::RenderTarget& target, const CurvePoint& poi
     dot.setOrigin({radius, radius});
     dot.setPosition(point.screen);
     // A curve point in its curve's color; an intersection in the marker color.
-    dot.setFillColor(point.color ? m_theme->curve(*point.color) : m_theme->intersection);
+    dot.setFillColor(point.color ? m_theme->adapt_curve_color(*point.color)
+                                 : m_theme->intersection);
     dot.setOutlineColor(m_theme->intersectionFill);
     dot.setOutlineThickness(px(kHighlightOutline));
     target.draw(dot);

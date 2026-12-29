@@ -25,13 +25,14 @@ constexpr float kMarkerMargin = 8.0f;
 /// functions point into it.
 class LeasedShape {
 public:
-    LeasedShape(const Graph& graph, const SampledCurve& curve) : m_first(graph.evaluators(0)->acquire()) {
+    LeasedShape(const Graph& graph, const SampledCurve& curve)
+        : m_first(graph.expression_pool(0)->acquire()) {
         switch (graph.kind()) {
             case Graph::Kind::Function:
                 m_shape = functionShape(curve.pieces, [this](double u) { return m_first(u); });
                 break;
             case Graph::Kind::Parametric:
-                m_second.emplace(graph.evaluators(1)->acquire());
+                m_second.emplace(graph.expression_pool(1)->acquire());
                 m_shape = parametricShape(curve.pieces, curve.parameters,
                                           [this](double t) { return Vec2d{m_first(t), (*m_second)(t)}; });
                 break;
@@ -67,7 +68,7 @@ bool Scene::ViewKey::matches(const ViewKey& other) const {
            matrix == other.matrix && canvas == other.canvas;
 }
 
-const SampledCurve* Scene::curve(GraphId id) const {
+const SampledCurve* Scene::find_curve(GraphId id) const {
     const auto found = m_curves.find(id);
     return found == m_curves.end() ? nullptr : &found->second;
 }
@@ -107,7 +108,7 @@ std::vector<const Graph*> Scene::findStaleGraphs(std::span<const Graph* const> p
     // New or edited since they were sampled.
     std::vector<const Graph*> stale;
     for (const Graph* graph : plotted) {
-        const SampledCurve* existing = curve(graph->id());
+        const SampledCurve* existing = find_curve(graph->id());
         if (existing == nullptr || existing->revision != graph->revision()) stale.push_back(graph);
     }
     return stale;
@@ -164,7 +165,7 @@ void Scene::sampleCurves(std::span<const Graph* const> stale) {
     for (const Graph* graph : stale) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
-        curve.values.assign(m_grid.count, std::numeric_limits<double>::quiet_NaN());
+        curve.samples.assign(m_grid.count, std::numeric_limits<double>::quiet_NaN());
         curve.pieces.clear();
         for (std::size_t begin = 0; begin < m_grid.count; begin += chunkSize) {
             chunks.push_back({graph, &curve, begin, std::min(begin + chunkSize, m_grid.count)});
@@ -173,16 +174,18 @@ void Scene::sampleCurves(std::span<const Graph* const> stale) {
 
     m_pool->parallelFor(chunks.size(), [&](std::size_t i) {
         const Chunk& chunk = chunks[i];
-        const auto f = chunk.graph->evaluators()->acquire();
-        for (std::size_t n = chunk.begin; n < chunk.end; ++n) chunk.curve->values[n] = f(m_grid.u(n));
+        const auto f = chunk.graph->expression_pool()->acquire();
+        for (std::size_t n = chunk.begin; n < chunk.end; ++n)
+            chunk.curve->samples[n] = f(m_grid.u(n));
     });
 }
 
 void Scene::buildPolylines(std::span<const Graph* const> stale, const PlotTransform& transform) {
     m_pool->parallelFor(stale.size(), [&](std::size_t i) {
         SampledCurve& curve = m_curves.at(stale[i]->id());
-        const auto f = stale[i]->evaluators()->acquire();
-        curve.pieces = plot::buildPolylines(m_grid, curve.values, transform, [&f](double u) { return f(u); });
+        const auto f = stale[i]->expression_pool()->acquire();
+        curve.pieces =
+            plot::buildPolylines(m_grid, curve.samples, transform, [&f](double u) { return f(u); });
     });
 }
 
@@ -190,14 +193,14 @@ void Scene::traceParametric(std::span<const Graph* const> stale, const PlotTrans
     for (const Graph* graph : stale) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
-        curve.values.clear();
+        curve.samples.clear();
         curve.pieces.clear();
         curve.parameters.clear();
     }
     m_pool->parallelFor(stale.size(), [&](std::size_t i) {
         const Graph& graph = *stale[i];
-        const auto x = graph.evaluators(0)->acquire();
-        const auto y = graph.evaluators(1)->acquire();
+        const auto x = graph.expression_pool(0)->acquire();
+        const auto y = graph.expression_pool(1)->acquire();
         ParametricTrace trace =
             plot::traceParametric([&](double t) { return Vec2d{x(t), y(t)}; }, graph.range(), transform);
         SampledCurve& curve = m_curves.at(graph.id());
@@ -212,15 +215,15 @@ void Scene::traceImplicit(std::span<const Graph* const> stale, const PlotTransfo
     for (const Graph* graph : stale) {
         SampledCurve& curve = m_curves[graph->id()];
         curve.revision = graph->revision();
-        curve.values.clear();
+        curve.samples.clear();
         curve.parameters.clear();
-        curve.pieces = plot::traceImplicit(*graph->evaluators(), transform, m_pool);
+        curve.pieces = plot::traceImplicit(*graph->expression_pool(), transform, m_pool);
     }
 }
 
 std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, const PlotTransform& transform,
                                                    const sf::FloatRect& area) const {
-    const auto f = graph.evaluators()->acquire();
+    const auto f = graph.expression_pool()->acquire();
     std::vector<Intersection> crossings;
     const auto add = [&](Vec2d point) {
         const sf::Vector2f screen = transform.toScreen(point);
@@ -235,7 +238,7 @@ std::vector<Intersection> Scene::findAxisCrossings(const Graph& graph, const Plo
     // Zeros: where the function meets the u axis, v = 0.
     const std::vector<double> zeros(m_grid.count, 0.0);
     for (const Vec2d point : findIntersections(
-             m_grid, m_curves.at(graph.id()).values, zeros, [&f](double u) { return f(u); },
+             m_grid, m_curves.at(graph.id()).samples, zeros, [&f](double u) { return f(u); },
              [](double) { return 0.0; })) {
         add({point.x, 0.0});
     }
@@ -268,10 +271,11 @@ std::vector<Vec2d> Scene::findCurveIntersections(const Graph& first, const Graph
     if (first.isFunction() && second.isFunction()) {
         // Two functions share the sample grid: compare them sample by sample.
         // Leases from two different pools: each thread has its own copies.
-        const auto f = first.evaluators()->acquire();
-        const auto g = second.evaluators()->acquire();
-        return findIntersections(m_grid, m_curves.at(first.id()).values, m_curves.at(second.id()).values,
-                                 [&f](double u) { return f(u); }, [&g](double u) { return g(u); });
+        const auto f = first.expression_pool()->acquire();
+        const auto g = second.expression_pool()->acquire();
+        return findIntersections(
+            m_grid, m_curves.at(first.id()).samples, m_curves.at(second.id()).samples,
+            [&f](double u) { return f(u); }, [&g](double u) { return g(u); });
     }
     const LeasedShape a(first, m_curves.at(first.id()));
     const LeasedShape b(second, m_curves.at(second.id()));

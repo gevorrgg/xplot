@@ -24,7 +24,7 @@ struct Pinch {
     /// x to the right, y up — only the sizes matter). Present when the
     /// system reports the touches and the same two fingers were down at
     /// both steps. How it changed along each axis decides how much each
-    /// axis zooms; see plot::zoom::pinchFactors.
+    /// axis zooms; see plot::zoom::compute_pinch_factors.
     struct Fingers {
         sf::Vector2f before;  ///< at the previous step
         sf::Vector2f after;   ///< now

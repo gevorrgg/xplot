@@ -20,7 +20,9 @@ constexpr double kSnapRadius = 5.0;
 void PlotDrag::begin(sf::Vector2f mouse, std::optional<BasisVector> handle) {
     m_anchor = mouse;
     m_vector = handle;
-    if (handle) m_grabOffset = basisVectorTip(PlotTransform(m_viewport, m_basis.current()), *handle) - mouse;
+    if (handle)
+        m_grabOffset =
+            locate_basis_vector_tip(PlotTransform(m_viewport, m_basis.current()), *handle) - mouse;
 }
 
 void PlotDrag::moveTo(sf::Vector2f mouse, bool snap) {
@@ -38,7 +40,7 @@ void PlotDrag::end() {
     m_vector.reset();
 }
 
-void PlotDrag::moveVector(BasisVector which, sf::Vector2f tip, bool snap) {
+void PlotDrag::moveVector(BasisVector basis_vector, sf::Vector2f tip, bool snap) {
     // Basis vectors are given in standard coordinates, the camera's world
     // coordinates: the tip follows the mouse in world space.
     Vec2d target = m_viewport.toWorld(tip);
@@ -48,7 +50,7 @@ void PlotDrag::moveVector(BasisVector which, sf::Vector2f tip, bool snap) {
     // the steps between mouse events. The other vector is taken from the
     // target, where the drag is heading. A position that would make î and ĵ
     // (nearly) parallel is skipped: the vector keeps its last valid target.
-    if (const auto basis = m_basis.target().with(which, target)) m_basis.follow(*basis);
+    if (const auto basis = m_basis.target().with(basis_vector, target)) m_basis.follow(*basis);
 }
 
 Vec2d PlotDrag::snapToRoundValues(Vec2d tip) const {

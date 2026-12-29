@@ -18,13 +18,13 @@ struct Parameter {
     double min = -10.0;     ///< left end of the slider
     double max = 10.0;      ///< right end of the slider
     double step = 0.0;      ///< the slider moves by this much: min, min + step, …; 0 — freely
-    bool playing = false;   ///< the value sweeps between min and max by itself
+    bool is_playing = false;  ///< the value sweeps between min and max by itself
     int direction = 1;      ///< which way it is sweeping: +1 up, −1 down
     double playhead = 1.0;  ///< where the sweep is, before snapping to the step
 
     /// @p v clamped to [min, max] and, with a step, moved to the nearest
     /// min + k·step inside the range.
-    [[nodiscard]] double snap(double v) const;
+    [[nodiscard]] double snap_to_step(double v) const;
 };
 
 /// Every parameter the graphs use, shared between them: `a` is the same
@@ -40,11 +40,11 @@ public:
 
     /// Brings the list up to date with the formulas in @p graphs and gives
     /// every graph the current values.
-    void sync(GraphList& graphs);
+    void sync_with_graphs(GraphList& graphs);
 
-    /// Advances the playing parameters by @p dtSeconds: each moves towards
+    /// Advances the playing parameters by @p elapsed_seconds: each moves towards
     /// one end of its range and turns back there.
-    void animate(double dtSeconds);
+    void animate(double elapsed_seconds);
 
     /// The parameters some graph uses, in order of first appearance.
     [[nodiscard]] std::span<Parameter> used() { return std::span(m_all).first(m_usedCount); }

@@ -55,9 +55,9 @@ public:
     /// True while the reveal is on screen.
     [[nodiscard]] bool isRunning() const { return m_progress.has_value(); }
 
-    /// Advances by @p dtSeconds and draws the old picture around the circle;
+    /// Advances by @p elapsed_seconds and draws the old picture around the circle;
     /// nothing when no reveal is running.
-    void draw(sf::RenderTarget& target, double dtSeconds);
+    void draw(sf::RenderTarget& target, double elapsed_seconds);
 
     /// The circle's radius at @p progress (0 … 1, linear in time) when the
     /// farthest corner is @p finalRadius away: eased in and out, from 0 to it.

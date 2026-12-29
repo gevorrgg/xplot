@@ -46,7 +46,8 @@ TEST_F(PlotTransformTest, BasisVectorsAppearAtTheirStandardPositions) {
     useBasis({1.0, 1.0}, {-1.0, 2.0});
     // (1, 0) in basis coordinates is the tip of î = (1, 1): 100 px right, 100 px up.
     EXPECT_EQ(transform.toScreen({1.0, 0.0}), sf::Vector2f(500.0f, 200.0f));
-    EXPECT_EQ(gc::plot::basisVectorTip(transform, BasisVector::J), sf::Vector2f(300.0f, 100.0f));
+    EXPECT_EQ(gc::plot::locate_basis_vector_tip(transform, BasisVector::J),
+              sf::Vector2f(300.0f, 100.0f));
 }
 
 TEST_F(PlotTransformTest, ToCoordinatesInvertsToScreen) {
@@ -135,7 +136,7 @@ TEST_F(PlotTransformTest, PickingReportsBasisCoordinates) {
 }
 
 TEST_F(PlotTransformTest, FindsTheBasisHandleUnderTheCursor) {
-    const sf::Vector2f iTip = gc::plot::basisVectorTip(transform, BasisVector::I);
+    const sf::Vector2f iTip = gc::plot::locate_basis_vector_tip(transform, BasisVector::I);
     EXPECT_EQ(gc::plot::findBasisHandleNear(transform, iTip + sf::Vector2f(4.0f, 3.0f), 10.0f),
               BasisVector::I);
     EXPECT_FALSE(gc::plot::findBasisHandleNear(transform, iTip + sf::Vector2f(30.0f, 0.0f), 10.0f));

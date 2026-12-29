@@ -62,7 +62,7 @@ void AnimatedBasis::animateTo(const Basis& basis) {
     m_motion = Motion::Interpolate;
 }
 
-void AnimatedBasis::update(double dtSeconds) {
+void AnimatedBasis::update(double elapsed_seconds) {
     if (!isAnimating()) return;
 
     if (m_motion == Motion::Follow) {
@@ -71,7 +71,7 @@ void AnimatedBasis::update(double dtSeconds) {
         // curve however the time is sliced. The vectors are blended
         // linearly — while one vector is dragged the other stays exactly
         // put — and if a blend would be degenerate the target is taken.
-        const double t = 1.0 - std::exp(-std::max(0.0, dtSeconds) / kFollowSeconds);
+        const double t = 1.0 - std::exp(-std::max(0.0, elapsed_seconds) / kFollowSeconds);
         const auto next = Basis::make(lerp(m_current.i(), m_target.i(), t),
                                       lerp(m_current.j(), m_target.j(), t));
         if (next && !isClose(*next, m_target)) {
@@ -82,7 +82,7 @@ void AnimatedBasis::update(double dtSeconds) {
         return;
     }
 
-    m_progress = std::min(1.0, m_progress + dtSeconds / m_duration);
+    m_progress = std::min(1.0, m_progress + elapsed_seconds / m_duration);
     if (m_motion == Motion::Rotate) {
         // At progress 1 this is exactly m_target (same computation).
         m_current = m_start.rotated(m_angle * ease(m_progress));

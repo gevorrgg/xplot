@@ -23,8 +23,8 @@ namespace gc::plot {
 
 /// How the basis vectors are shown on top of the plot.
 struct BasisOverlay {
-    bool visible = true;                ///< draw î and ĵ as arrows from the origin
-    std::optional<BasisVector> active;  ///< hovered or dragged: its handle is emphasised
+    bool are_vectors_visible = true;           ///< draw î and ĵ as arrows from the origin
+    std::optional<BasisVector> active_vector;  ///< hovered or dragged: its handle is emphasised
 };
 
 /// Renders one frame of the plot: grid, axes, tick labels, curves, the
@@ -69,7 +69,7 @@ private:
     void drawCurves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
     void drawIntersections(sf::RenderTarget& target, const Scene& scene) const;
     void drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
-                         BasisVector which, bool active) const;
+                         BasisVector basis_vector, bool active) const;
     void drawHighlight(sf::RenderTarget& target, const CurvePoint& point) const;
 
     /// Places @p label next to @p anchor, pushed away from it along the unit

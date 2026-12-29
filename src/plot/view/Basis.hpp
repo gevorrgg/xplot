@@ -61,7 +61,8 @@ public:
     [[nodiscard]] static std::expected<Basis, BasisError> make(Vec2d i, Vec2d j);
 
     /// The same basis with one vector replaced, if the result is valid.
-    [[nodiscard]] std::expected<Basis, BasisError> with(BasisVector which, Vec2d vector) const;
+    [[nodiscard]] std::expected<Basis, BasisError> with(BasisVector basis_vector,
+                                                        Vec2d vector) const;
 
     /// The basis turned counter-clockwise by @p radians: R(θ)·B. Rotation
     /// keeps lengths and angles, so the result is always valid.
@@ -75,8 +76,10 @@ public:
 
     [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }  ///< î in standard coordinates
     [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }  ///< ĵ in standard coordinates
-    /// î or ĵ, as @p which says, in standard coordinates.
-    [[nodiscard]] Vec2d vector(BasisVector which) const { return which == BasisVector::I ? i() : j(); }
+    /// î or ĵ, as @p basis_vector says, in standard coordinates.
+    [[nodiscard]] Vec2d vector(BasisVector basis_vector) const {
+        return basis_vector == BasisVector::I ? i() : j();
+    }
 
     /// B = [î ĵ].
     [[nodiscard]] const Mat2& matrix() const { return m_matrix; }

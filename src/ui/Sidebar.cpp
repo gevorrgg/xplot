@@ -45,20 +45,23 @@ float Sidebar::revealed() const {
     return 1.0f - u * u * u / 2.0f;
 }
 
-void Sidebar::advanceReveal(double dtSeconds) {
-    const double step = std::clamp(dtSeconds, 0.0, 0.1) / kRevealSeconds;
+void Sidebar::advanceReveal(double elapsed_seconds) {
+    const double step = std::clamp(elapsed_seconds, 0.0, 0.1) / kRevealSeconds;
     m_reveal = std::clamp(m_reveal + (m_shown ? step : -step), 0.0, 1.0);
 }
 
 float Sidebar::width(float windowWidth) const {
-    const float margins = m_placement == Placement::Floating ? px(2.0f * kIslandMargin) : 0.0f;
-    const float widest = std::max(px(kMinWidth), windowWidth - margins - px(kMinPlotWidth));
+    const float margins =
+        m_placement == Placement::Floating ? to_pixels(2.0f * kIslandMargin) : 0.0f;
+    const float widest =
+        std::max(to_pixels(kMinWidth), windowWidth - margins - to_pixels(kMinPlotWidth));
     // Whole pixels, so the right edge stays sharp.
-    return std::round(std::clamp(px(m_width), px(kMinWidth), widest));
+    return std::round(std::clamp(to_pixels(m_width), to_pixels(kMinWidth), widest));
 }
 
 float Sidebar::reservedWidth(float windowWidth) const {
-    const float margins = m_placement == Placement::Floating ? px(2.0f * kIslandMargin) : 0.0f;
+    const float margins =
+        m_placement == Placement::Floating ? to_pixels(2.0f * kIslandMargin) : 0.0f;
     return (width(windowWidth) + margins) * revealed();
 }
 
@@ -69,18 +72,20 @@ sf::FloatRect Sidebar::bounds(sf::Vector2f windowSize) const {
     if (m_placement == Placement::Docked) {
         return {{-panelWidth * hidden, 0.0f}, {panelWidth, windowSize.y}};
     }
-    const float margin = px(kIslandMargin);
-    const float travel = panelWidth + px(2.0f * kIslandMargin + 20.0f);
+    const float margin = to_pixels(kIslandMargin);
+    const float travel = panelWidth + to_pixels(2.0f * kIslandMargin + 20.0f);
     return {{margin - travel * hidden, margin}, {panelWidth, std::max(0.0f, windowSize.y - 2.0f * margin)}};
 }
 
 sf::FloatRect Sidebar::showButtonBounds() const {
-    const float margin = px(m_placement == Placement::Floating ? kIslandMargin : 8.0f);
-    const float size = px(32.0f);
+    const float margin = to_pixels(m_placement == Placement::Floating ? kIslandMargin : 8.0f);
+    const float size = to_pixels(32.0f);
     if (m_windowButtons && m_placement == Placement::Floating) {
         // In the window buttons' row, just right of them.
         const sf::FloatRect& buttons = *m_windowButtons;
-        return {{buttons.position.x + buttons.size.x + px(14.0f), buttons.getCenter().y - size / 2.0f}, {size, size}};
+        return {{buttons.position.x + buttons.size.x + to_pixels(14.0f),
+                 buttons.getCenter().y - size / 2.0f},
+                {size, size}};
     }
     return {{margin, margin}, {size, size}};
 }
@@ -95,9 +100,9 @@ bool Sidebar::covers(sf::Vector2f point, sf::Vector2f windowSize) const {
 sf::FloatRect Sidebar::edgeBounds(sf::Vector2f windowSize) const {
     // Between the rounded corners, where the edge is straight.
     const sf::FloatRect panel = bounds(windowSize);
-    const float corner = m_placement == Placement::Floating ? px(kIslandRounding) : 0.0f;
-    return {{panel.position.x + panel.size.x - px(kEdgeInside), panel.position.y + corner},
-            {px(kEdgeInside + kEdgeOutside), std::max(1.0f, panel.size.y - 2.0f * corner)}};
+    const float corner = m_placement == Placement::Floating ? to_pixels(kIslandRounding) : 0.0f;
+    return {{panel.position.x + panel.size.x - to_pixels(kEdgeInside), panel.position.y + corner},
+            {to_pixels(kEdgeInside + kEdgeOutside), std::max(1.0f, panel.size.y - 2.0f * corner)}};
 }
 
 void Sidebar::dragEdge(sf::Vector2f windowSize) {
@@ -106,11 +111,11 @@ void Sidebar::dragEdge(sf::Vector2f windowSize) {
     const ImGuiIO& io = ImGui::GetIO();
     if (!ImGui::IsMousePosValid() || io.MouseDelta.x == 0.0f) return;
 
-    const float left = m_placement == Placement::Floating ? px(kIslandMargin) : 0.0f;
+    const float left = m_placement == Placement::Floating ? to_pixels(kIslandMargin) : 0.0f;
     const float wanted = io.MousePos.x - *m_edgeGrab - left;
-    m_shown = wanted >= px(kMinWidth) / 2.0f;
-    m_width = wanted / px(1.0f);
-    m_width = width(windowSize.x) / px(1.0f);  // within the limits
+    m_shown = wanted >= to_pixels(kMinWidth) / 2.0f;
+    m_width = wanted / to_pixels(1.0f);
+    m_width = width(windowSize.x) / to_pixels(1.0f);  // within the limits
 }
 
 void Sidebar::drawEdge(sf::Vector2f windowSize) {
@@ -142,7 +147,7 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
             m_width = kDefaultWidth;
         } else {
-            m_edgeGrab = io.MousePos.x - (strip.position.x + px(kEdgeInside));
+            m_edgeGrab = io.MousePos.x - (strip.position.x + to_pixels(kEdgeInside));
         }
     }
     if (!ImGui::IsItemActive()) m_edgeGrab.reset();
@@ -157,8 +162,8 @@ void Sidebar::drawEdge(sf::Vector2f windowSize) {
     if (m_edgeGlow > 0.0f) {
         ImVec4 color = colors().textFaint;  // quiet: a hint, not an accent
         color.w *= m_edgeGlow * revealed();
-        const float middle = origin.x + strip.position.x + px(kEdgeInside);
-        const float half = px(kEdgeLineWidth) / 2.0f;
+        const float middle = origin.x + strip.position.x + to_pixels(kEdgeInside);
+        const float half = to_pixels(kEdgeLineWidth) / 2.0f;
         const float top = origin.y + strip.position.y;
         ImGui::GetWindowDrawList()->AddRectFilled({middle - half, top}, {middle + half, top + strip.size.y},
                                                   ImGui::GetColorU32(color), half);
@@ -225,11 +230,11 @@ void Sidebar::drawHeader() {
         const ImVec2 window = ImGui::GetWindowPos();
         const float frame = ImGui::GetFrameHeight();
         const float inset = buttons.position.x - window.x;
-        const float glyph = px(16.0f);  // the sidebar icon's width
+        const float glyph = to_pixels(16.0f);  // the sidebar icon's width
         ImGui::SetCursorPos({ImGui::GetWindowWidth() - inset - glyph - (frame - glyph) / 2.0f,
                              buttons.getCenter().y - window.y - frame / 2.0f});
         if (IconButton(Icon::Sidebar, "hide").tooltip(hideTooltip)) m_shown = false;
-        ImGui::SetCursorPosY(buttons.position.y + buttons.size.y - window.y + px(14.0f));
+        ImGui::SetCursorPosY(buttons.position.y + buttons.size.y - window.y + to_pixels(14.0f));
         Text("XPlot").title();
     } else {
         Text("XPlot").title().alignedToFrame();

@@ -9,7 +9,7 @@ namespace gc::math {
 
 /// n for a @p value of d × 10ⁿ, 1 ≤ d < 10; a hair below a power of ten
 /// counts as it. @p value must not be 0.
-[[nodiscard]] int decimalExponent(double value);
+[[nodiscard]] int find_decimal_exponent(double value);
 
 /// @p value with exactly @p decimals digits after the point: `−1.50`.
 [[nodiscard]] std::string formatFixed(double value, int decimals);
@@ -25,6 +25,6 @@ namespace gc::math {
 
 /// As many significant digits as tell @p value from one @p resolution away,
 /// from 4 to the 15 a double holds.
-[[nodiscard]] int significantDigitsFor(double value, double resolution);
+[[nodiscard]] int choose_significant_digits(double value, double resolution);
 
 }  // namespace gc::math

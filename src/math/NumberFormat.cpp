@@ -36,7 +36,9 @@ std::string withoutTrailingZeros(std::string text) {
 
 }  // namespace
 
-int decimalExponent(double value) { return static_cast<int>(std::floor(std::log10(std::abs(value)) + 1e-9)); }
+int find_decimal_exponent(double value) {
+    return static_cast<int>(std::floor(std::log10(std::abs(value)) + 1e-9));
+}
 
 std::string formatFixed(double value, int decimals) {
     return withTypographicMinus(std::format("{:.{}f}", value, decimals));
@@ -59,7 +61,7 @@ std::string formatNumber(double value, int significantDigits) {
     if (std::abs(value) < kZero) return "0";
     if (!std::isfinite(value)) return withTypographicMinus(std::format("{}", value));
 
-    const int exponent = decimalExponent(value);
+    const int exponent = find_decimal_exponent(value);
     if (exponent < kMinPlainExponent || exponent >= std::max(kMaxPlainExponent, significantDigits)) {
         return formatScientific(value, significantDigits - 1);
     }
@@ -67,11 +69,12 @@ std::string formatNumber(double value, int significantDigits) {
     return withTypographicMinus(withoutTrailingZeros(std::format("{:.{}f}", value, decimals)));
 }
 
-int significantDigitsFor(double value, double resolution) {
+int choose_significant_digits(double value, double resolution) {
     constexpr int kFewest = 4;
     constexpr int kMost = 15;
     if (value == 0.0 || !std::isfinite(value) || !std::isfinite(resolution) || resolution <= 0.0) return kFewest;
-    return std::clamp(decimalExponent(value) - decimalExponent(resolution) + 1, kFewest, kMost);
+    return std::clamp(find_decimal_exponent(value) - find_decimal_exponent(resolution) + 1, kFewest,
+                      kMost);
 }
 
 }  // namespace gc::math

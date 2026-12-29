@@ -44,15 +44,15 @@ TEST_F(SceneTest, ParallelSamplesEqualSequentialOnes) {
     const auto& graph = graphs.add("tan(x) + sqrt(abs(x))");
     scene.update(graphs, transform);
 
-    const auto* curve = scene.curve(graph.id());
+    const auto* curve = scene.find_curve(graph.id());
     ASSERT_NE(curve, nullptr);
-    ASSERT_EQ(curve->values.size(), scene.grid().count);
-    for (std::size_t n = 0; n < curve->values.size(); ++n) {
+    ASSERT_EQ(curve->samples.size(), scene.grid().count);
+    for (std::size_t n = 0; n < curve->samples.size(); ++n) {
         const double expected = graph.evaluate(scene.grid().u(n));
         if (std::isnan(expected)) {
-            EXPECT_TRUE(std::isnan(curve->values[n]));
+            EXPECT_TRUE(std::isnan(curve->samples[n]));
         } else {
-            EXPECT_DOUBLE_EQ(curve->values[n], expected);
+            EXPECT_DOUBLE_EQ(curve->samples[n], expected);
         }
     }
     EXPECT_EQ(curve->pieces, gc::plot::sampleCurve(graph, transform));
@@ -72,7 +72,7 @@ TEST_F(SceneTest, FindsIntersectionsOfVisibleGraphsOnly) {
     line.setVisible(false);
     scene.update(graphs, transform);
     EXPECT_TRUE(between(scene, true).empty());
-    EXPECT_EQ(scene.curve(line.id()), nullptr);
+    EXPECT_EQ(scene.find_curve(line.id()), nullptr);
 }
 
 TEST_F(SceneTest, IntersectionsFollowTheBasis) {
@@ -96,17 +96,17 @@ TEST_F(SceneTest, RecomputesOnlyWhatChanged) {
     graphs.add("cos(x)");
     auto& first = graphs[0];  // (add() may move earlier graphs)
     scene.update(graphs, transform);
-    const auto* sine = scene.curve(first.id());
-    const double* sineData = sine->values.data();
+    const auto* sine = scene.find_curve(first.id());
+    const double* sineData = sine->samples.data();
 
     // Nothing changed: the very same samples are kept.
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.curve(first.id())->values.data(), sineData);
+    EXPECT_EQ(scene.find_curve(first.id())->samples.data(), sineData);
 
     // A new formula for the first graph: its samples are redone.
     first.setSource("x");
     scene.update(graphs, transform);
-    EXPECT_DOUBLE_EQ(scene.curve(first.id())->values[10], scene.grid().u(10));
+    EXPECT_DOUBLE_EQ(scene.find_curve(first.id())->samples[10], scene.grid().u(10));
 
     // A new view: everything is redone, on the new grid.
     viewport.zoomImmediately({400.0f, 300.0f}, 2.0);
@@ -133,7 +133,7 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     graphs.add("x");  // a function through the circle
     scene.update(graphs, transform);
 
-    const auto* curve = scene.curve(circle);
+    const auto* curve = scene.find_curve(circle);
     ASSERT_NE(curve, nullptr);
     ASSERT_EQ(curve->pieces.size(), 1u);
     const auto& piece = curve->pieces[0];
@@ -153,7 +153,7 @@ TEST_F(SceneTest, BreaksParametricCurvesAtJumps) {
     curve.setRange({-3.0, 3.0});
     scene.update(graphs, transform);
     // tan jumps at ±π/2: three branches.
-    EXPECT_EQ(scene.curve(curve.id())->pieces.size(), 3u);
+    EXPECT_EQ(scene.find_curve(curve.id())->pieces.size(), 3u);
 }
 
 TEST_F(SceneTest, PicksPointsOnParametricCurves) {
@@ -221,7 +221,7 @@ TEST_F(SceneTest, TracesImplicitCurvesAsClosedLoops) {
     const auto id = graphs.add("x^2 + y^2 = 4").id();
     scene.update(graphs, transform);
 
-    const auto* curve = scene.curve(id);
+    const auto* curve = scene.find_curve(id);
     ASSERT_NE(curve, nullptr);
     ASSERT_EQ(curve->pieces.size(), 1u);
     const auto& loop = curve->pieces[0];
@@ -235,7 +235,7 @@ TEST_F(SceneTest, ImplicitCurvesSkipPoles) {
     // its left side minus right side, 1/x − y, changes sign across x = 0.
     const auto id = graphs.add("1/x - y = 0").id();
     scene.update(graphs, transform);
-    const auto* curve = scene.curve(id);
+    const auto* curve = scene.find_curve(id);
     ASSERT_NE(curve, nullptr);
     EXPECT_EQ(curve->pieces.size(), 2u);  // the two branches, nothing along x = 0
     for (const auto& piece : curve->pieces) {
@@ -250,7 +250,7 @@ TEST_F(SceneTest, ImplicitCurvesFollowTheBasis) {
     basis = Basis::make({1.0, 0.5}, {-0.5, 1.0}).value();
     const auto id = graphs.add("x^2 + y^2 = 1").id();
     scene.update(graphs, transform);
-    const auto* curve = scene.curve(id);
+    const auto* curve = scene.find_curve(id);
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
     const auto& loop = curve->pieces[0];
@@ -268,7 +268,7 @@ TEST_F(SceneTest, ImplicitCurvesHaveNoSpikes) {
         circles.add("x^2 + y^2 = " + std::to_string(0.5 + 0.0137 * k));
         Scene local{threads};
         local.update(circles, transform);
-        for (const auto& loop : local.curve(circles[0].id())->pieces) {
+        for (const auto& loop : local.find_curve(circles[0].id())->pieces) {
             for (std::size_t i = 2; i < loop.size(); ++i) {
                 ASSERT_GT((loop[i] - loop[i - 1]).dot(loop[i - 1] - loop[i - 2]), 0.0f) << "circle " << k;
             }
@@ -373,25 +373,25 @@ TEST_F(SceneTest, CurveIntersectionsFollowTheBasis) {
 TEST_F(SceneTest, SearchesOnlyForIntersectionsOfTheChangedGraph) {
     for (const char* source : {"sin(x)", "x/2", "x^2 + y^2 = 4", "(2cos(t), sin(t))"}) graphs.add(source);
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 6u + 4u);  // every pair, and every graph with the axes
+    EXPECT_EQ(scene.search_count(), 6u + 4u);  // every pair, and every graph with the axes
 
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 0u);
+    EXPECT_EQ(scene.search_count(), 0u);
 
     graphs[0].setSource("cos(x)");
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 3u + 1u);  // its three pairs and its axis crossings
+    EXPECT_EQ(scene.search_count(), 3u + 1u);  // its three pairs and its axis crossings
 
     graphs[1].setVisible(false);  // nothing new to find
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 0u);
+    EXPECT_EQ(scene.search_count(), 0u);
     graphs[1].setVisible(true);
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 3u + 1u);
+    EXPECT_EQ(scene.search_count(), 3u + 1u);
 
     viewport.pan({10.0f, 0.0f});  // another view: everything
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.searchesRun(), 6u + 4u);
+    EXPECT_EQ(scene.search_count(), 6u + 4u);
 }
 
 TEST_F(SceneTest, KeptIntersectionsEqualThoseFoundAnew) {
@@ -460,7 +460,7 @@ TEST_F(SceneTest, FunctionsBreakAtJumps) {
         const auto id = list.add(source).id();
         Scene local{threads};
         local.update(list, transform);
-        const auto* curve = local.curve(id);
+        const auto* curve = local.find_curve(id);
         ASSERT_NE(curve, nullptr) << source;
         EXPECT_GT(curve->pieces.size(), 1u) << source;
         EXPECT_LT(longestStep(curve->pieces, viewport, 1), 0.05) << source;
@@ -473,7 +473,7 @@ TEST_F(SceneTest, StepsReachUpToTheJump) {
     scene.update(graphs, transform);
     // The step [0, 1) ends right before x = 1, not a pixel earlier.
     bool found = false;
-    for (const auto& piece : scene.curve(id)->pieces) {
+    for (const auto& piece : scene.find_curve(id)->pieces) {
         const Vec2d first = viewport.toWorld(piece.front());
         const Vec2d last = viewport.toWorld(piece.back());
         if (std::abs(first.y) > 1e-3) continue;
@@ -491,7 +491,7 @@ TEST_F(SceneTest, SteepContinuousFunctionsStayConnected) {
         const auto id = list.add(source).id();
         Scene local{threads};
         local.update(list, transform);
-        EXPECT_EQ(local.curve(id)->pieces.size(), 1u) << source;
+        EXPECT_EQ(local.find_curve(id)->pieces.size(), 1u) << source;
     }
 }
 
@@ -500,7 +500,7 @@ TEST_F(SceneTest, ParametricCurvesBreakAtJumps) {
     auto& curve = graphs.add("(floor(t)/2, t)");
     curve.setRange({-2.5, 2.5});
     scene.update(graphs, transform);
-    const auto& pieces = scene.curve(curve.id())->pieces;
+    const auto& pieces = scene.find_curve(curve.id())->pieces;
     EXPECT_EQ(pieces.size(), 6u);  // floor(t) = −3, −2, …, 2
     EXPECT_LT(longestStep(pieces, viewport, 0), 0.05);
 }
@@ -508,7 +508,7 @@ TEST_F(SceneTest, ParametricCurvesBreakAtJumps) {
 TEST_F(SceneTest, ImplicitCurvesSkipJumps) {
     const auto id = graphs.add("floor(x) = y").id();
     scene.update(graphs, transform);
-    const auto* curve = scene.curve(id);
+    const auto* curve = scene.find_curve(id);
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
     // Every point lies on a step: no lines join them at x = n.
@@ -526,7 +526,7 @@ TEST_F(SceneTest, EquationsInXAloneAreSolved) {
     // sin(x) = 0.5 is the vertical lines x = π/6 + 2πk and 5π/6 + 2πk.
     const auto id = graphs.add("sin(x) = 0.5").id();
     scene.update(graphs, transform);
-    const auto* curve = scene.curve(id);
+    const auto* curve = scene.find_curve(id);
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
     for (const auto& piece : curve->pieces) {
@@ -542,7 +542,7 @@ TEST_F(SceneTest, CurvesThatOnlyTouchZeroAreNotFound) {
         const auto id = list.add(source).id();
         Scene local{threads};
         local.update(list, transform);
-        const auto* curve = local.curve(id);
+        const auto* curve = local.find_curve(id);
         ASSERT_NE(curve, nullptr) << source;
         EXPECT_TRUE(curve->pieces.empty()) << source;
     }
@@ -555,7 +555,7 @@ TEST_F(SceneTest, FrequentJumpsBreakAcrossTheWholeCanvas) {
     viewport.setCanvas({{0.0f, 0.0f}, {1600.0f, 600.0f}});
     const auto id = graphs.add("floor(50x)/10 - 5x").id();
     scene.update(graphs, transform);
-    const auto& pieces = scene.curve(id)->pieces;
+    const auto& pieces = scene.find_curve(id)->pieces;
     EXPECT_GT(pieces.size(), 790u);  // 16 units, 50 teeth each
     for (const auto& piece : pieces) {
         for (std::size_t i = 1; i < piece.size(); ++i) {
@@ -573,6 +573,6 @@ TEST_F(SceneTest, VerySteepContinuousFunctionsStayConnected) {
         const auto id = list.add(source).id();
         Scene local{threads};
         local.update(list, transform);
-        EXPECT_EQ(local.curve(id)->pieces.size(), 1u) << source;
+        EXPECT_EQ(local.find_curve(id)->pieces.size(), 1u) << source;
     }
 }

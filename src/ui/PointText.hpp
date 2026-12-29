@@ -21,7 +21,7 @@ struct PointText {
 /// @param unitsPerPixel plot::PlotTransform::unitsPerPixel().
 [[nodiscard]] inline PointText describePoint(plot::Vec2d coordinates, plot::Vec2d unitsPerPixel) {
     const auto text = [](double value, double resolution) {
-        return math::formatNumber(value, math::significantDigitsFor(value, resolution));
+        return math::formatNumber(value, math::choose_significant_digits(value, resolution));
     };
     return {text(coordinates.x, unitsPerPixel.x), text(coordinates.y, unitsPerPixel.y)};
 }

@@ -93,7 +93,8 @@ private:
 
 /// If @p source is a pair `(a, b)` — a parametric curve `(f(t), g(t))` —
 /// returns its two parts; otherwise std::nullopt.
-[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> splitPair(std::string_view source);
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> split_coordinates(
+    std::string_view source);
 
 /// Removes an optional `y =` / `f(x) =` prefix from @p source.
 [[nodiscard]] std::string_view stripDefinitionPrefix(std::string_view source);

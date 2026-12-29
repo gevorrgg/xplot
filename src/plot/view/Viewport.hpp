@@ -149,8 +149,8 @@ public:
     /// button zoom.
     [[nodiscard]] sf::Vector2f focusCenter() const;
 
-    /// Advances the zoom animation by @p dtSeconds.
-    void update(double dtSeconds);
+    /// Advances the zoom animation by @p elapsed_seconds.
+    void update(double elapsed_seconds);
 
     /// True while a zoom is still moving.
     [[nodiscard]] bool isAnimating() const { return m_scale != m_targetScale; }

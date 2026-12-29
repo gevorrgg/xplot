@@ -152,7 +152,8 @@ bool Application::surroundingsChanged() {
     if (time < m_nextLook) return false;
     m_nextLook = time + kLookSeconds;
     const bool scaled = followDisplayScale();
-    return scaled || platform::systemPrefersDark() != m_systemDark || platform::titleBar(m_window) != m_titleBar;
+    return scaled || platform::systemPrefersDark() != m_systemDark ||
+           platform::measure_title_bar(m_window) != m_titleBar;
 }
 
 void Application::applyPixelScale() {
@@ -207,14 +208,14 @@ void Application::handlePinch(const platform::Pinch& pinch) {
     if (pinch.fingers) {
         // Each axis zooms by how far the fingers spread along it: sideways
         // zooms X, up and down zooms Y, diagonally both.
-        const plot::Vec2d factors = plot::zoom::pinchFactors(plot::Vec2d(pinch.fingers->before),
-                                                             plot::Vec2d(pinch.fingers->after));
+        const plot::Vec2d factors = plot::zoom::compute_pinch_factors(
+            plot::Vec2d(pinch.fingers->before), plot::Vec2d(pinch.fingers->after));
         m_viewport.zoomImmediately(pinch.position, factors);
     } else {
         // Direction unknown: uniform. log(1 + m) because the fingers' spread
         // changed by the factor 1 + m, and the scale follows it exactly.
         const double exponent = std::log1p(pinch.magnification) * plot::zoom::kPinchGain;
-        m_viewport.zoomImmediately(pinch.position, plot::zoom::factor(exponent));
+        m_viewport.zoomImmediately(pinch.position, plot::zoom::compute_factor(exponent));
     }
 }
 
@@ -256,7 +257,8 @@ void Application::handleMousePress(const sf::Event::MouseButtonPressed& press) {
 void Application::handleMouseWheel(const sf::Event::MouseWheelScrolled& wheel) {
     const sf::Vector2f position(wheel.position);
     if (wheel.wheel == sf::Mouse::Wheel::Vertical && isOnPlot(position)) {
-        m_viewport.zoom(position, plot::zoom::factor(wheel.delta * plot::zoom::kPerWheelNotch));
+        m_viewport.zoom(position, plot::zoom::compute_factor(wheel.delta *
+                                                             plot::zoom::exponent_per_wheel_notch));
     }
 }
 
@@ -271,9 +273,13 @@ void Application::handleKeyPress(const sf::Event::KeyPressed& key) {
     switch (key.code) {
         case sf::Keyboard::Key::Home: m_viewport.reset(); break;
         case sf::Keyboard::Key::Equal:
-        case sf::Keyboard::Key::Add: m_viewport.zoom(center, plot::zoom::factor(plot::zoom::kPerStep)); break;
+        case sf::Keyboard::Key::Add:
+            m_viewport.zoom(center, plot::zoom::compute_factor(plot::zoom::exponent_per_step));
+            break;
         case sf::Keyboard::Key::Hyphen:
-        case sf::Keyboard::Key::Subtract: m_viewport.zoom(center, plot::zoom::factor(-plot::zoom::kPerStep)); break;
+        case sf::Keyboard::Key::Subtract:
+            m_viewport.zoom(center, plot::zoom::compute_factor(-plot::zoom::exponent_per_step));
+            break;
         default: break;
     }
 }
@@ -319,7 +325,7 @@ bool Application::isOnPlot(sf::Vector2f position) const {
 void Application::updateTitleBar() {
     // Asked every frame: the window buttons may move as the window enters or
     // leaves full screen, and the sidebar and the corner buttons follow them.
-    m_titleBar = platform::titleBar(m_window);
+    m_titleBar = platform::measure_title_bar(m_window);
     const bool buttons = m_titleBar.windowButtons.size.x > 0.0f;
     m_sidebar.setWindowButtons(buttons ? std::optional(m_titleBar.windowButtons) : std::nullopt);
     m_themeSwitch.setRow(buttons ? std::optional(m_titleBar.windowButtons.getCenter().y) : std::nullopt);
@@ -395,7 +401,7 @@ void Application::advanceAnimations(sf::Time dt) {
     m_viewport.update(dt.asSeconds());
     m_basis.update(dt.asSeconds());
     m_parameters.animate(dt.asSeconds());
-    m_parameters.sync(m_graphs);
+    m_parameters.sync_with_graphs(m_graphs);
     if (!m_showBasisVectors && m_drag.vector()) m_drag.end();
 }
 
@@ -434,7 +440,7 @@ void Application::drawInterface(const CursorTargets& targets, sf::Time dt) {
                     .cursor = targets.cursor,
                     .scene = &m_scene});
     m_themeSwitch.draw(dt.asSeconds(), sf::Vector2f(m_window.getSize()));
-    m_parameters.sync(m_graphs);  // a formula or a slider may have changed
+    m_parameters.sync_with_graphs(m_graphs);  // a formula or a slider may have changed
     updateCanvas();  // the sidebar may be sliding in or out
     ui::usePointerOverClickableItems();
     if (targets.highlight) {
@@ -449,8 +455,9 @@ void Application::drawPlot(const CursorTargets& targets, sf::Time dt) {
     // the latest.
     const plot::PlotTransform latest = transform();
     m_scene.update(m_graphs, latest);
-    m_renderer.draw(m_window, latest, m_graphs, m_scene, targets.highlight,
-                    {.visible = m_showBasisVectors, .active = targets.activeHandle});
+    m_renderer.draw(
+        m_window, latest, m_graphs, m_scene, targets.highlight,
+        {.are_vectors_visible = m_showBasisVectors, .active_vector = targets.activeHandle});
     ImGui::SFML::Render(m_window);  // the interface on top of the plot
     m_themeTransition.draw(m_window, dt.asSeconds());
     if (m_capturePending) {

@@ -41,8 +41,12 @@ void Style::restore() {
     if (m_vars > 0) ImGui::PopStyleVar(std::exchange(m_vars, 0));
 }
 
-float Style::px1(float points) { return px(points); }
+float Style::px1(float points) {
+    return to_pixels(points);
+}
 
-ImVec2 Style::px2(float x, float y) { return px(x, y); }
+ImVec2 Style::px2(float x, float y) {
+    return to_pixels(x, y);
+}
 
 }  // namespace gc::ui

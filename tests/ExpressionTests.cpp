@@ -180,18 +180,18 @@ TEST(EvaluateConstant, RejectsParameters) {
 }
 
 TEST(SplitPair, FindsTheTwoPartsOfAParametricCurve) {
-    const auto pair = gc::math::splitPair(" (cos(t), sin(2t)) ");
+    const auto pair = gc::math::split_coordinates(" (cos(t), sin(2t)) ");
     ASSERT_TRUE(pair);
     EXPECT_EQ(pair->first, "cos(t)");
     EXPECT_EQ(pair->second, " sin(2t)");
 }
 
 TEST(SplitPair, IgnoresOtherCommas) {
-    EXPECT_FALSE(gc::math::splitPair("max(1, x)"));
-    EXPECT_FALSE(gc::math::splitPair("(1, 2) + (3, 4)"));
-    EXPECT_FALSE(gc::math::splitPair("((1, 2))"));
-    EXPECT_FALSE(gc::math::splitPair("(1, 2, 3)"));
-    EXPECT_FALSE(gc::math::splitPair("(x + 1)"));
+    EXPECT_FALSE(gc::math::split_coordinates("max(1, x)"));
+    EXPECT_FALSE(gc::math::split_coordinates("(1, 2) + (3, 4)"));
+    EXPECT_FALSE(gc::math::split_coordinates("((1, 2))"));
+    EXPECT_FALSE(gc::math::split_coordinates("(1, 2, 3)"));
+    EXPECT_FALSE(gc::math::split_coordinates("(x + 1)"));
 }
 
 TEST(ExpressionOfXY, EvaluatesAtAPoint) {

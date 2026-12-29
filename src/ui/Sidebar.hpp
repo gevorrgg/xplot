@@ -128,7 +128,7 @@ private:
     void drawEdge(sf::Vector2f windowSize);
     void dragEdge(sf::Vector2f windowSize);
     [[nodiscard]] sf::FloatRect edgeBounds(sf::Vector2f windowSize) const;
-    void advanceReveal(double dtSeconds);
+    void advanceReveal(double elapsed_seconds);
 
     /// How far the panel is shown, eased: 0 hidden … 1 fully shown.
     [[nodiscard]] float revealed() const;

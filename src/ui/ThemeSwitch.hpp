@@ -51,9 +51,9 @@ public:
     /// Switches between the light and the dark theme.
     void toggle() { m_dark = !m_dark; }
 
-    /// Advances the fading by @p dtSeconds and draws the button while it is
+    /// Advances the fading by @p elapsed_seconds and draws the button while it is
     /// visible; a click on it switches the theme. @p windowSize in pixels.
-    void draw(double dtSeconds, sf::Vector2f windowSize);
+    void draw(double elapsed_seconds, sf::Vector2f windowSize);
 
     /// True if @p point is on the button while it can be seen: input there
     /// is not for the plot.

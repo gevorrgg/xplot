@@ -18,17 +18,19 @@
 namespace gc::plot::zoom {
 
 /// Exponent of one mouse-wheel notch (wheel delta 1.0): e^0.14 ≈ ×1.15.
-inline constexpr double kPerWheelNotch = 0.14;
+inline constexpr double exponent_per_wheel_notch = 0.14;
 
 /// Exponent of one press of + / − or one click on a zoom button: ≈ ×1.35.
-inline constexpr double kPerStep = 0.30;
+inline constexpr double exponent_per_step = 0.30;
 
 /// Gain applied to a trackpad pinch's magnification. A pinch reports how
 /// much the fingers spread (0.1 = 10 %); with gain 1 the plot follows them.
 inline constexpr double kPinchGain = 1.0;
 
 /// The scale factor for a zoom exponent: e^exponent.
-[[nodiscard]] inline double factor(double exponent) { return std::exp(exponent); }
+[[nodiscard]] inline double compute_factor(double exponent) {
+    return std::exp(exponent);
+}
 
 /// Distance (in points on the trackpad, 1/72 inch: 6 points ≈ 2 mm) added to both finger
 /// offsets before they are compared. It keeps the ratio sane when the
@@ -59,7 +61,7 @@ inline constexpr double kMaxPinchStep = 2.0;
 /// its spread can be. An axis along which the fingers moved apart much less
 /// than along the other (below kFollowerDeadZone … kFollowerFull of it) is
 /// faded out, so the plot does not drift on the axis not being pinched.
-[[nodiscard]] inline Vec2d pinchFactors(Vec2d before, Vec2d after) {
+[[nodiscard]] inline Vec2d compute_pinch_factors(Vec2d before, Vec2d after) {
     const auto logRatio = [](double from, double to) {
         return std::log((std::abs(to) + kFingerSoftening) / (std::abs(from) + kFingerSoftening));
     };

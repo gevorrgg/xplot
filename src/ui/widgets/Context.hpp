@@ -27,9 +27,13 @@ void setContext(const Context& context);
 [[nodiscard]] inline const Fonts& fonts() { return context().fonts; }
 
 /// Converts a length in logical points to physical pixels.
-[[nodiscard]] inline float px(float points) { return points * context().pixelScale; }
+[[nodiscard]] inline float to_pixels(float points) {
+    return points * context().pixelScale;
+}
 
 /// Converts a size in logical points to physical pixels.
-[[nodiscard]] inline ImVec2 px(float x, float y) { return {px(x), px(y)}; }
+[[nodiscard]] inline ImVec2 to_pixels(float x, float y) {
+    return {to_pixels(x), to_pixels(y)};
+}
 
 }  // namespace gc::ui

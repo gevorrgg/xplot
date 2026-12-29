@@ -409,7 +409,7 @@ TEST_F(ImGuiFixture, ChangingTheScaleKeepsTheColorsAndDoesNotAddUp) {
     gc::ui::applyTheme(2.0f);
     EXPECT_FLOAT_EQ(ImGui::GetStyle().WindowPadding.x, 2.0f * padding.x);
     EXPECT_FLOAT_EQ(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, background.x);
-    EXPECT_TRUE(gc::ui::colors().dark);
+    EXPECT_TRUE(gc::ui::colors().is_dark);
 
     gc::ui::applyTheme(1.0f);
     EXPECT_FLOAT_EQ(ImGui::GetStyle().WindowPadding.x, padding.x);
@@ -418,13 +418,13 @@ TEST_F(ImGuiFixture, ChangingTheScaleKeepsTheColorsAndDoesNotAddUp) {
 
 TEST_F(ImGuiFixture, DarkThemeSwitchesTheColors) {
     gc::ui::setDarkTheme(true);
-    EXPECT_TRUE(gc::ui::colors().dark);
+    EXPECT_TRUE(gc::ui::colors().is_dark);
     EXPECT_GT(gc::ui::colors().text.x, 0.8f);  // light text
     EXPECT_LT(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, 0.2f);  // on a dark panel
     EXPECT_NE(gc::ui::displayColor(sf::Color(40, 40, 48)), sf::Color(40, 40, 48));
 
     gc::ui::setDarkTheme(false);
-    EXPECT_FALSE(gc::ui::colors().dark);
+    EXPECT_FALSE(gc::ui::colors().is_dark);
     EXPECT_LT(gc::ui::colors().text.x, 0.2f);
     EXPECT_EQ(ImGui::GetStyle().Colors[ImGuiCol_WindowBg].x, 1.0f);
     EXPECT_EQ(gc::ui::displayColor(sf::Color(40, 40, 48)), sf::Color(40, 40, 48));
