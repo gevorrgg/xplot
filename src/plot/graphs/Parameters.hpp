@@ -22,9 +22,9 @@ struct Parameter {
     int direction = 1;      ///< which way it is sweeping: +1 up, −1 down
     double playhead = 1.0;  ///< where the sweep is, before snapping to the step
 
-    /// @p v clamped to [min, max] and, with a step, moved to the nearest
+    /// @p unsnapped clamped to [min, max] and, with a step, moved to the nearest
     /// min + k·step inside the range.
-    [[nodiscard]] double snap_to_step(double v) const;
+    [[nodiscard]] double snap_to_step(double unsnapped) const;
 };
 
 /// Every parameter the graphs use, shared between them: `a` is the same
@@ -47,9 +47,11 @@ public:
     void animate(double elapsed_seconds);
 
     /// The parameters some graph uses, in order of first appearance.
-    [[nodiscard]] std::span<Parameter> used() { return std::span(m_all).first(m_usedCount); }
+    [[nodiscard]] std::span<Parameter> used() { return std::span(m_parameters).first(m_usedCount); }
     /// The same, read-only.
-    [[nodiscard]] std::span<const Parameter> used() const { return std::span(m_all).first(m_usedCount); }
+    [[nodiscard]] std::span<const Parameter> used() const {
+        return std::span(m_parameters).first(m_usedCount);
+    }
 
     /// The parameter called @p name, or null if there is none.
     [[nodiscard]] Parameter* find(std::string_view name);
@@ -58,7 +60,7 @@ public:
     [[nodiscard]] bool isAnimating() const;
 
 private:
-    std::vector<Parameter> m_all;  ///< the used ones first, then the forgotten ones
+    std::vector<Parameter> m_parameters;  ///< the used ones first, then the forgotten ones
     std::size_t m_usedCount = 0;
 };
 

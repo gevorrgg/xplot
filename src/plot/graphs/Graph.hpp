@@ -77,7 +77,7 @@ public:
     [[nodiscard]] bool isBlank() const;
 
     /// True if the graph compiled successfully and is visible.
-    [[nodiscard]] bool isPlottable() const { return m_visible && !m_parts.empty(); }
+    [[nodiscard]] bool isPlottable() const { return m_is_visible && !m_formulas.empty(); }
 
     /// Evaluates the function at @p x; NaN if it does not compile or is a
     /// parametric curve. Not thread-safe: from other threads use expression_pool().
@@ -100,8 +100,8 @@ public:
     /// The parameters the formula uses, in order of first appearance.
     [[nodiscard]] const std::vector<std::string>& parameters() const { return m_parameters; }
 
-    /// Sets every parameter to the value @p valueOf gives for its name.
-    void setParameters(const std::function<double(const std::string&)>& valueOf);
+    /// Sets every parameter to the value @p find_parameter_value gives for its name.
+    void setParameters(const std::function<double(const std::string&)>& find_parameter_value);
 
     /// Changes whenever the curve changes — its formula, a parameter, the
     /// range of t — but not its color or visibility, so cached samples of it
@@ -115,13 +115,13 @@ public:
     void setColor(sf::Color color) { m_color = color; }
 
     /// False if the user has hidden the curve.
-    [[nodiscard]] bool isVisible() const { return m_visible; }
+    [[nodiscard]] bool isVisible() const { return m_is_visible; }
     /// Shows or hides the curve.
-    void setVisible(bool visible) { m_visible = visible; }
+    void setVisible(bool visible) { m_is_visible = visible; }
 
 private:
     /// One compiled expression: the function, or x(t) or y(t).
-    struct Part {
+    struct CompiledFormula {
         math::Expression expression;
         std::unique_ptr<math::ExpressionPool> expression_pool;
     };
@@ -134,12 +134,12 @@ private:
     std::string m_prettyText;
     std::string m_error;
     std::string m_notice;
-    std::vector<Part> m_parts;  ///< empty when it does not compile
+    std::vector<CompiledFormula> m_formulas;  ///< empty when it does not compile
     std::vector<std::string> m_parameters;
     TRange m_range;
     std::uint64_t m_revision = 0;
     sf::Color m_color;
-    bool m_visible = true;
+    bool m_is_visible = true;
 };
 
 }  // namespace gc::plot
