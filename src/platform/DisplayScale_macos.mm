@@ -5,9 +5,9 @@
 
 namespace gc::platform::detail {
 
-float nativeDisplayScale(const sf::WindowBase& window) {
+float native_display_scale(const sf::WindowBase& window) {
     @autoreleasepool {
-        return static_cast<float>(screenOf(nativeWindow(window)).backingScaleFactor);
+        return static_cast<float>(screen_of(native_window(window)).backingScaleFactor);
     }
 }
 

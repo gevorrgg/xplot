@@ -13,14 +13,14 @@ namespace gc::ui {
 /// it is global: there is one interface per process.
 struct Context {
     Fonts fonts;              ///< the loaded fonts
-    float pixelScale = 1.0f;  ///< physical pixels per logical point (2 on Retina / 4K)
+    float pixel_scale = 1.0f;  ///< physical pixels per logical point (2 on Retina / 4K)
 };
 
 /// Installs the context. Call once, after the fonts are loaded and before
 /// the first frame is drawn.
-void setContext(const Context& context);
+void set_context(const Context& context);
 
-/// What setContext() was last given.
+/// What set_context() was last given.
 [[nodiscard]] const Context& context();
 
 /// The fonts of the current context().
@@ -28,7 +28,7 @@ void setContext(const Context& context);
 
 /// Converts a length in logical points to physical pixels.
 [[nodiscard]] inline float to_pixels(float points) {
-    return points * context().pixelScale;
+    return points * context().pixel_scale;
 }
 
 /// Converts a size in logical points to physical pixels.

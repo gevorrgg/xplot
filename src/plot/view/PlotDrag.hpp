@@ -29,30 +29,30 @@ public:
 
     /// The mouse moved; nothing happens unless a drag is on. With @p should_snap a
     /// vector's tip is pulled onto round coordinates.
-    void moveTo(sf::Vector2f mouse, bool should_snap);
+    void move_to(sf::Vector2f mouse, bool should_snap);
 
     /// Ends the drag: the button was released, or its release will not be
     /// heard of (the window lost focus). Does nothing if none is on.
     void end();
 
     /// True while the drag moves the camera rather than a basis vector.
-    [[nodiscard]] bool isPanning() const { return m_anchor && !m_vector; }
+    [[nodiscard]] bool is_panning() const { return m_anchor && !m_vector; }
 
     /// The basis vector being dragged, if any.
     [[nodiscard]] std::optional<BasisVector> vector() const { return m_vector; }
 
 private:
-    void moveVector(BasisVector basis_vector, sf::Vector2f tip, bool should_snap);
+    void move_vector(BasisVector basis_vector, sf::Vector2f tip, bool should_snap);
 
     /// Pulls @p tip (world coordinates) onto a round coordinate when it is
     /// within a few pixels of one, per axis; elsewhere it moves freely.
-    [[nodiscard]] Vec2d snapToRoundValues(Vec2d tip) const;
+    [[nodiscard]] Vec2d snap_to_round_values(Vec2d tip) const;
 
     Viewport& m_viewport;
     AnimatedBasis& m_basis;
     std::optional<sf::Vector2f> m_anchor;  ///< the last mouse position, while a drag is on
     std::optional<BasisVector> m_vector;   ///< what is dragged, unless it is the view
-    sf::Vector2f m_grabOffset;  ///< from the mouse to the dragged tip, so the tip does not jump
+    sf::Vector2f m_grab_offset;  ///< from the mouse to the dragged tip, so the tip does not jump
 };
 
 }  // namespace gc::plot

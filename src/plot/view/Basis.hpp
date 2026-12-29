@@ -39,17 +39,17 @@ enum class BasisVector { I, J };
 /// usual graph.
 ///
 /// Invariant: B is invertible, and not just barely — the angle between î
-/// and ĵ is at least asin(kMinSine) and their lengths lie within
-/// [kMinLength, kMaxLength]. Instances are created through make(), which
+/// and ĵ is at least asin(min_sine) and their lengths lie within
+/// [min_length, max_length]. Instances are created through make(), which
 /// enforces this, so the conversions below are always well defined.
 class Basis {
 public:
     /// Smallest |sin∠(î, ĵ)| accepted (≈ 1.1°). It bounds the condition of
     /// B: closer to parallel, coordinates would explode and the grid
     /// would degenerate into a smear of nearly coincident lines.
-    static constexpr double kMinSine = 0.02;
-    static constexpr double kMinLength = 1e-4;  ///< the shortest basis vector allowed
-    static constexpr double kMaxLength = 1e4;   ///< the longest basis vector allowed
+    static constexpr double min_sine = 0.02;
+    static constexpr double min_length = 1e-4;  ///< the shortest basis vector allowed
+    static constexpr double max_length = 1e4;   ///< the longest basis vector allowed
 
     /// î = (1, 0), ĵ = (0, 1).
     Basis() = default;
@@ -72,7 +72,7 @@ public:
     /// y = f(x) shows the inverse function. Doing it twice gives back the
     /// original basis; the result is always valid (only the sign of the
     /// determinant changes).
-    [[nodiscard]] Basis swapped() const { return Basis(Mat2::fromColumns(j(), i())); }
+    [[nodiscard]] Basis swapped() const { return Basis(Mat2::from_columns(j(), i())); }
 
     [[nodiscard]] Vec2d i() const { return m_matrix.column0(); }  ///< î in standard coordinates
     [[nodiscard]] Vec2d j() const { return m_matrix.column1(); }  ///< ĵ in standard coordinates
@@ -89,15 +89,15 @@ public:
     [[nodiscard]] double determinant() const { return m_matrix.determinant(); }
 
     /// True for exactly î = (1, 0), ĵ = (0, 1).
-    [[nodiscard]] bool isStandard() const { return m_matrix == Mat2::identity(); }
+    [[nodiscard]] bool is_standard() const { return m_matrix == Mat2::identity(); }
 
     /// Basis coordinates (u, v) → standard coordinates: u·î + v·ĵ.
-    [[nodiscard]] Vec2d toStandard(Vec2d coordinates) const { return m_matrix * coordinates; }
+    [[nodiscard]] Vec2d to_standard(Vec2d coordinates) const { return m_matrix * coordinates; }
 
     /// Standard coordinates w → basis coordinates, by Cramer's rule:
     /// from w = u·î + v·ĵ, crossing with ĵ and î gives
     /// u = (w × ĵ) / det B and v = (î × w) / det B.
-    [[nodiscard]] Vec2d toCoordinates(Vec2d standard) const;
+    [[nodiscard]] Vec2d to_coordinates(Vec2d standard) const;
 
     /// A basis "between" @p from (progress = 0) and @p to (progress = 1), for animation.
     ///

@@ -46,7 +46,7 @@ struct IslandOptions {
     /// Makes the content exactly as wide as the window: needed when a child
     /// reaches into the padding (ScrollArea does), which the window would
     /// otherwise count as overflow and scroll sideways on a horizontal swipe.
-    bool lockContentWidth = false;
+    bool lock_content_width = false;
 };
 
 /// A fixed window floating over the plot: the sidebar and the button that
@@ -70,7 +70,7 @@ struct CardOptions {
     /// A colored strip along the left edge.
     std::optional<sf::Color> accent = std::nullopt;
     /// Opacity of the strip, 0 … 1.
-    float accentAlpha = 1.0f;
+    float accent_alpha = 1.0f;
 };
 
 /// A rounded, bordered box that grows to fit its contents.
@@ -84,7 +84,7 @@ public:
     ~Card();
 
 private:
-    void drawAccent() const;
+    void draw_accent() const;
 
     CardOptions m_options;
 };
@@ -94,7 +94,7 @@ struct ScrollState {
     float target_scroll = 0.0f;  ///< where smooth scrolling is heading
     std::optional<float>
         last_applied_scroll;       ///< the position set last frame, to notice other scrolling
-    float scrollbarAlpha = 0.0f;   ///< 0 hidden … 1 shown
+    float scrollbar_alpha = 0.0f;  ///< 0 hidden … 1 shown
 };
 
 /// A vertically scrolling area that scrolls smoothly and shows its scrollbar
@@ -108,19 +108,19 @@ class ScrollArea {
 public:
     /// Time constant of smooth scrolling: after this long 63 % of the
     /// remaining distance is covered.
-    static constexpr double kScrollSeconds = 0.075;
+    static constexpr double scroll_seconds = 0.075;
 
     /// @param id           ImGui's name for the area.
     /// @param state        what the area remembers between frames; owned by the caller.
-    /// @param heightPixels the height; negative leaves that much room below.
-    ScrollArea(std::string_view id, ScrollState& state, float heightPixels);
+    /// @param height_pixels the height; negative leaves that much room below.
+    ScrollArea(std::string_view id, ScrollState& state, float height_pixels);
     ScrollArea(const ScrollArea&) = delete;
     ScrollArea& operator=(const ScrollArea&) = delete;
     ~ScrollArea();
 
 private:
-    void updateScrollbarVisibility();
-    void scrollSmoothly();
+    void update_scrollbar_visibility();
+    void scroll_smoothly();
 
     ScrollState& m_state;
 };

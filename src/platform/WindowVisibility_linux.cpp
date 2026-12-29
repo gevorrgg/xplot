@@ -5,6 +5,8 @@
 
 namespace gc::platform {
 
-bool isWindowVisible(const sf::WindowBase&) { return true; }
+bool is_window_visible(const sf::WindowBase&) {
+    return true;
+}
 
 }  // namespace gc::platform

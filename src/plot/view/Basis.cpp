@@ -8,13 +8,13 @@ namespace gc::plot {
 namespace {
 
 /// Mirrors the second basis vector: right-multiplying by F flips ĵ.
-constexpr Mat2 kFlipJ{1.0, 0.0, 0.0, -1.0};
+constexpr Mat2 flip_j{1.0, 0.0, 0.0, -1.0};
 
 /// @p radians wrapped into (−π, π]: the short way round.
-double shortestTurn(double radians) {
-    constexpr double kTwoPi = 2.0 * std::numbers::pi;
-    double turn = std::remainder(radians, kTwoPi);
-    if (turn <= -std::numbers::pi) turn += kTwoPi;
+double shortest_turn(double radians) {
+    constexpr double two_pi = 2.0 * std::numbers::pi;
+    double turn = std::remainder(radians, two_pi);
+    if (turn <= -std::numbers::pi) turn += two_pi;
     return turn;
 }
 
@@ -27,7 +27,7 @@ Mat2 inverse(const Mat2& matrix) {
 
 /// Orientation-preserving path: polar decomposition, rotation the short way,
 /// stretches blended linearly. Requires det(from) and det(to) of one sign.
-std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double progress);
+std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, double progress);
 
 }  // namespace
 
@@ -47,38 +47,39 @@ std::expected<Basis, BasisError> Basis::make(Vec2d i, Vec2d j) {
     };
     if (!is_finite(i) || !is_finite(j)) return std::unexpected(BasisError::NotFinite);
 
-    const double iLength = i.length();
-    const double jLength = j.length();
-    if (iLength < kMinLength || jLength < kMinLength) return std::unexpected(BasisError::TooShort);
-    if (iLength > kMaxLength || jLength > kMaxLength) return std::unexpected(BasisError::TooLong);
+    const double i_length = i.length();
+    const double j_length = j.length();
+    if (i_length < min_length || j_length < min_length)
+        return std::unexpected(BasisError::TooShort);
+    if (i_length > max_length || j_length > max_length) return std::unexpected(BasisError::TooLong);
 
     // |î × ĵ| = |î|·|ĵ|·|sin∠(î, ĵ)|
-    const double sine = i.cross(j) / (iLength * jLength);
-    if (std::abs(sine) < kMinSine) return std::unexpected(BasisError::Parallel);
+    const double sine = i.cross(j) / (i_length * j_length);
+    if (std::abs(sine) < min_sine) return std::unexpected(BasisError::Parallel);
 
-    return Basis(Mat2::fromColumns(i, j));
+    return Basis(Mat2::from_columns(i, j));
 }
 
 std::expected<Basis, BasisError> Basis::with_vector(BasisVector basis_vector, Vec2d vector) const {
     return basis_vector == BasisVector::I ? make(vector, j()) : make(i(), vector);
 }
 
-Vec2d Basis::toCoordinates(Vec2d standard) const {
+Vec2d Basis::to_coordinates(Vec2d standard) const {
     const double basis_determinant = determinant();
     return {standard.cross(j()) / basis_determinant, i().cross(standard) / basis_determinant};
 }
 
 namespace {
 
-std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, double progress) {
+std::optional<Basis> interpolate_rigidly(const Basis& from, const Basis& to, double progress) {
     // A mirrored basis B is written as (B·F)·F with det(B·F) > 0, and only
     // the orientation-preserving part B·F is interpolated.
     const bool is_mirrored = from.determinant() < 0.0;
-    const Mat2 flip = is_mirrored ? kFlipJ : Mat2::identity();
-    const PolarDecomposition start = polarDecompose(from.matrix() * flip);
-    const PolarDecomposition end = polarDecompose(to.matrix() * flip);
+    const Mat2 flip = is_mirrored ? flip_j : Mat2::identity();
+    const PolarDecomposition start = polar_decompose(from.matrix() * flip);
+    const PolarDecomposition end = polar_decompose(to.matrix() * flip);
 
-    const double angle = start.angle + progress * shortestTurn(end.angle - start.angle);
+    const double angle = start.angle + progress * shortest_turn(end.angle - start.angle);
     const Mat2 stretch = start.stretch * (1.0 - progress) + end.stretch * progress;
     const Mat2 matrix = Mat2::rotation(angle) * stretch * flip;
 
@@ -88,7 +89,7 @@ std::optional<Basis> interpolateRigidly(const Basis& from, const Basis& to, doub
 
 /// Smallest |cos| of the page turn: the plane is never shown exactly edge-on,
 /// where î and ĵ would be parallel. Raised further if a basis needs it.
-constexpr double kMinFlipCosine = 0.02;
+constexpr double min_flip_cosine = 0.02;
 
 /// The path to a mirror image: the plane turns over in space like a page.
 ///
@@ -105,10 +106,10 @@ constexpr double kMinFlipCosine = 0.02;
 /// own reflection means the rigid part has no rotation left to do: for
 /// "swap x ↔ y" (N = reflection in y = x, P = I) the motion is a pure turn
 /// about the diagonal.
-std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, double progress) {
+std::optional<Basis> interpolate_through_flip(const Basis& from, const Basis& to, double progress) {
     constexpr Mat2 mirror{1.0, 0.0, 0.0, -1.0};
     const Mat2 transition = to.matrix() * inverse(from.matrix());
-    const PolarDecomposition mirrored_transition = polarDecompose(mirror * transition);
+    const PolarDecomposition mirrored_transition = polar_decompose(mirror * transition);
     const double mirror_angle = -mirrored_transition.angle / 2.0;
     const Mat2 reflection = Mat2::rotation(mirror_angle) * mirror * Mat2::rotation(-mirror_angle);
 
@@ -116,7 +117,7 @@ std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, 
     const auto unmirrored_target =
         Basis::make(unmirrored_matrix.column0(), unmirrored_matrix.column1());
     if (!unmirrored_target) return std::nullopt;
-    const auto unmirrored_basis = interpolateRigidly(from, *unmirrored_target, progress);
+    const auto unmirrored_basis = interpolate_rigidly(from, *unmirrored_target, progress);
     if (!unmirrored_basis) return std::nullopt;
 
     // Edge-on (cos πt ≈ 0) the vectors would be parallel: keep |cos| just
@@ -124,7 +125,7 @@ std::optional<Basis> interpolateThroughFlip(const Basis& from, const Basis& to, 
     // turn is continuous to the eye.
     const double cosine = std::cos(std::numbers::pi * progress);
     const double sign = progress <= 0.5 ? 1.0 : -1.0;
-    for (double magnitude = std::max(std::abs(cosine), kMinFlipCosine); magnitude <= 1.0;
+    for (double magnitude = std::max(std::abs(cosine), min_flip_cosine); magnitude <= 1.0;
          magnitude = std::min(1.0, magnitude * 1.5)) {
         const Mat2 partial_mirror = Mat2::rotation(mirror_angle) *
                                     Mat2{1.0, 0.0, 0.0, sign * magnitude} *
@@ -142,8 +143,8 @@ std::optional<Basis> Basis::interpolate(const Basis& from, const Basis& to, doub
     if (progress <= 0.0) return from;
     if (progress >= 1.0) return to;
     if ((from.determinant() < 0.0) != (to.determinant() < 0.0))
-        return interpolateThroughFlip(from, to, progress);
-    return interpolateRigidly(from, to, progress);
+        return interpolate_through_flip(from, to, progress);
+    return interpolate_rigidly(from, to, progress);
 }
 
 }  // namespace gc::plot

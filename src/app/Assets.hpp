@@ -15,6 +15,6 @@ namespace gc {
 ///  2. `./assets` in the working directory;
 ///  3. the source tree the program was built from (development builds).
 /// @throws std::runtime_error if none contains the fonts.
-[[nodiscard]] std::filesystem::path findAssetsDirectory();
+[[nodiscard]] std::filesystem::path find_assets_directory();
 
 }  // namespace gc

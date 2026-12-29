@@ -9,7 +9,7 @@
 
 namespace gc::platform::detail {
 
-float nativeDisplayScale(const sf::WindowBase& window) {
+float native_display_scale(const sf::WindowBase& window) {
     const UINT dpi = GetDpiForWindow(window.getNativeHandle());
     return dpi != 0 ? static_cast<float>(dpi) / 96.0f : 1.0f;
 }

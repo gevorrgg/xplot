@@ -38,13 +38,13 @@ public:
     [[nodiscard]] bool capture(const sf::RenderWindow& window);
 
     /// True after capture() and until start().
-    [[nodiscard]] bool isReady() const { return m_is_ready; }
+    [[nodiscard]] bool is_ready() const { return m_is_ready; }
 
     /// Starts revealing around @p center (pixels, from the top left) in a
-    /// window of @p size pixels. The circle casts a shadow @p shadowWidth
+    /// window of @p size pixels. The circle casts a shadow @p shadow_width
     /// pixels wide on what is around it.
     void start(sf::Vector2f center, sf::Vector2f size, Direction direction = Direction::Outward,
-               float shadowWidth = 28.0f);
+               float shadow_width = 28.0f);
 
     /// Stops at once — the window was resized and the picture no longer fits.
     void cancel() {
@@ -53,19 +53,19 @@ public:
     }
 
     /// True while the reveal is on screen.
-    [[nodiscard]] bool isRunning() const { return m_progress.has_value(); }
+    [[nodiscard]] bool is_running() const { return m_progress.has_value(); }
 
     /// Advances by @p elapsed_seconds and draws the old picture around the circle;
     /// nothing when no reveal is running.
     void draw(sf::RenderTarget& target, double elapsed_seconds);
 
     /// The circle's radius at @p progress (0 … 1, linear in time) when the
-    /// farthest corner is @p finalRadius away: eased in and out, from 0 to it.
-    [[nodiscard]] static float compute_radius(double progress, float finalRadius);
+    /// farthest corner is @p final_radius away: eased in and out, from 0 to it.
+    [[nodiscard]] static float compute_radius(double progress, float final_radius);
 
 private:
     /// Loads the shader on first use; false if shaders are not available.
-    [[nodiscard]] bool ensureShader();
+    [[nodiscard]] bool ensure_shader();
 
     std::optional<sf::Shader> m_shader;
     bool m_has_shader_failed = false;
@@ -73,10 +73,10 @@ private:
     bool m_is_ready = false;
     std::optional<double> m_progress;  ///< 0 … 1 while revealing
     Direction m_direction = Direction::Outward;
-    float m_shadowWidth = 28.0f;
+    float m_shadow_width = 28.0f;
     sf::Vector2f m_center;
-    float m_finalRadius = 0.0f;
-    float m_windowHeight = 0.0f;
+    float m_final_radius = 0.0f;
+    float m_window_height = 0.0f;
 };
 
 }  // namespace gc

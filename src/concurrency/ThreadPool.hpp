@@ -15,12 +15,12 @@ namespace gc::concurrency {
 
 /// Runs data-parallel loops on a fixed set of worker threads.
 ///
-/// parallelFor() is the only operation: it splits the indices among the
+/// parallel_for() is the only operation: it splits the indices among the
 /// workers and the calling thread, and returns once every index has been
 /// processed. Workers are started once and reused, so a loop costs a few
 /// microseconds of scheduling, not thread creation.
 ///
-/// A parallelFor() issued from inside a worker (a nested loop) runs on that
+/// A parallel_for() issued from inside a worker (a nested loop) runs on that
 /// worker alone, so loops can never wait on each other and deadlock.
 class ThreadPool {
 public:
@@ -41,11 +41,11 @@ public:
     /// particular order, and returns when all calls have finished. If calls
     /// throw, the remaining indices are still processed and the first
     /// exception is rethrown here.
-    void parallelFor(std::size_t iteration_count,
-                     const std::function<void(std::size_t)>& run_iteration);
+    void parallel_for(std::size_t iteration_count,
+                      const std::function<void(std::size_t)>& run_iteration);
 
 private:
-    void workerLoop(std::stop_token stop);
+    void worker_loop(std::stop_token stop);
 
     std::mutex m_mutex;
     std::condition_variable_any m_task_added;

@@ -13,15 +13,19 @@ namespace gc::platform {
 namespace {
 
 /// DWMWA_USE_IMMERSIVE_DARK_MODE, missing from older SDK headers.
-constexpr DWORD kUseImmersiveDarkMode = 20;
+constexpr DWORD use_immersive_dark_mode = 20;
 
 }  // namespace
 
-bool prefersFloatingSidebar() { return false; }
+bool prefers_floating_sidebar() {
+    return false;
+}
 
-const char* shortcutModifierName() { return "Ctrl"; }
+const char* shortcut_modifier_name() {
+    return "Ctrl";
+}
 
-bool systemPrefersDark() {
+bool system_prefers_dark() {
     DWORD light_theme_flag = 1;
     DWORD flag_bytes = sizeof(light_theme_flag);
     const LSTATUS status = RegGetValueW(
@@ -30,18 +34,18 @@ bool systemPrefersDark() {
     return status == ERROR_SUCCESS && light_theme_flag == 0;
 }
 
-void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
+void set_dark_title_bar(sf::WindowBase& window, bool is_dark) {
     const BOOL use_dark_title_bar = is_dark ? TRUE : FALSE;
-    DwmSetWindowAttribute(window.getNativeHandle(), kUseImmersiveDarkMode, &use_dark_title_bar,
+    DwmSetWindowAttribute(window.getNativeHandle(), use_immersive_dark_mode, &use_dark_title_bar,
                           sizeof(use_dark_title_bar));
 }
 
-void extendIntoTitleBar(sf::WindowBase&) {}
+void extend_into_title_bar(sf::WindowBase&) {}
 
 TitleBar measure_title_bar(const sf::WindowBase&) {
     return {};
 }
 
-void dragWindow(sf::WindowBase&) {}
+void drag_window(sf::WindowBase&) {}
 
 }  // namespace gc::platform

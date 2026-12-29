@@ -7,17 +7,17 @@ namespace gc::plot {
 namespace {
 
 /// HSL lightness that colors on a dark background are lifted to.
-constexpr double kDarkMinimumLightness = 0.64;
+constexpr double dark_minimum_lightness = 0.64;
 
 }  // namespace
 
-sf::Color adaptToBackground(sf::Color color, bool is_dark) {
+sf::Color adapt_to_background(sf::Color color, bool is_dark) {
     if (!is_dark) return color;
     const double red = color.r / 255.0, green = color.g / 255.0, blue = color.b / 255.0;
     const double max_channel = std::max({red, green, blue});
     const double min_channel = std::min({red, green, blue});
     const double lightness = (max_channel + min_channel) / 2.0;
-    if (lightness >= kDarkMinimumLightness) return color;
+    if (lightness >= dark_minimum_lightness) return color;
 
     // Keep hue and saturation, raise the lightness.
     const double chroma = max_channel - min_channel;
@@ -31,7 +31,7 @@ sf::Color adaptToBackground(sf::Color color, bool is_dark) {
         else
             hue = (red - green) / chroma + 4.0;
     }
-    const double new_lightness = kDarkMinimumLightness;
+    const double new_lightness = dark_minimum_lightness;
     const double new_chroma = (1.0 - std::abs(2.0 * new_lightness - 1.0)) * saturation;
     const double secondary_chroma = new_chroma * (1.0 - std::abs(std::fmod(hue, 2.0) - 1.0));
     double channels[3] = {0.0, 0.0, 0.0};

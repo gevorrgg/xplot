@@ -40,9 +40,9 @@ TEST(Tokenizer, SplitsUnknownLettersIntoOneLetterNames) {
     const std::vector<Token> expected{{TokenKind::Identifier, "a"}, {TokenKind::Identifier, "x"}};
     EXPECT_EQ(tokenize("ax"), expected);
 
-    const std::vector<Token> withPi{
+    const std::vector<Token> with_pi{
         {TokenKind::Number, "2"}, {TokenKind::Identifier, "k"}, {TokenKind::Identifier, "pi"}};
-    EXPECT_EQ(tokenize("2kpi"), withPi);
+    EXPECT_EQ(tokenize("2kpi"), with_pi);
 }
 
 TEST(Tokenizer, LetterWithSubscriptIsOneName) {

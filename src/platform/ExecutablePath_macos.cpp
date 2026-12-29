@@ -9,7 +9,7 @@
 
 namespace gc::platform {
 
-std::optional<std::filesystem::path> executableDirectory() {
+std::optional<std::filesystem::path> executable_directory() {
     std::uint32_t size = 0;
     _NSGetExecutablePath(nullptr, &size);
     std::string buffer(size, '\0');

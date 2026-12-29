@@ -15,7 +15,7 @@ struct SyntaxRow {
     std::string_view text;
 };
 
-constexpr std::array<SyntaxRow, 8> kSyntax{{
+constexpr std::array<SyntaxRow, 8> syntax{{
     {"Operators", "+   -   *   /   ^   ( )"},
     {"Functions",
      "sin cos tan cot sec csc, asin acos atan, sinh cosh tanh, exp ln log10 log2, "
@@ -30,14 +30,14 @@ constexpr std::array<SyntaxRow, 8> kSyntax{{
 
 }  // namespace
 
-void drawSyntaxHelp() {
+void draw_syntax_help() {
     if (!Section("Syntax reference")) return;
 
     // Two columns: the topic, and what may be written.
     if (!ImGui::BeginTable("##syntax", 2, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_PadOuterX)) return;
     ImGui::TableSetupColumn("topic", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("text", ImGuiTableColumnFlags_WidthStretch);
-    for (const SyntaxRow& row : kSyntax) {
+    for (const SyntaxRow& row : syntax) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         Text(row.topic).muted();

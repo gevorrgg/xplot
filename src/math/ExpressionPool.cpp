@@ -23,11 +23,12 @@ ExpressionPool::Lease ExpressionPool::acquire() const {
         expression = std::move(m_free_expressions.back());
         m_free_expressions.pop_back();
     }
-    for (std::size_t i = 0; i < m_parameters.size(); ++i) expression->setParameter(i, m_parameters[i]);
+    for (std::size_t i = 0; i < m_parameters.size(); ++i)
+        expression->set_parameter(i, m_parameters[i]);
     return Lease(*this, std::move(expression));
 }
 
-void ExpressionPool::setParameters(std::span<const double> parameter_values) {
+void ExpressionPool::set_parameters(std::span<const double> parameter_values) {
     const std::scoped_lock lock(m_mutex);
     m_parameters.assign(parameter_values.begin(), parameter_values.end());
 }

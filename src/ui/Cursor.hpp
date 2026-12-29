@@ -11,6 +11,6 @@ namespace gc::ui {
 ///
 /// Text fields keep the I-beam ImGui gives them, and scrollbars keep the
 /// arrow, as native scrollbars do.
-void usePointerOverClickableItems();
+void use_pointer_over_clickable_items();
 
 }  // namespace gc::ui

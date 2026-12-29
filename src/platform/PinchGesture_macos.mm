@@ -27,8 +27,8 @@ struct FingerPair {
 
 struct PinchGestureSource::Impl {
     __weak NSWindow* window = nil;
-    id magnifyMonitor = nil;  ///< tokens from +[NSEvent addLocalMonitorForEventsMatchingMask:]
-    id touchMonitor = nil;
+    id magnify_monitor = nil;  ///< tokens from +[NSEvent addLocalMonitorForEventsMatchingMask:]
+    id touch_monitor = nil;
     std::optional<FingerPair> fingers;      ///< latest two-finger position, if two are down
     std::optional<FingerPair> fingers_at_last_step;  ///< fingers at the previous magnify event
     std::vector<Pinch> pending;
@@ -40,7 +40,7 @@ namespace {
 /// Converts an event location to SFML window coordinates: backing pixels
 /// (SFML renders at native resolution), origin at the top-left corner of the
 /// content area, Y pointing down.
-sf::Vector2f toWindowCoordinates(NSWindow* window, NSEvent* event) {
+sf::Vector2f to_window_coordinates(NSWindow* window, NSEvent* event) {
     NSView* view = window.contentView;
     const NSPoint point = [view convertPoint:event.locationInWindow fromView:nil];
     const CGFloat y = view.isFlipped ? point.y : view.bounds.size.height - point.y;
@@ -50,7 +50,7 @@ sf::Vector2f toWindowCoordinates(NSWindow* window, NSEvent* event) {
 
 /// True for the event types that carry touches. Asking any other event for
 /// its touches (a scroll, a key press) raises an Objective-C exception.
-bool carriesTouches(NSEvent* event) {
+bool carries_touches(NSEvent* event) {
     switch (event.type) {
         case NSEventTypeGesture:
         case NSEventTypeMagnify:
@@ -67,7 +67,7 @@ bool carriesTouches(NSEvent* event) {
 /// The touches of @p event in @p phase; empty if it has none. Never throws:
 /// an exception must not escape into SFML's event loop.
 NSSet<NSTouch*>* find_touches(NSEvent* event, NSTouchPhase phase) {
-    if (!carriesTouches(event)) return [NSSet set];
+    if (!carries_touches(event)) return [NSSet set];
     @try {
         return [event touchesMatchingPhase:phase inView:nil];
     } @catch (NSException*) {
@@ -96,14 +96,14 @@ std::optional<FingerPair> find_touching_fingers(NSEvent* event) {
                                    static_cast<float>((second.y - first.y) * size.height))};
 }
 
-/// Event types whose events may carry touches (see carriesTouches).
-constexpr NSEventMask kTouchEvents =
-    NSEventMaskGesture | NSEventMaskBeginGesture | NSEventMaskEndGesture | NSEventMaskRotate | NSEventMaskSwipe;
+/// Event types whose events may carry touches (see carries_touches).
+constexpr NSEventMask touch_events = NSEventMaskGesture | NSEventMaskBeginGesture |
+                                     NSEventMaskEndGesture | NSEventMaskRotate | NSEventMaskSwipe;
 
 }  // namespace
 
 PinchGestureSource::PinchGestureSource(sf::WindowBase& window) : m_impl(std::make_unique<Impl>()) {
-    NSWindow* cocoa_window = nativeWindow(window);
+    NSWindow* cocoa_window = native_window(window);
     if (cocoa_window == nil) return;
 
     Impl* impl = m_impl.get();
@@ -116,77 +116,82 @@ PinchGestureSource::PinchGestureSource(sf::WindowBase& window) : m_impl(std::mak
 
     // Local monitors see every event the application dispatches, which
     // happens inside sf::Window::pollEvent(), i.e. on the main thread.
-    impl->touchMonitor = [NSEvent
-        addLocalMonitorForEventsMatchingMask:kTouchEvents
+    impl->touch_monitor = [NSEvent
+        addLocalMonitorForEventsMatchingMask:touch_events
                                      handler:^NSEvent*(NSEvent* event) {
-                                         if (event.window == impl->window) {
-                                             if (auto fingers = find_touching_fingers(event)) {
-                                                 impl->fingers = std::move(fingers);
-                                             } else if (find_touches(event, NSTouchPhaseAny).count >
-                                                        0) {
-                                                 impl->fingers.reset();  // not two fingers any more
-                                             }
-                                         }
-                                         return event;
+                                       if (event.window == impl->window) {
+                                           if (auto fingers = find_touching_fingers(event)) {
+                                               impl->fingers = std::move(fingers);
+                                           } else if (find_touches(event, NSTouchPhaseAny).count >
+                                                      0) {
+                                               impl->fingers.reset();  // not two fingers any more
+                                           }
+                                       }
+                                       return event;
                                      }];
 
-    impl->magnifyMonitor = [NSEvent
+    impl->magnify_monitor = [NSEvent
         addLocalMonitorForEventsMatchingMask:NSEventMaskMagnify
                                      handler:^NSEvent*(NSEvent* event) {
-                                         NSWindow* target = impl->window;
-                                         if (target == nil || event.window != target) return event;
+                                       NSWindow* target = impl->window;
+                                       if (target == nil || event.window != target) return event;
 
-                                         // The magnify event itself may carry the touches too.
-                                         if (auto fingers = find_touching_fingers(event))
-                                             impl->fingers = std::move(fingers);
-                                         if (event.phase == NSEventPhaseBegan)
-                                             impl->fingers_at_last_step.reset();
+                                       // The magnify event itself may carry the touches too.
+                                       if (auto fingers = find_touching_fingers(event))
+                                           impl->fingers = std::move(fingers);
+                                       if (event.phase == NSEventPhaseBegan)
+                                           impl->fingers_at_last_step.reset();
 
-                                         Pinch pinch{event.magnification, toWindowCoordinates(target, event),
-                                                     std::nullopt};
-                                         const auto& current_fingers = impl->fingers;
-                                         const auto& previous_fingers = impl->fingers_at_last_step;
-                                         if (current_fingers && previous_fingers &&
-                                             [current_fingers->identities
-                                                 isEqualToSet:previous_fingers->identities]) {
-                                             pinch.fingers = Pinch::Fingers{
-                                                 previous_fingers->offset, current_fingers->offset};
-                                         } else if (current_fingers) {
-                                             // First step with these fingers: nothing to compare with
-                                             // yet, so no zoom — a uniform step here would make every
-                                             // one-axis pinch start with a drift on the other axis.
-                                             pinch.fingers = Pinch::Fingers{
-                                                 current_fingers->offset, current_fingers->offset};
-                                         }
-                                         impl->fingers_at_last_step = current_fingers;
-                                         if (event.phase == NSEventPhaseEnded ||
-                                             event.phase == NSEventPhaseCancelled) {
-                                             impl->fingers_at_last_step.reset();
-                                         }
+                                       Pinch pinch{event.magnification,
+                                                   to_window_coordinates(target, event),
+                                                   std::nullopt};
+                                       const auto& current_fingers = impl->fingers;
+                                       const auto& previous_fingers = impl->fingers_at_last_step;
+                                       if (current_fingers && previous_fingers &&
+                                           [current_fingers->identities
+                                               isEqualToSet:previous_fingers->identities]) {
+                                           pinch.fingers = Pinch::Fingers{previous_fingers->offset,
+                                                                          current_fingers->offset};
+                                       } else if (current_fingers) {
+                                           // First step with these fingers: nothing to compare with
+                                           // yet, so no zoom — a uniform step here would make every
+                                           // one-axis pinch start with a drift on the other axis.
+                                           pinch.fingers = Pinch::Fingers{current_fingers->offset,
+                                                                          current_fingers->offset};
+                                       }
+                                       impl->fingers_at_last_step = current_fingers;
+                                       if (event.phase == NSEventPhaseEnded ||
+                                           event.phase == NSEventPhaseCancelled) {
+                                           impl->fingers_at_last_step.reset();
+                                       }
 
-                                         if (impl->is_debugging) {
-                                             if (pinch.fingers) {
-                                                 std::fprintf(stderr,
-                                                              "pinch %+.4f  fingers (%.1f, %.1f) -> (%.1f, %.1f) pt\n",
-                                                              pinch.magnification, pinch.fingers->before.x,
-                                                              pinch.fingers->before.y, pinch.fingers->after.x,
-                                                              pinch.fingers->after.y);
-                                             } else {
-                                                 std::fprintf(stderr,
-                                                              "pinch %+.4f  no touches reported: uniform zoom\n",
-                                                              pinch.magnification);
-                                             }
-                                         }
-                                         impl->pending.push_back(pinch);
-                                         return event;  // let SFML see it too
+                                       if (impl->is_debugging) {
+                                           if (pinch.fingers) {
+                                               std::fprintf(
+                                                   stderr,
+                                                   "pinch %+.4f  fingers (%.1f, %.1f) -> (%.1f, %.1f) pt\n",
+                                                   pinch.magnification, pinch.fingers->before.x,
+                                                   pinch.fingers->before.y, pinch.fingers->after.x,
+                                                   pinch.fingers->after.y);
+                                           } else {
+                                               std::fprintf(
+                                                   stderr,
+                                                   "pinch %+.4f  no touches reported: uniform zoom\n",
+                                                   pinch.magnification);
+                                           }
+                                       }
+                                       impl->pending.push_back(pinch);
+                                       return event;  // let SFML see it too
                                      }];
 }
 
 PinchGestureSource::~PinchGestureSource() {
-    if (m_impl->magnifyMonitor != nil) [NSEvent removeMonitor:m_impl->magnifyMonitor];
-    if (m_impl->touchMonitor != nil) [NSEvent removeMonitor:m_impl->touchMonitor];
+    if (m_impl->magnify_monitor != nil) [NSEvent removeMonitor:m_impl->magnify_monitor];
+    if (m_impl->touch_monitor != nil) [NSEvent removeMonitor:m_impl->touch_monitor];
 }
 
-std::vector<Pinch> PinchGestureSource::takePending() { return std::exchange(m_impl->pending, {}); }
+std::vector<Pinch> PinchGestureSource::take_pending() {
+    return std::exchange(m_impl->pending, {});
+}
 
 }  // namespace gc::platform

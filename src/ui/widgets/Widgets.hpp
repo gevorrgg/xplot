@@ -38,13 +38,13 @@ namespace gc::ui {
 void tooltip(std::string_view text);
 
 /// Empty vertical space of @p points.
-void verticalSpace(float points);
+void vertical_space(float points);
 
 /// @p text with line breaks at spaces so that no line is wider than
 /// @p width in the current font; a single word wider than that stays whole.
 /// Text(…).wrapped() uses it. (ImGui's own wrapping also breaks after `.`
 /// and `,`, which splits numbers in formulas: `3.5` into `3.` and `5`.)
-[[nodiscard]] std::string wrapAtSpaces(std::string text, float width);
+[[nodiscard]] std::string wrap_at_spaces(std::string text, float width);
 
 // --- Text --------------------------------------------------------------------
 
@@ -70,7 +70,7 @@ public:
     /// Wraps at the right edge instead of running past it.
     Text&& wrapped() &&;
     /// Vertically centred on a row of buttons or fields.
-    Text&& alignedToFrame() &&;
+    Text&& aligned_to_frame() &&;
 
 private:
     std::string m_text;
@@ -98,13 +98,13 @@ public:
     /// As tall as a field and as wide as it is tall: for one-glyph labels.
     Button&& square() &&;
     /// Takes the rest of the row.
-    Button&& fullWidth() &&;
+    Button&& full_width() &&;
     /// Text only: no fill and no border.
     Button&& ghost() &&;
     /// Drawn pressed, e.g. the chosen option of a group.
     Button&& selected(bool selected = true) &&;
     /// The color of the label; the theme's if not set.
-    Button&& textColor(const ImVec4& color) &&;
+    Button&& text_color(const ImVec4& color) &&;
     /// The font of the label; the regular one if not set.
     Button&& font(ImFont* font) &&;
     /// Keeps firing while held down, like a key that repeats.
@@ -125,7 +125,7 @@ private:
     bool m_is_ghost = false;
     bool m_selected = false;
     bool m_is_repeating = false;
-    std::optional<ImVec4> m_textColor;
+    std::optional<ImVec4> m_text_color;
     ImFont* m_font = nullptr;
     std::string m_tooltip;
     bool m_is_drawn = false;
@@ -232,7 +232,7 @@ public:
     /// Grey text shown while the field is empty.
     TextInput&& hint(std::string_view hint) &&;
     /// Exact width, in physical pixels.
-    TextInput&& widthPixels(float width) &&;
+    TextInput&& width_pixels(float width) &&;
     /// Puts the keyboard cursor in the field when @p focus is true.
     TextInput&& focus(bool focus) &&;
 
@@ -262,9 +262,9 @@ public:
     ~NumberFields();
 
     /// Takes the rest of the row.
-    NumberFields&& fillWidth() &&;
+    NumberFields&& fill_width() &&;
     /// Width of the whole row of fields, in physical pixels.
-    NumberFields&& widthPixels(float width) &&;
+    NumberFields&& width_pixels(float width) &&;
 
     /// Draws the fields.
     operator InputState() &&;  // NOLINT(google-explicit-constructor): reads like a result
@@ -289,7 +289,7 @@ public:
     ~Slider();
 
     /// Exact width, in physical pixels.
-    Slider&& widthPixels(float width) &&;
+    Slider&& width_pixels(float width) &&;
 
     /// Draws the slider; true while it changes the value.
     explicit operator bool() &&;
@@ -317,7 +317,7 @@ public:
     ~Section();
 
     /// Open the first time it is shown.
-    Section&& openByDefault() &&;
+    Section&& open_by_default() &&;
 
     /// Draws the header; true while the section is open.
     explicit operator bool() &&;
@@ -349,7 +349,7 @@ public:
 
 private:
     bool m_is_first = true;
-    float m_rowWidth = 0.0f;
+    float m_row_width = 0.0f;
 };
 
 /// Gives the widgets drawn while it exists their own ID namespace, so a

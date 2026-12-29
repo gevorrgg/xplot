@@ -13,11 +13,11 @@ namespace gc::platform {
 ///
 /// The environment variable `GC_UI_SCALE` (e.g. `GC_UI_SCALE=2`) overrides
 /// the detected value — useful on Linux, where it cannot be detected.
-[[nodiscard]] float displayScale(const sf::WindowBase& window);
+[[nodiscard]] float display_scale(const sf::WindowBase& window);
 
 namespace detail {
 /// The platform's own value, without the override (one implementation per OS).
-[[nodiscard]] float nativeDisplayScale(const sf::WindowBase& window);
+[[nodiscard]] float native_display_scale(const sf::WindowBase& window);
 }  // namespace detail
 
 }  // namespace gc::platform

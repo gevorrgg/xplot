@@ -34,9 +34,9 @@ struct TRange {
 /// equation in x and y such as `x^2 + y^2 = 1`.
 ///
 /// Changing the source text recompiles it immediately; the result is
-/// available through isPlottable(), error() and prettyText(). Letters other
+/// available through is_plottable(), error() and pretty_text(). Letters other
 /// than the variable are parameters, whose values come from outside
-/// (setParameters()).
+/// (set_parameters()).
 class Graph {
 public:
     /// What the source text describes.
@@ -46,7 +46,7 @@ public:
         Implicit,    ///< F(x, y) = G(x, y), compiled as F − G = 0
     };
 
-    /// Compiles @p source at once, as setSource() does.
+    /// Compiles @p source at once, as set_source() does.
     Graph(GraphId id, std::string source, sf::Color color);
 
     /// The identifier GraphList gave the graph; it never changes.
@@ -56,15 +56,19 @@ public:
     [[nodiscard]] const std::string& source() const { return m_source; }
 
     /// Replaces the source text and recompiles the expression.
-    void setSource(std::string source);
+    void set_source(std::string source);
 
     /// A function, a parametric or an implicit curve, as the source reads.
     [[nodiscard]] Kind kind() const { return m_kind; }
-    [[nodiscard]] bool isParametric() const { return m_kind == Kind::Parametric; }  ///< kind() is Kind::Parametric
-    [[nodiscard]] bool isFunction() const { return m_kind == Kind::Function; }      ///< kind() is Kind::Function
+    [[nodiscard]] bool is_parametric() const {
+        return m_kind == Kind::Parametric;
+    }  ///< kind() is Kind::Parametric
+    [[nodiscard]] bool is_function() const {
+        return m_kind == Kind::Function;
+    }  ///< kind() is Kind::Function
 
     /// The formula typeset with math glyphs, e.g. `𝑥² − 1`.
-    [[nodiscard]] const std::string& prettyText() const { return m_prettyText; }
+    [[nodiscard]] const std::string& pretty_text() const { return m_pretty_text; }
 
     /// Why compilation failed; empty when it succeeded or the input is blank.
     [[nodiscard]] const std::string& error() const { return m_error; }
@@ -74,10 +78,10 @@ public:
     [[nodiscard]] const std::string& notice() const { return m_notice; }
 
     /// True if the input is only whitespace.
-    [[nodiscard]] bool isBlank() const;
+    [[nodiscard]] bool is_blank() const;
 
     /// True if the graph compiled successfully and is visible.
-    [[nodiscard]] bool isPlottable() const { return m_is_visible && !m_formulas.empty(); }
+    [[nodiscard]] bool is_plottable() const { return m_is_visible && !m_formulas.empty(); }
 
     /// Evaluates the function at @p x; NaN if it does not compile or is a
     /// parametric curve. Not thread-safe: from other threads use expression_pool().
@@ -85,7 +89,7 @@ public:
 
     /// The point of a parametric curve at @p t; NaNs if it does not compile
     /// or is a function. Not thread-safe.
-    [[nodiscard]] Vec2d evaluatePoint(double t) const;
+    [[nodiscard]] Vec2d evaluate_point(double t) const;
 
     /// Copies of the function — or of a parametric curve's x(t) (@p formula_index 0)
     /// and y(t) (index 1), or of an implicit curve's F(x, y) − G(x, y) — for
@@ -95,13 +99,13 @@ public:
     /// Where t runs for a parametric curve.
     [[nodiscard]] TRange range() const { return m_range; }
     /// Changes where t runs; a different range counts as a new revision().
-    void setRange(TRange range);
+    void set_range(TRange range);
 
     /// The parameters the formula uses, in order of first appearance.
     [[nodiscard]] const std::vector<std::string>& parameters() const { return m_parameters; }
 
     /// Sets every parameter to the value @p find_parameter_value gives for its name.
-    void setParameters(const std::function<double(const std::string&)>& find_parameter_value);
+    void set_parameters(const std::function<double(const std::string&)>& find_parameter_value);
 
     /// Changes whenever the curve changes — its formula, a parameter, the
     /// range of t — but not its color or visibility, so cached samples of it
@@ -112,12 +116,12 @@ public:
     /// (CanvasTheme::adapt_curve_color()).
     [[nodiscard]] sf::Color color() const { return m_color; }
     /// Changes the color; nothing is recomputed.
-    void setColor(sf::Color color) { m_color = color; }
+    void set_color(sf::Color color) { m_color = color; }
 
     /// False if the user has hidden the curve.
-    [[nodiscard]] bool isVisible() const { return m_is_visible; }
+    [[nodiscard]] bool is_visible() const { return m_is_visible; }
     /// Shows or hides the curve.
-    void setVisible(bool visible) { m_is_visible = visible; }
+    void set_visible(bool visible) { m_is_visible = visible; }
 
 private:
     /// One compiled expression: the function, or x(t) or y(t).
@@ -131,7 +135,7 @@ private:
     GraphId m_id;
     std::string m_source;
     Kind m_kind = Kind::Function;
-    std::string m_prettyText;
+    std::string m_pretty_text;
     std::string m_error;
     std::string m_notice;
     std::vector<CompiledFormula> m_formulas;  ///< empty when it does not compile

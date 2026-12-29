@@ -13,6 +13,6 @@ namespace gc::platform {
 /// platforms where the program sets it at run time (Windows, Linux). A macOS
 /// app gets its Dock icon from the bundle, so there this does nothing.
 /// A missing or unreadable file leaves the default icon.
-void setWindowIcon(sf::WindowBase& window, const std::filesystem::path& path);
+void set_window_icon(sf::WindowBase& window, const std::filesystem::path& path);
 
 }  // namespace gc::platform

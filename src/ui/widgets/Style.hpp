@@ -12,7 +12,7 @@ namespace gc::ui {
 /// A set of style changes that lasts until the object goes out of scope:
 ///
 /// @code
-/// const Style style = Style().padding(14, 12).rounding(9).text(colors().textMuted);
+/// const Style style = Style().padding(14, 12).rounding(9).text(colors().text_muted);
 /// ImGui::Begin(...);  // uses the style
 /// // restored at the closing brace, or earlier with style.restore()
 /// @endcode
@@ -36,11 +36,11 @@ public:
         return style_variable(ImGuiStyleVar_WindowPadding, scale_vector(x, y));
     }
     /// Padding inside buttons and fields.
-    Style& framePadding(float x, float y) & {
+    Style& frame_padding(float x, float y) & {
         return style_variable(ImGuiStyleVar_FramePadding, scale_vector(x, y));
     }
     /// Gap between neighbouring widgets.
-    Style& itemSpacing(float x, float y) & {
+    Style& item_spacing(float x, float y) & {
         return style_variable(ImGuiStyleVar_ItemSpacing, scale_vector(x, y));
     }
     /// Corner radius of windows.
@@ -48,11 +48,11 @@ public:
         return style_variable(ImGuiStyleVar_WindowRounding, scale_number(radius));
     }
     /// Corner radius of buttons and fields.
-    Style& frameRounding(float radius) & {
+    Style& frame_rounding(float radius) & {
         return style_variable(ImGuiStyleVar_FrameRounding, scale_number(radius));
     }
     /// Window border width in physical pixels (1 = a hairline).
-    Style& borderPixels(float width) & {
+    Style& border_pixels(float width) & {
         return style_variable(ImGuiStyleVar_WindowBorderSize, width);
     }
     /// Opacity of everything drawn, 0 … 1.
@@ -79,11 +79,11 @@ public:
 
     /// The same on a temporary, so a chain can initialise a variable.
     Style&& padding(float x, float y) && { return std::move(padding(x, y)); }
-    Style&& framePadding(float x, float y) && { return std::move(framePadding(x, y)); }
-    Style&& itemSpacing(float x, float y) && { return std::move(itemSpacing(x, y)); }
+    Style&& frame_padding(float x, float y) && { return std::move(frame_padding(x, y)); }
+    Style&& item_spacing(float x, float y) && { return std::move(item_spacing(x, y)); }
     Style&& rounding(float radius) && { return std::move(rounding(radius)); }
-    Style&& frameRounding(float radius) && { return std::move(frameRounding(radius)); }
-    Style&& borderPixels(float width) && { return std::move(borderPixels(width)); }
+    Style&& frame_rounding(float radius) && { return std::move(frame_rounding(radius)); }
+    Style&& border_pixels(float width) && { return std::move(border_pixels(width)); }
     Style&& alpha(float value) && { return std::move(alpha(value)); }
     Style&& color(ImGuiCol part, const ImVec4& value) && { return std::move(color(part, value)); }
     Style&& text(const ImVec4& value) && { return std::move(text(value)); }

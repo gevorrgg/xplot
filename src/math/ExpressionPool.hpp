@@ -56,7 +56,7 @@ public:
 
     /// Sets the parameter values (in the order of Expression::parameters())
     /// that copies acquired from now on use.
-    void setParameters(std::span<const double> parameter_values);
+    void set_parameters(std::span<const double> parameter_values);
 
 private:
     void release(std::unique_ptr<Expression> expression) const;

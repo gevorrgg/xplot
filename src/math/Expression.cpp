@@ -99,26 +99,26 @@ std::string describe_error(const mu::Parser::exception_type& error) {
 
 /// True when two adjacent tokens are implicitly multiplied, e.g. `2 x`,
 /// `x (`, `) (`, `2 sin`, `a (`. A function name followed by `(` is a call.
-bool needsImplicitMultiplication(const Token& left, const Token& right) {
-    const bool leftIsOperand = left.kind == TokenKind::Number ||
-                               left.kind == TokenKind::RightParen ||
-                               (left.kind == TokenKind::Identifier &&
-                                (math::is_variable(left.text) || math::is_constant(left.text) ||
-                                 math::is_parameter(left.text)));
+bool needs_implicit_multiplication(const Token& left, const Token& right) {
+    const bool left_is_operand = left.kind == TokenKind::Number ||
+                                 left.kind == TokenKind::RightParen ||
+                                 (left.kind == TokenKind::Identifier &&
+                                  (math::is_variable(left.text) || math::is_constant(left.text) ||
+                                   math::is_parameter(left.text)));
 
-    const bool rightStartsOperand =
+    const bool right_starts_operand =
         right.kind == TokenKind::Identifier || right.kind == TokenKind::LeftParen ||
         (right.kind == TokenKind::Number && left.kind != TokenKind::Number);
 
-    return leftIsOperand && rightStartsOperand;
+    return left_is_operand && right_starts_operand;
 }
 
 /// True when two tokens would merge into one if printed without a space.
 bool needs_space_between(const Token& left, const Token& right) {
-    const auto isWordLike = [](const Token& token) {
+    const auto is_word_like = [](const Token& token) {
         return token.kind == TokenKind::Number || token.kind == TokenKind::Identifier;
     };
-    return isWordLike(left) && isWordLike(right);
+    return is_word_like(left) && is_word_like(right);
 }
 
 }  // namespace
@@ -131,9 +131,9 @@ bool needs_space_between(const Token& left, const Token& right) {
 struct Expression::Impl {
     mu::Parser parser;
     mutable std::array<double, 2> variables{};  ///< x (or t), and y for a function of x and y
-    std::vector<std::string> variableNames;
-    std::vector<std::string> parameterNames;
-    std::vector<double> parameterValues;  ///< sized once, before muparser sees it
+    std::vector<std::string> variable_names;
+    std::vector<std::string> parameter_names;
+    std::vector<double> parameter_values;  ///< sized once, before muparser sees it
     std::string syntax;                   ///< the text given to muparser, for clone()
 };
 
@@ -144,15 +144,15 @@ Expression::~Expression() = default;
 
 std::expected<Expression, std::string> Expression::compile(std::string_view source,
                                                           std::string_view variable) {
-    return compileSyntax(toParserSyntax(source), {std::string(variable)});
+    return compile_syntax(to_parser_syntax(source), {std::string(variable)});
 }
 
-std::expected<Expression, std::string> Expression::compileOfXY(std::string_view source) {
-    return compileSyntax(toParserSyntax(source), {"x", "y"});
+std::expected<Expression, std::string> Expression::compile_of_xy(std::string_view source) {
+    return compile_syntax(to_parser_syntax(source), {"x", "y"});
 }
 
-std::expected<Expression, std::string> Expression::compileSyntax(std::string syntax,
-                                                                  std::vector<std::string> variables) {
+std::expected<Expression, std::string> Expression::compile_syntax(
+    std::string syntax, std::vector<std::string> variables) {
     auto impl = std::make_unique<Impl>();
 
     // Parameters: letters that are not a variable, x or y. Collected
@@ -163,20 +163,20 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
             token.kind == TokenKind::Identifier && math::is_parameter(name) &&
             std::ranges::find(variables, name) == variables.end() && name != "x" && name != "y";
         if (is_user_parameter &&
-            std::ranges::find(impl->parameterNames, name) == impl->parameterNames.end()) {
-            impl->parameterNames.push_back(name);
+            std::ranges::find(impl->parameter_names, name) == impl->parameter_names.end()) {
+            impl->parameter_names.push_back(name);
         }
     }
-    impl->parameterValues.assign(impl->parameterNames.size(), 1.0);
+    impl->parameter_values.assign(impl->parameter_names.size(), 1.0);
 
     try {
         define_constants_and_functions(impl->parser);
-        impl->variableNames = std::move(variables);
-        for (std::size_t i = 0; i < impl->variableNames.size(); ++i) {
-            impl->parser.DefineVar(impl->variableNames[i], &impl->variables.at(i));
+        impl->variable_names = std::move(variables);
+        for (std::size_t i = 0; i < impl->variable_names.size(); ++i) {
+            impl->parser.DefineVar(impl->variable_names[i], &impl->variables.at(i));
         }
-        for (std::size_t i = 0; i < impl->parameterNames.size(); ++i) {
-            impl->parser.DefineVar(impl->parameterNames[i], &impl->parameterValues[i]);
+        for (std::size_t i = 0; i < impl->parameter_names.size(); ++i) {
+            impl->parser.DefineVar(impl->parameter_names[i], &impl->parameter_values[i]);
         }
         impl->syntax = std::move(syntax);
         impl->parser.SetExpr(impl->syntax);
@@ -191,18 +191,23 @@ std::expected<Expression, std::string> Expression::compileSyntax(std::string syn
 Expression Expression::clone() const {
     // The syntax compiled once, so it compiles again: muparser is
     // deterministic. A failure here would be a bug, not a user error.
-    auto copy = compileSyntax(m_impl->syntax, m_impl->variableNames);
+    auto copy = compile_syntax(m_impl->syntax, m_impl->variable_names);
     if (!copy) throw std::logic_error("Expression::clone: recompiling failed: " + copy.error());
-    copy->m_impl->parameterValues = m_impl->parameterValues;  // same size: the pointers stay valid
+    copy->m_impl->parameter_values =
+        m_impl->parameter_values;  // same size: the pointers stay valid
     return std::move(*copy);
 }
 
-std::span<const std::string> Expression::parameters() const { return m_impl->parameterNames; }
+std::span<const std::string> Expression::parameters() const {
+    return m_impl->parameter_names;
+}
 
-double Expression::parameter(std::size_t index) const { return m_impl->parameterValues.at(index); }
+double Expression::parameter(std::size_t index) const {
+    return m_impl->parameter_values.at(index);
+}
 
-void Expression::setParameter(std::size_t index, double parameter_value) {
-    m_impl->parameterValues.at(index) = parameter_value;
+void Expression::set_parameter(std::size_t index, double parameter_value) {
+    m_impl->parameter_values.at(index) = parameter_value;
 }
 
 double Expression::operator()(double x) const {
@@ -219,7 +224,7 @@ double Expression::operator()(double x, double y) const {
     return (*this)(x);
 }
 
-std::expected<double, std::string> evaluateConstant(std::string_view source) {
+std::expected<double, std::string> evaluate_constant(std::string_view source) {
     auto expression = Expression::compile(source);
     if (!expression) return std::unexpected(std::move(expression.error()));
     if (!expression->parameters().empty()) {
@@ -242,38 +247,41 @@ namespace {
 
 /// True if the `=` at @p position of @p source is part of a comparison
 /// operator, `<=`, `>=`, `==` or `!=`, not an equals sign.
-bool isPartOfComparison(std::string_view source, std::size_t position) {
+bool is_part_of_comparison(std::string_view source, std::size_t position) {
     return (position > 0 && std::string_view("<>=!").find(source[position - 1]) != std::string_view::npos) ||
            (position + 1 < source.size() && source[position + 1] == '=');
 }
 
 /// Positions of the `=` signs of @p source that are not part of `<=`,
 /// `>=`, `==` or `!=`.
-std::vector<std::size_t> findEqualsSigns(std::string_view source) {
+std::vector<std::size_t> find_equals_signs(std::string_view source) {
     std::vector<std::size_t> equals_positions;
     for (std::size_t i = 0; i < source.size(); ++i) {
-        if (source[i] == '=' && !isPartOfComparison(source, i)) equals_positions.push_back(i);
+        if (source[i] == '=' && !is_part_of_comparison(source, i)) equals_positions.push_back(i);
     }
     return equals_positions;
 }
 
 }  // namespace
 
-std::size_t countEqualsSigns(std::string_view source) { return findEqualsSigns(source).size(); }
+std::size_t count_equals_signs(std::string_view source) {
+    return find_equals_signs(source).size();
+}
 
-std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source) {
-    const std::vector<std::size_t> equals_positions = findEqualsSigns(source);
+std::optional<std::pair<std::string_view, std::string_view>> split_equation(
+    std::string_view source) {
+    const std::vector<std::size_t> equals_positions = find_equals_signs(source);
     if (equals_positions.size() != 1) return std::nullopt;  // none, or a = b = c
     return std::pair{source.substr(0, equals_positions[0]), source.substr(equals_positions[0] + 1)};
 }
 
 std::optional<std::pair<std::string_view, std::string_view>> split_coordinates(
     std::string_view source) {
-    const auto isSpace = [](char character) {
+    const auto is_space = [](char character) {
         return std::isspace(static_cast<unsigned char>(character)) != 0;
     };
-    while (!source.empty() && isSpace(source.front())) source.remove_prefix(1);
-    while (!source.empty() && isSpace(source.back())) source.remove_suffix(1);
+    while (!source.empty() && is_space(source.front())) source.remove_prefix(1);
+    while (!source.empty() && is_space(source.back())) source.remove_suffix(1);
     if (source.size() < 2 || source.front() != '(' || source.back() != ')') return std::nullopt;
 
     // One comma directly inside the outer parentheses, which must enclose
@@ -294,14 +302,14 @@ std::optional<std::pair<std::string_view, std::string_view>> split_coordinates(
                      source.substr(*comma_position + 1, source.size() - *comma_position - 2)};
 }
 
-std::string_view stripDefinitionPrefix(std::string_view source) {
+std::string_view strip_definition_prefix(std::string_view source) {
     const std::size_t equals_position = source.find('=');
     if (equals_position == std::string_view::npos) return source;
-    if (isPartOfComparison(source, equals_position))
+    if (is_part_of_comparison(source, equals_position))
         return source;  // a comparison, not a definition
 
-    const std::vector<Token> leftSide = tokenize(source.substr(0, equals_position));
-    const bool is_definition_of_y = leftSide.size() == 1 && leftSide[0].text == "y";
+    const std::vector<Token> left_side = tokenize(source.substr(0, equals_position));
+    const bool is_definition_of_y = left_side.size() == 1 && left_side[0].text == "y";
     // `f(x) =` (or `y(x) =`) names a new function; `sin(x) =`, `abs(x) =`,
     // `x(x) =` or `pi(x) =` are already something, so the text is an
     // equation in x.
@@ -309,21 +317,21 @@ std::string_view stripDefinitionPrefix(std::string_view source) {
         return !math::is_function(name) && !math::is_constant(name) && name != "x";
     };
     const bool is_function_definition =
-        leftSide.size() == 4 && leftSide[0].kind == TokenKind::Identifier &&
-        is_new_function_name(leftSide[0].text) && leftSide[1].kind == TokenKind::LeftParen &&
-        leftSide[2].text == "x" && leftSide[3].kind == TokenKind::RightParen;
+        left_side.size() == 4 && left_side[0].kind == TokenKind::Identifier &&
+        is_new_function_name(left_side[0].text) && left_side[1].kind == TokenKind::LeftParen &&
+        left_side[2].text == "x" && left_side[3].kind == TokenKind::RightParen;
 
     return (is_definition_of_y || is_function_definition) ? source.substr(equals_position + 1)
                                                           : source;
 }
 
-std::string toParserSyntax(std::string_view source) {
-    const std::vector<Token> tokens = tokenize(stripDefinitionPrefix(source));
+std::string to_parser_syntax(std::string_view source) {
+    const std::vector<Token> tokens = tokenize(strip_definition_prefix(source));
 
     std::string parser_text;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         if (i > 0) {
-            if (needsImplicitMultiplication(tokens[i - 1], tokens[i])) {
+            if (needs_implicit_multiplication(tokens[i - 1], tokens[i])) {
                 parser_text += '*';
             } else if (needs_space_between(tokens[i - 1], tokens[i])) {
                 parser_text += ' ';

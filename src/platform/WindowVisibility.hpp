@@ -11,6 +11,6 @@ namespace gc::platform {
 /// macOS, also while other windows cover it completely, it is on another
 /// desktop or the screen is off. Always true on Linux, where SFML gives no
 /// portable way to ask. Cheap enough to ask many times a second.
-[[nodiscard]] bool isWindowVisible(const sf::WindowBase& window);
+[[nodiscard]] bool is_window_visible(const sf::WindowBase& window);
 
 }  // namespace gc::platform

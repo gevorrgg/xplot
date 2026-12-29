@@ -12,7 +12,7 @@ int main() {
         gc::Application app;
         return app.run();
     } catch (const std::exception& error) {
-        gc::platform::showFatalError(error.what());
+        gc::platform::show_fatal_error(error.what());
         return EXIT_FAILURE;
     }
 }

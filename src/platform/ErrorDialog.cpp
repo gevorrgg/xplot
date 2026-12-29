@@ -6,9 +6,9 @@
 
 namespace gc::platform {
 
-void showFatalError(std::string_view message) {
+void show_fatal_error(std::string_view message) {
     std::cerr << "Fatal error: " << message << '\n';
-    detail::showErrorDialog("XPlot could not start", message);
+    detail::show_error_dialog("XPlot could not start", message);
 }
 
 }  // namespace gc::platform

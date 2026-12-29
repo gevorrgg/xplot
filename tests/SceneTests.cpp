@@ -19,7 +19,7 @@ namespace {
 
 class SceneTest : public testing::Test {
 protected:
-    SceneTest() { viewport.setCanvas({{0.0f, 0.0f}, {800.0f, 600.0f}}); }
+    SceneTest() { viewport.set_canvas({{0.0f, 0.0f}, {800.0f, 600.0f}}); }
 
     gc::concurrency::ThreadPool threads{4};
     Viewport viewport;
@@ -47,15 +47,15 @@ TEST_F(SceneTest, ParallelSamplesEqualSequentialOnes) {
     const auto* curve = scene.find_curve(graph.id());
     ASSERT_NE(curve, nullptr);
     ASSERT_EQ(curve->samples.size(), scene.grid().count);
-    for (std::size_t n = 0; n < curve->samples.size(); ++n) {
-        const double expected = graph.evaluate(scene.grid().u(n));
+    for (std::size_t sample_index = 0; sample_index < curve->samples.size(); ++sample_index) {
+        const double expected = graph.evaluate(scene.grid().u(sample_index));
         if (std::isnan(expected)) {
-            EXPECT_TRUE(std::isnan(curve->samples[n]));
+            EXPECT_TRUE(std::isnan(curve->samples[sample_index]));
         } else {
-            EXPECT_DOUBLE_EQ(curve->samples[n], expected);
+            EXPECT_DOUBLE_EQ(curve->samples[sample_index], expected);
         }
     }
-    EXPECT_EQ(curve->pieces, gc::plot::sampleCurve(graph, transform));
+    EXPECT_EQ(curve->pieces, gc::plot::sample_curve(graph, transform));
 }
 
 TEST_F(SceneTest, FindsIntersectionsOfVisibleGraphsOnly) {
@@ -69,7 +69,7 @@ TEST_F(SceneTest, FindsIntersectionsOfVisibleGraphsOnly) {
     EXPECT_NEAR(meetings[0].coordinates.x, -1.0, 1e-12);
     EXPECT_NEAR(meetings[0].coordinates.y, 1.0, 1e-12);
 
-    line.setVisible(false);
+    line.set_visible(false);
     scene.update(graphs, transform);
     EXPECT_TRUE(between(scene, true).empty());
     EXPECT_EQ(scene.find_curve(line.id()), nullptr);
@@ -86,7 +86,7 @@ TEST_F(SceneTest, IntersectionsFollowTheBasis) {
     const auto& point = meetings[1];
     EXPECT_NEAR(point.coordinates.x, 1.5, 1e-12);
     EXPECT_NEAR(point.coordinates.y, 2.25, 1e-12);
-    const sf::Vector2f expected = transform.toScreen(point.coordinates);
+    const sf::Vector2f expected = transform.to_screen(point.coordinates);
     EXPECT_FLOAT_EQ(point.screen.x, expected.x);
     EXPECT_FLOAT_EQ(point.screen.y, expected.y);
 }
@@ -97,19 +97,19 @@ TEST_F(SceneTest, RecomputesOnlyWhatChanged) {
     auto& first = graphs[0];  // (add() may move earlier graphs)
     scene.update(graphs, transform);
     const auto* sine = scene.find_curve(first.id());
-    const double* sineData = sine->samples.data();
+    const double* sine_data = sine->samples.data();
 
     // Nothing changed: the very same samples are kept.
     scene.update(graphs, transform);
-    EXPECT_EQ(scene.find_curve(first.id())->samples.data(), sineData);
+    EXPECT_EQ(scene.find_curve(first.id())->samples.data(), sine_data);
 
     // A new formula for the first graph: its samples are redone.
-    first.setSource("x");
+    first.set_source("x");
     scene.update(graphs, transform);
     EXPECT_DOUBLE_EQ(scene.find_curve(first.id())->samples[10], scene.grid().u(10));
 
     // A new view: everything is redone, on the new grid.
-    viewport.zoomImmediately({400.0f, 300.0f}, 2.0);
+    viewport.zoom_immediately({400.0f, 300.0f}, 2.0);
     scene.update(graphs, transform);
     EXPECT_EQ(scene.grid().count, gc::plot::make_sample_grid(transform).count);
     EXPECT_DOUBLE_EQ(scene.grid().step, gc::plot::make_sample_grid(transform).step);
@@ -119,13 +119,15 @@ TEST_F(SceneTest, IntersectionsCanBePicked) {
     graphs.add("x^2");
     graphs.add("x + 2");
     scene.update(graphs, transform);
-    const sf::Vector2f onScreen = transform.toScreen({-1.0, 1.0});
+    const sf::Vector2f on_screen = transform.to_screen({-1.0, 1.0});
 
-    const auto picked = gc::plot::findIntersectionNear(scene, onScreen + sf::Vector2f(3.0f, -2.0f), 10.0f);
+    const auto picked =
+        gc::plot::find_intersection_near(scene, on_screen + sf::Vector2f(3.0f, -2.0f), 10.0f);
     ASSERT_TRUE(picked.has_value());
     EXPECT_EQ(picked->kind, gc::plot::CurvePoint::Kind::Intersection);
     EXPECT_NEAR(picked->coordinates.x, -1.0, 1e-12);
-    EXPECT_FALSE(gc::plot::findIntersectionNear(scene, onScreen + sf::Vector2f(30.0f, 0.0f), 10.0f));
+    EXPECT_FALSE(
+        gc::plot::find_intersection_near(scene, on_screen + sf::Vector2f(30.0f, 0.0f), 10.0f));
 }
 
 TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
@@ -138,7 +140,7 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
     ASSERT_EQ(curve->pieces.size(), 1u);
     const auto& piece = curve->pieces[0];
     for (std::size_t i = 0; i < piece.size(); ++i) {
-        EXPECT_NEAR(viewport.toWorld(piece[i]).length(), 2.0, 1e-3);
+        EXPECT_NEAR(viewport.to_world(piece[i]).length(), 2.0, 1e-3);
         if (i > 0) {
             EXPECT_LE((piece[i] - piece[i - 1]).length(), 3.01f);
         }
@@ -150,7 +152,7 @@ TEST_F(SceneTest, TracesParametricCurvesSmoothly) {
 
 TEST_F(SceneTest, BreaksParametricCurvesAtJumps) {
     auto& curve = graphs.add("(t, tan(t))");
-    curve.setRange({-3.0, 3.0});
+    curve.set_range({-3.0, 3.0});
     scene.update(graphs, transform);
     // tan jumps at ±π/2: three branches.
     EXPECT_EQ(scene.find_curve(curve.id())->pieces.size(), 3u);
@@ -160,8 +162,9 @@ TEST_F(SceneTest, PicksPointsOnParametricCurves) {
     graphs.add("(2cos(t), 2sin(t))");
     scene.update(graphs, transform);
 
-    const sf::Vector2f top = transform.toScreen({0.0, 2.0});
-    const auto picked = gc::plot::findTracedPointNear(graphs, scene, transform, top + sf::Vector2f(1.0f, -4.0f));
+    const sf::Vector2f top = transform.to_screen({0.0, 2.0});
+    const auto picked =
+        gc::plot::find_traced_point_near(graphs, scene, transform, top + sf::Vector2f(1.0f, -4.0f));
     ASSERT_TRUE(picked);
     EXPECT_NEAR(picked->coordinates.length(), 2.0, 0.02);
     EXPECT_NEAR(picked->coordinates.y, 2.0, 0.02);
@@ -174,7 +177,7 @@ TEST_F(SceneTest, MarksWhereFunctionsCrossTheAxes) {
     // Zeros at ±1 and the value −1 at x = 0, in the function's color.
     auto crossings = between(scene, false);
     ASSERT_EQ(crossings.size(), 3u);
-    std::ranges::sort(crossings, {}, [](const auto& p) { return p.coordinates.x; });
+    std::ranges::sort(crossings, {}, [](const auto& crossing) { return crossing.coordinates.x; });
     EXPECT_NEAR(crossings[0].coordinates.x, -1.0, 1e-12);
     EXPECT_EQ(crossings[0].coordinates.y, 0.0);
     EXPECT_EQ(crossings[1].coordinates, (Vec2d{0.0, -1.0}));
@@ -193,7 +196,7 @@ TEST_F(SceneTest, MarksACrossingAtTheOriginOnce) {
 TEST_F(SceneTest, AxisMarkersFollowTheGraphsColor) {
     graphs.add("x");
     scene.update(graphs, transform);
-    graphs[0].setColor(sf::Color::Magenta);
+    graphs[0].set_color(sf::Color::Magenta);
     scene.update(graphs, transform);
     ASSERT_FALSE(between(scene, false).empty());
     EXPECT_EQ(between(scene, false)[0].ring, sf::Color::Magenta);
@@ -205,13 +208,15 @@ TEST_F(SceneTest, PointingPrefersMarkersThenTheClosestCurve) {
     scene.update(graphs, transform);
 
     // On the axis crossing at the origin: the marker.
-    const auto marker = gc::plot::findPointNear(graphs, scene, transform, transform.toScreen({0.0, 0.0}), 10.0f);
+    const auto marker =
+        gc::plot::find_point_near(graphs, scene, transform, transform.to_screen({0.0, 0.0}), 10.0f);
     ASSERT_TRUE(marker);
     EXPECT_EQ(marker->kind, gc::plot::CurvePoint::Kind::Intersection);
 
     // Near (1.5, 1): the curve is closer than y = x.
-    const auto point = gc::plot::findPointNear(graphs, scene, transform,
-                                               transform.toScreen({1.5, 1.0}) + sf::Vector2f(0.0f, 2.0f), 10.0f);
+    const auto point = gc::plot::find_point_near(
+        graphs, scene, transform, transform.to_screen({1.5, 1.0}) + sf::Vector2f(0.0f, 2.0f),
+        10.0f);
     ASSERT_TRUE(point);
     EXPECT_EQ(point->graph, graphs[1].id());
     EXPECT_NEAR(point->coordinates.y, 1.0, 1e-3);
@@ -227,7 +232,7 @@ TEST_F(SceneTest, TracesImplicitCurvesAsClosedLoops) {
     const auto& loop = curve->pieces[0];
     EXPECT_GT(loop.size(), 50u);
     EXPECT_EQ(loop.front(), loop.back());  // closed
-    for (const sf::Vector2f point : loop) EXPECT_NEAR(viewport.toWorld(point).length(), 2.0, 2e-3);
+    for (const sf::Vector2f point : loop) EXPECT_NEAR(viewport.to_world(point).length(), 2.0, 2e-3);
 }
 
 TEST_F(SceneTest, ImplicitCurvesSkipPoles) {
@@ -240,7 +245,7 @@ TEST_F(SceneTest, ImplicitCurvesSkipPoles) {
     EXPECT_EQ(curve->pieces.size(), 2u);  // the two branches, nothing along x = 0
     for (const auto& piece : curve->pieces) {
         for (const sf::Vector2f point : piece) {
-            const Vec2d world = viewport.toWorld(point);
+            const Vec2d world = viewport.to_world(point);
             EXPECT_GT(std::abs(world.x), 0.1);
         }
     }
@@ -254,8 +259,8 @@ TEST_F(SceneTest, ImplicitCurvesFollowTheBasis) {
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
     const auto& loop = curve->pieces[0];
-    for (const sf::Vector2f point : loop) EXPECT_NEAR(transform.toCoordinates(point).length(), 1.0, 3e-3);
-
+    for (const sf::Vector2f point : loop)
+        EXPECT_NEAR(transform.to_coordinates(point).length(), 1.0, 3e-3);
 }
 
 TEST_F(SceneTest, ImplicitCurvesHaveNoSpikes) {
@@ -263,14 +268,15 @@ TEST_F(SceneTest, ImplicitCurvesHaveNoSpikes) {
     // corners, where two crossings nearly coincide. A step back between them
     // would draw a spike at the join.
     basis = Basis::make({1.0, 0.35}, {-0.45, 1.0}).value();
-    for (int k = 0; k < 200; ++k) {
+    for (int circle_index = 0; circle_index < 200; ++circle_index) {
         GraphList circles;
-        circles.add("x^2 + y^2 = " + std::to_string(0.5 + 0.0137 * k));
+        circles.add("x^2 + y^2 = " + std::to_string(0.5 + 0.0137 * circle_index));
         Scene local{threads};
         local.update(circles, transform);
         for (const auto& loop : local.find_curve(circles[0].id())->pieces) {
             for (std::size_t i = 2; i < loop.size(); ++i) {
-                ASSERT_GT((loop[i] - loop[i - 1]).dot(loop[i - 1] - loop[i - 2]), 0.0f) << "circle " << k;
+                ASSERT_GT((loop[i] - loop[i - 1]).dot(loop[i - 1] - loop[i - 2]), 0.0f)
+                    << "circle " << circle_index;
             }
         }
     }
@@ -279,18 +285,21 @@ TEST_F(SceneTest, ImplicitCurvesHaveNoSpikes) {
 namespace {
 
 /// By u, then by v where u is the same up to rounding.
-bool inOrder(Vec2d a, Vec2d b) { return std::abs(a.x - b.x) > 1e-6 ? a.x < b.x : a.y < b.y; }
+bool in_order(Vec2d first, Vec2d second) {
+    return std::abs(first.x - second.x) > 1e-6 ? first.x < second.x : first.y < second.y;
+}
 
 /// The scene's intersections between two graphs, sorted by u, then v.
-std::vector<Vec2d> meetingPoints(const Scene& scene) {
+std::vector<Vec2d> meeting_points(const Scene& scene) {
     std::vector<Vec2d> points;
     for (const auto& point : between(scene, true)) points.push_back(point.coordinates);
-    std::ranges::sort(points, inOrder);
+    std::ranges::sort(points, in_order);
     return points;
 }
 
 /// Expects @p points to be @p expected (both sorted by u, then v) to @p tolerance.
-void expectPoints(const std::vector<Vec2d>& points, const std::vector<Vec2d>& expected, double tolerance = 1e-9) {
+void expect_points(const std::vector<Vec2d>& points, const std::vector<Vec2d>& expected,
+                   double tolerance = 1e-9) {
     ASSERT_EQ(points.size(), expected.size());
     for (std::size_t i = 0; i < points.size(); ++i) {
         EXPECT_NEAR(points[i].x, expected[i].x, tolerance) << "point " << i;
@@ -304,15 +313,15 @@ TEST_F(SceneTest, FindsWhereAnImplicitCurveMeetsAFunction) {
     graphs.add("x^2 + y^2 = 2");
     graphs.add("y = x^2");  // y² + y − 2 = 0: y = 1, x = ±1
     scene.update(graphs, transform);
-    expectPoints(meetingPoints(scene), {{-1.0, 1.0}, {1.0, 1.0}});
+    expect_points(meeting_points(scene), {{-1.0, 1.0}, {1.0, 1.0}});
 }
 
 TEST_F(SceneTest, FindsWhereTwoImplicitCurvesMeet) {
     graphs.add("x^2 + y^2 = 4");
     graphs.add("(x - 2)^2 + y^2 = 4");
     scene.update(graphs, transform);
-    const double h = std::sqrt(3.0);
-    expectPoints(meetingPoints(scene), {{1.0, -h}, {1.0, h}});
+    const double intersection_height = std::sqrt(3.0);
+    expect_points(meeting_points(scene), {{1.0, -intersection_height}, {1.0, intersection_height}});
 }
 
 TEST_F(SceneTest, FindsWhereAParametricCurveMeetsOthers) {
@@ -323,16 +332,17 @@ TEST_F(SceneTest, FindsWhereAParametricCurveMeetsOthers) {
     scene.update(graphs, transform);
     const double x = 3.0 * std::sqrt(3.0 / 8.0);
     const double y = std::sqrt(5.0 / 8.0);
-    expectPoints(meetingPoints(scene), {{-x, -y}, {-x, y}, {x, -y}, {x, y}});
+    expect_points(meeting_points(scene), {{-x, -y}, {-x, y}, {x, -y}, {x, y}});
 }
 
 TEST_F(SceneTest, FindsWhereTwoParametricCurvesMeet) {
     graphs.add("(2cos(t), 2sin(t))");
     auto& line = graphs.add("(t, t)");
-    line.setRange({-3.0, 3.0});
+    line.set_range({-3.0, 3.0});
     scene.update(graphs, transform);
-    const double r = std::sqrt(2.0);
-    expectPoints(meetingPoints(scene), {{-r, -r}, {r, r}});
+    const double diagonal_coordinate = std::sqrt(2.0);
+    expect_points(meeting_points(scene), {{-diagonal_coordinate, -diagonal_coordinate},
+                                          {diagonal_coordinate, diagonal_coordinate}});
 }
 
 TEST_F(SceneTest, MarksWhereCurvesCrossTheAxes) {
@@ -340,16 +350,16 @@ TEST_F(SceneTest, MarksWhereCurvesCrossTheAxes) {
     graphs.add("(2cos(t) + 1, 2sin(t))");  // a closed loop: t = 0 and 2π are one point
     scene.update(graphs, transform);
 
-    std::vector<Vec2d> ofCircle;
-    std::vector<Vec2d> ofLoop;
+    std::vector<Vec2d> of_circle;
+    std::vector<Vec2d> of_loop;
     for (const auto& point : between(scene, false)) {
-        (point.first == circle ? ofCircle : ofLoop).push_back(point.coordinates);
+        (point.first == circle ? of_circle : of_loop).push_back(point.coordinates);
     }
-    std::ranges::sort(ofCircle, inOrder);
-    std::ranges::sort(ofLoop, inOrder);
-    expectPoints(ofCircle, {{-2.0, 0.0}, {0.0, -2.0}, {0.0, 2.0}, {2.0, 0.0}});
+    std::ranges::sort(of_circle, in_order);
+    std::ranges::sort(of_loop, in_order);
+    expect_points(of_circle, {{-2.0, 0.0}, {0.0, -2.0}, {0.0, 2.0}, {2.0, 0.0}});
     const double v = std::sqrt(3.0);
-    expectPoints(ofLoop, {{-1.0, 0.0}, {0.0, -v}, {0.0, v}, {3.0, 0.0}});
+    expect_points(of_loop, {{-1.0, 0.0}, {0.0, -v}, {0.0, v}, {3.0, 0.0}});
 }
 
 TEST_F(SceneTest, CurveIntersectionsSkipPoles) {
@@ -358,16 +368,16 @@ TEST_F(SceneTest, CurveIntersectionsSkipPoles) {
     graphs.add("1/x - y = 0");
     graphs.add("y = -x");
     scene.update(graphs, transform);
-    EXPECT_TRUE(meetingPoints(scene).empty());
+    EXPECT_TRUE(meeting_points(scene).empty());
     for (const auto& point : between(scene, false)) EXPECT_EQ(point.first, graphs[1].id());
 }
 
 TEST_F(SceneTest, CurveIntersectionsFollowTheBasis) {
     basis = Basis::make({1.0, 0.35}, {-0.45, 1.0}).value();
     graphs.add("x^2 + y^2 = 2");
-    graphs.add("(t, t)").setRange({-3.0, 3.0});
+    graphs.add("(t, t)").set_range({-3.0, 3.0});
     scene.update(graphs, transform);
-    expectPoints(meetingPoints(scene), {{-1.0, -1.0}, {1.0, 1.0}});
+    expect_points(meeting_points(scene), {{-1.0, -1.0}, {1.0, 1.0}});
 }
 
 TEST_F(SceneTest, SearchesOnlyForIntersectionsOfTheChangedGraph) {
@@ -378,14 +388,14 @@ TEST_F(SceneTest, SearchesOnlyForIntersectionsOfTheChangedGraph) {
     scene.update(graphs, transform);
     EXPECT_EQ(scene.search_count(), 0u);
 
-    graphs[0].setSource("cos(x)");
+    graphs[0].set_source("cos(x)");
     scene.update(graphs, transform);
     EXPECT_EQ(scene.search_count(), 3u + 1u);  // its three pairs and its axis crossings
 
-    graphs[1].setVisible(false);  // nothing new to find
+    graphs[1].set_visible(false);  // nothing new to find
     scene.update(graphs, transform);
     EXPECT_EQ(scene.search_count(), 0u);
-    graphs[1].setVisible(true);
+    graphs[1].set_visible(true);
     scene.update(graphs, transform);
     EXPECT_EQ(scene.search_count(), 3u + 1u);
 
@@ -396,8 +406,9 @@ TEST_F(SceneTest, SearchesOnlyForIntersectionsOfTheChangedGraph) {
 
 TEST_F(SceneTest, KeptIntersectionsEqualThoseFoundAnew) {
     for (const char* source : {"a*sin(x)", "x/2", "x^2 + y^2 = 4", "(2cos(t), a*sin(t))", "cos(x)"}) graphs.add(source);
-    const auto setA = [&](double a) {
-        for (auto& graph : graphs) graph.setParameters([a](const std::string&) { return a; });
+    const auto set_a = [&](double parameter_value) {
+        for (auto& graph : graphs)
+            graph.set_parameters([parameter_value](const std::string&) { return parameter_value; });
     };
     const auto check = [&](const char* step) {
         SCOPED_TRACE(step);
@@ -416,35 +427,36 @@ TEST_F(SceneTest, KeptIntersectionsEqualThoseFoundAnew) {
             EXPECT_EQ(kept.ring, found.ring);
         }
     };
-    setA(1.0);
+    set_a(1.0);
     check("start");
-    setA(1.5);
+    set_a(1.5);
     check("a parameter moved");
-    graphs[1].setSource("x/3 + 1");
+    graphs[1].set_source("x/3 + 1");
     check("a formula edited");
-    graphs[2].setColor(sf::Color::Red);
-    graphs[0].setSource("sin(2x)");
+    graphs[2].set_color(sf::Color::Red);
+    graphs[0].set_source("sin(2x)");
     check("a color changed, another graph edited");
-    graphs[4].setVisible(false);
+    graphs[4].set_visible(false);
     check("hidden");
-    graphs[4].setVisible(true);
+    graphs[4].set_visible(true);
     check("shown again");
-    graphs.removeAt(1);
+    graphs.remove_at(1);
     check("removed");
     graphs.add("x - 1");
     check("added");
-    viewport.zoomImmediately({400.0f, 300.0f}, 1.3);
+    viewport.zoom_immediately({400.0f, 300.0f}, 1.3);
     check("zoomed");
 }
 
 namespace {
 
 /// The longest step of the polylines along world y (@p axis 1) or x (@p axis 0).
-double longestStep(const std::vector<gc::plot::ScreenPolyline>& pieces, const Viewport& viewport, int axis) {
+double longest_step(const std::vector<gc::plot::ScreenPolyline>& pieces, const Viewport& viewport,
+                    int axis) {
     double longest = 0.0;
     for (const auto& piece : pieces) {
         for (std::size_t i = 1; i < piece.size(); ++i) {
-            const Vec2d step = viewport.toWorld(piece[i]) - viewport.toWorld(piece[i - 1]);
+            const Vec2d step = viewport.to_world(piece[i]) - viewport.to_world(piece[i - 1]);
             longest = std::max(longest, std::abs(axis == 0 ? step.x : step.y));
         }
     }
@@ -463,8 +475,8 @@ TEST_F(SceneTest, FunctionsBreakAtJumps) {
         const auto* curve = local.find_curve(id);
         ASSERT_NE(curve, nullptr) << source;
         EXPECT_GT(curve->pieces.size(), 1u) << source;
-        EXPECT_LT(longestStep(curve->pieces, viewport, 1), 0.05) << source;
-        EXPECT_EQ(curve->pieces, gc::plot::sampleCurve(list[0], transform)) << source;
+        EXPECT_LT(longest_step(curve->pieces, viewport, 1), 0.05) << source;
+        EXPECT_EQ(curve->pieces, gc::plot::sample_curve(list[0], transform)) << source;
     }
 }
 
@@ -474,8 +486,8 @@ TEST_F(SceneTest, StepsReachUpToTheJump) {
     // The step [0, 1) ends right before x = 1, not a pixel earlier.
     bool found = false;
     for (const auto& piece : scene.find_curve(id)->pieces) {
-        const Vec2d first = viewport.toWorld(piece.front());
-        const Vec2d last = viewport.toWorld(piece.back());
+        const Vec2d first = viewport.to_world(piece.front());
+        const Vec2d last = viewport.to_world(piece.back());
         if (std::abs(first.y) > 1e-3) continue;
         found = true;
         EXPECT_NEAR(first.x, 0.0, 1e-3);
@@ -498,11 +510,11 @@ TEST_F(SceneTest, SteepContinuousFunctionsStayConnected) {
 TEST_F(SceneTest, ParametricCurvesBreakAtJumps) {
     // Jumps of 50 px: short next to the canvas, but jumps all the same.
     auto& curve = graphs.add("(floor(t)/2, t)");
-    curve.setRange({-2.5, 2.5});
+    curve.set_range({-2.5, 2.5});
     scene.update(graphs, transform);
     const auto& pieces = scene.find_curve(curve.id())->pieces;
     EXPECT_EQ(pieces.size(), 6u);  // floor(t) = −3, −2, …, 2
-    EXPECT_LT(longestStep(pieces, viewport, 0), 0.05);
+    EXPECT_LT(longest_step(pieces, viewport, 0), 0.05);
 }
 
 TEST_F(SceneTest, ImplicitCurvesSkipJumps) {
@@ -514,10 +526,10 @@ TEST_F(SceneTest, ImplicitCurvesSkipJumps) {
     // Every point lies on a step: no lines join them at x = n.
     for (const auto& piece : curve->pieces) {
         for (const sf::Vector2f point : piece) {
-            const Vec2d world = viewport.toWorld(point);
-            const double offStep =
-                std::min(std::abs(world.y - std::floor(world.x - 0.05)), std::abs(world.y - std::floor(world.x + 0.05)));
-            EXPECT_LT(offStep, 0.02) << world.x << ", " << world.y;
+            const Vec2d world = viewport.to_world(point);
+            const double off_step = std::min(std::abs(world.y - std::floor(world.x - 0.05)),
+                                             std::abs(world.y - std::floor(world.x + 0.05)));
+            EXPECT_LT(off_step, 0.02) << world.x << ", " << world.y;
         }
     }
 }
@@ -530,7 +542,8 @@ TEST_F(SceneTest, EquationsInXAloneAreSolved) {
     ASSERT_NE(curve, nullptr);
     ASSERT_FALSE(curve->pieces.empty());
     for (const auto& piece : curve->pieces) {
-        for (const sf::Vector2f point : piece) EXPECT_NEAR(std::sin(viewport.toWorld(point).x), 0.5, 1e-2);
+        for (const sf::Vector2f point : piece)
+            EXPECT_NEAR(std::sin(viewport.to_world(point).x), 0.5, 1e-2);
     }
 }
 
@@ -552,7 +565,7 @@ TEST_F(SceneTest, FrequentJumpsBreakAcrossTheWholeCanvas) {
     // A saw: a jump of 0.1 (10 px) every 2 px across a wide canvas. Each
     // jump costs evaluations, and all of them must fit, or the right part
     // of the plot gets lines again.
-    viewport.setCanvas({{0.0f, 0.0f}, {1600.0f, 600.0f}});
+    viewport.set_canvas({{0.0f, 0.0f}, {1600.0f, 600.0f}});
     const auto id = graphs.add("floor(50x)/10 - 5x").id();
     scene.update(graphs, transform);
     const auto& pieces = scene.find_curve(id)->pieces;

@@ -7,7 +7,7 @@ namespace gc::ui {
 namespace {
 
 /// True if the item under the mouse is a scrollbar of the hovered window.
-bool isScrollbarHovered() {
+bool is_scrollbar_hovered() {
     const ImGuiContext& context = *ImGui::GetCurrentContext();
     ImGuiWindow* window = context.HoveredWindow;
     if (window == nullptr) return false;
@@ -18,13 +18,13 @@ bool isScrollbarHovered() {
 
 }  // namespace
 
-void usePointerOverClickableItems() {
+void use_pointer_over_clickable_items() {
     // Only items with an ID count as hovered — interactive ones; plain text
     // and images do not. Items that already chose a cursor (text fields:
     // the I-beam) keep it.
     if (!ImGui::IsAnyItemHovered()) return;
     if (ImGui::GetMouseCursor() != ImGuiMouseCursor_Arrow) return;
-    if (isScrollbarHovered()) return;
+    if (is_scrollbar_hovered()) return;
     ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 }
 

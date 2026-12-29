@@ -27,6 +27,6 @@ TEST(FrameTimer, AnimationsDoNotJumpAfterAPause) {
     FrameTimer timer;
     for (int i = 0; i < 6; ++i) timer.smooth(0.1);  // the slow frames of a blinking cursor
     timer.resume();
-    EXPECT_DOUBLE_EQ(timer.smooth(20.0), FrameTimer::kFirstFrame);
+    EXPECT_DOUBLE_EQ(timer.smooth(20.0), FrameTimer::first_frame);
     EXPECT_NEAR(timer.smooth(0.016), 0.0163, 1e-3);
 }

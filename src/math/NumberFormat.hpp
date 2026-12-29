@@ -12,16 +12,16 @@ namespace gc::math {
 [[nodiscard]] int find_decimal_exponent(double number);
 
 /// @p number with exactly @p decimals digits after the point: `−1.50`.
-[[nodiscard]] std::string formatFixed(double number, int decimals);
+[[nodiscard]] std::string format_fixed(double number, int decimals);
 
 /// @p number in scientific notation, its first factor rounded to @p decimals
 /// digits after the point, without trailing zeros: `2·10⁶`, `10⁻⁵`, `−1.25·10⁸`.
-[[nodiscard]] std::string formatScientific(double number, int decimals);
+[[nodiscard]] std::string format_scientific(double number, int decimals);
 
-/// @p number for reading: rounded to @p significantDigits (whole numbers below
+/// @p number for reading: rounded to @p significant_digits (whole numbers below
 /// a million keep all of theirs), without trailing zeros, and in scientific
 /// notation when very large or small: `−0.1235`, `12345`, `1.234·10⁻⁵`.
-[[nodiscard]] std::string formatNumber(double number, int significantDigits = 4);
+[[nodiscard]] std::string format_number(double number, int significant_digits = 4);
 
 /// As many significant digits as tell @p number from one @p resolution away,
 /// from 4 to the 15 a double holds.

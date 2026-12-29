@@ -9,35 +9,36 @@ namespace gc::plot {
 namespace {
 
 /// Upper bound on evaluations per curve per pick.
-constexpr double kMaxSamples = 4000.0;
+constexpr double max_samples = 4000.0;
 
 }  // namespace
 
-std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const PlotTransform& transform,
-                                             sf::Vector2f cursor, float maxDistance) {
-    // A point within maxDistance pixels of the cursor lies between the
-    // lines u = u₀ ± maxDistance / (pixels between u-lines), so only that
+std::optional<CurvePoint> find_curve_point_near(const GraphList& graphs,
+                                                const PlotTransform& transform, sf::Vector2f cursor,
+                                                float max_distance) {
+    // A point within max_distance pixels of the cursor lies between the
+    // lines u = u₀ ± max_distance / (pixels between u-lines), so only that
     // band of u needs checking. Within it, sample once per pixel along the
     // u axis: on steep curves the nearest point is not straight above or
     // below the cursor.
-    const double cursor_u = transform.toCoordinates(cursor).x;
-    const double max_distance_u = maxDistance / transform.pixelsBetweenULines();
+    const double cursor_u = transform.to_coordinates(cursor).x;
+    const double max_distance_u = max_distance / transform.pixels_between_u_lines();
     const double step =
-        std::max(1.0 / transform.pixelsPerUnitU(), 2.0 * max_distance_u / kMaxSamples);
+        std::max(1.0 / transform.pixels_per_unit_u(), 2.0 * max_distance_u / max_samples);
     const auto steps = static_cast<long long>(std::ceil(max_distance_u / step));
 
     std::optional<CurvePoint> closest;
-    float closest_distance = maxDistance;
+    float closest_distance = max_distance;
 
     for (const Graph& graph : graphs) {
-        if (!graph.isPlottable()) continue;
+        if (!graph.is_plottable()) continue;
 
         for (long long sample_index = -steps; sample_index <= steps; ++sample_index) {
             const double u = cursor_u + static_cast<double>(sample_index) * step;
             const double v = graph.evaluate(u);
             if (!std::isfinite(v)) continue;
 
-            const sf::Vector2f screen = transform.toScreen({u, v});
+            const sf::Vector2f screen = transform.to_screen({u, v});
             const float distance = (screen - cursor).length();
             if (distance < closest_distance) {
                 closest_distance = distance;
@@ -48,14 +49,14 @@ std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs, const Plot
     return closest;
 }
 
-std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Scene& scene,
-                                                  const PlotTransform& transform, sf::Vector2f cursor,
-                                                  float maxDistance) {
+std::optional<CurvePoint> find_traced_point_near(const GraphList& graphs, const Scene& scene,
+                                                 const PlotTransform& transform,
+                                                 sf::Vector2f cursor, float max_distance) {
     std::optional<CurvePoint> closest;
-    float closest_distance = maxDistance;
+    float closest_distance = max_distance;
 
     for (const Graph& graph : graphs) {
-        if (!graph.isPlottable() || graph.isFunction()) continue;
+        if (!graph.is_plottable() || graph.is_function()) continue;
         const SampledCurve* curve = scene.find_curve(graph.id());
         if (curve == nullptr) continue;
 
@@ -65,17 +66,17 @@ std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Sce
             for (std::size_t i = 1; i < piece.size(); ++i) {
                 const sf::Vector2f start = piece[i - 1];
                 const sf::Vector2f segment = piece[i] - start;
-                const float lengthSquared = segment.lengthSquared();
+                const float length_squared = segment.lengthSquared();
                 const float position_on_segment =
-                    lengthSquared > 0.0f
-                        ? std::clamp((cursor - start).dot(segment) / lengthSquared, 0.0f, 1.0f)
+                    length_squared > 0.0f
+                        ? std::clamp((cursor - start).dot(segment) / length_squared, 0.0f, 1.0f)
                         : 0.0f;
                 const sf::Vector2f projection = start + position_on_segment * segment;
                 const float distance = (projection - cursor).length();
                 if (distance < closest_distance) {
                     closest_distance = distance;
                     closest = CurvePoint{graph.id(), graph.color(),
-                                         transform.toCoordinates(projection), projection};
+                                         transform.to_coordinates(projection), projection};
                 }
             }
         }
@@ -83,10 +84,10 @@ std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Sce
     return closest;
 }
 
-std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f cursor,
-                                               float maxDistance) {
+std::optional<CurvePoint> find_intersection_near(const Scene& scene, sf::Vector2f cursor,
+                                                 float max_distance) {
     std::optional<CurvePoint> closest;
-    float closest_distance = maxDistance;
+    float closest_distance = max_distance;
     for (const Intersection& point : scene.intersections()) {
         const float distance = (point.screen - cursor).length();
         if (distance <= closest_distance) {
@@ -98,27 +99,28 @@ std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f 
     return closest;
 }
 
-std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& scene,
-                                        const PlotTransform& transform, sf::Vector2f cursor,
-                                        float maxDistance) {
-    if (auto marker = findIntersectionNear(scene, cursor, maxDistance)) return marker;
+std::optional<CurvePoint> find_point_near(const GraphList& graphs, const Scene& scene,
+                                          const PlotTransform& transform, sf::Vector2f cursor,
+                                          float max_distance) {
+    if (auto marker = find_intersection_near(scene, cursor, max_distance)) return marker;
 
     // The closer of the nearest function point and the nearest curve point.
-    std::optional<CurvePoint> closest = findCurvePointNear(graphs, transform, cursor, maxDistance);
-    const float max_curve_distance = closest ? (closest->screen - cursor).length() : maxDistance;
-    if (auto point = findTracedPointNear(graphs, scene, transform, cursor, max_curve_distance))
+    std::optional<CurvePoint> closest =
+        find_curve_point_near(graphs, transform, cursor, max_distance);
+    const float max_curve_distance = closest ? (closest->screen - cursor).length() : max_distance;
+    if (auto point = find_traced_point_near(graphs, scene, transform, cursor, max_curve_distance))
         closest = point;
     return closest;
 }
 
 sf::Vector2f locate_basis_vector_tip(const PlotTransform& transform, BasisVector basis_vector) {
-    return transform.toScreen(basis_vector == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
+    return transform.to_screen(basis_vector == BasisVector::I ? Vec2d{1.0, 0.0} : Vec2d{0.0, 1.0});
 }
 
-std::optional<BasisVector> findBasisHandleNear(const PlotTransform& transform, sf::Vector2f cursor,
-                                               float maxDistance) {
+std::optional<BasisVector> find_basis_handle_near(const PlotTransform& transform,
+                                                  sf::Vector2f cursor, float max_distance) {
     std::optional<BasisVector> closest;
-    float closest_distance = maxDistance;
+    float closest_distance = max_distance;
     for (const BasisVector basis_vector : {BasisVector::I, BasisVector::J}) {
         const float distance = (locate_basis_vector_tip(transform, basis_vector) - cursor).length();
         if (distance <= closest_distance) {

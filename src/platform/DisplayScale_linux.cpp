@@ -5,6 +5,8 @@
 
 namespace gc::platform::detail {
 
-float nativeDisplayScale(const sf::WindowBase&) { return 1.0f; }
+float native_display_scale(const sf::WindowBase&) {
+    return 1.0f;
+}
 
 }  // namespace gc::platform::detail

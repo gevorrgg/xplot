@@ -12,6 +12,6 @@ namespace gc::ui {
 
 /// Reset and zoom buttons, and the coordinates under the mouse if it is
 /// over the plot (@p cursor, in basis coordinates).
-void drawFooter(plot::Viewport& viewport, const std::optional<PointText>& cursor);
+void draw_footer(plot::Viewport& viewport, const std::optional<PointText>& cursor);
 
 }  // namespace gc::ui

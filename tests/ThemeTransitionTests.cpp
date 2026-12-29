@@ -23,7 +23,7 @@ TEST(ThemeTransition, CircleGrowsSmoothlyToTheFarthestCorner) {
 
 TEST(ThemeTransition, StartsOnlyAfterAPicture) {
     ThemeTransition transition;
-    EXPECT_FALSE(transition.isReady());
+    EXPECT_FALSE(transition.is_ready());
     transition.start({10.0f, 10.0f}, {800.0f, 600.0f});  // nothing captured: nothing to reveal
-    EXPECT_FALSE(transition.isRunning());
+    EXPECT_FALSE(transition.is_running());
 }

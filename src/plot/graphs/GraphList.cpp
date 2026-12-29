@@ -5,12 +5,12 @@
 namespace gc::plot {
 
 Graph& GraphList::add(std::string source) {
-    const sf::Color color = kGraphColors[m_nextColor];
-    m_nextColor = (m_nextColor + 1) % kGraphColors.size();
-    return m_graphs.emplace_back(m_nextId++, std::move(source), color);
+    const sf::Color color = graph_colors[m_next_color];
+    m_next_color = (m_next_color + 1) % graph_colors.size();
+    return m_graphs.emplace_back(m_next_id++, std::move(source), color);
 }
 
-void GraphList::removeAt(std::size_t index) {
+void GraphList::remove_at(std::size_t index) {
     if (index < m_graphs.size()) {
         m_graphs.erase(m_graphs.begin() + static_cast<std::ptrdiff_t>(index));
     }

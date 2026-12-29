@@ -7,12 +7,12 @@
 
 namespace gc::ui {
 
-std::string formatDegrees(double degrees) {
+std::string format_degrees(double degrees) {
     if (std::abs(degrees) < 1e-12) return "0";
     return std::format("{:.10g}", degrees);
 }
 
-std::string formatRadians(double radians) {
+std::string format_radians(double radians) {
     const double half_turns = radians / std::numbers::pi;
     for (int denominator = 1; denominator <= 12; ++denominator) {
         const double exact_numerator = half_turns * denominator;

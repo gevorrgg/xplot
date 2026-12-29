@@ -17,7 +17,7 @@ namespace gc::ui {
 namespace {
 
 /// Width of the fields for the slider's bounds, in logical points.
-constexpr float kBoundWidth = 52.0f;
+constexpr float bound_width = 52.0f;
 
 /// Largest magnitude a field accepts. A typed `1e999` is infinite, which a
 /// slider cannot span (ImGui asserts its bounds are within ±DBL_MAX/2) and
@@ -29,7 +29,7 @@ double clamp_to_finite(double number) {
     return std::isfinite(number) ? std::clamp(number, -largest_value, largest_value) : 0.0;
 }
 
-void drawParameter(plot::Parameter& parameter) {
+void draw_parameter(plot::Parameter& parameter) {
     const IdScope id(parameter.name);
     const Card card("##parameter");
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
@@ -41,14 +41,15 @@ void drawParameter(plot::Parameter& parameter) {
         parameter.is_playing = !parameter.is_playing;
     }
     ImGui::SameLine();
-    Text(math::toPrettyMath(parameter.name) + " =").math().alignedToFrame();
+    Text(math::to_pretty_math(parameter.name) + " =").math().aligned_to_frame();
     ImGui::SameLine();
-    const float field_width = to_pixels(kBoundWidth);
-    const char* stepLabel = "step";
-    const float stepLabelWidth = ImGui::CalcTextSize(stepLabel).x;
-    const InputState value_input = NumberFields("value", parameter.value)
-                                       .widthPixels(ImGui::GetContentRegionAvail().x -
-                                                    stepLabelWidth - field_width - 2.0f * spacing);
+    const float field_width = to_pixels(bound_width);
+    const char* step_label = "step";
+    const float step_label_width = ImGui::CalcTextSize(step_label).x;
+    const InputState value_input =
+        NumberFields("value", parameter.value)
+            .width_pixels(ImGui::GetContentRegionAvail().x - step_label_width - field_width -
+                          2.0f * spacing);
     if (value_input.was_changed) {
         parameter.value = clamp_to_finite(parameter.value);
         // A value typed beyond the bounds moves them.
@@ -57,25 +58,25 @@ void drawParameter(plot::Parameter& parameter) {
     }
 
     ImGui::SameLine();
-    Text(stepLabel).muted().alignedToFrame();
+    Text(step_label).muted().aligned_to_frame();
     tooltip("The slider moves in steps of this size; 0 moves it freely.");
     ImGui::SameLine();
-    const InputState step_input = NumberFields("step", parameter.step).widthPixels(field_width);
+    const InputState step_input = NumberFields("step", parameter.step).width_pixels(field_width);
     if (step_input.was_changed) {
         parameter.step = std::max(0.0, clamp_to_finite(parameter.step));
         parameter.value = parameter.snap_to_step(parameter.value);
     }
 
     // Row: [min] ────●──── [max]
-    const InputState min_input = NumberFields("min", parameter.min).widthPixels(field_width);
+    const InputState min_input = NumberFields("min", parameter.min).width_pixels(field_width);
     ImGui::SameLine();
     if (Slider("slider", parameter.value, parameter.min, parameter.max)
-            .widthPixels(ImGui::GetContentRegionAvail().x - field_width - spacing)) {
+            .width_pixels(ImGui::GetContentRegionAvail().x - field_width - spacing)) {
         parameter.value = parameter.snap_to_step(parameter.value);
         parameter.is_playing = false;  // the hand takes over
     }
     ImGui::SameLine();
-    const InputState max_input = NumberFields("max", parameter.max).widthPixels(field_width);
+    const InputState max_input = NumberFields("max", parameter.max).width_pixels(field_width);
 
     if (min_input.was_changed || max_input.was_changed) {
         parameter.min = clamp_to_finite(parameter.min);
@@ -87,11 +88,11 @@ void drawParameter(plot::Parameter& parameter) {
 
 }  // namespace
 
-void drawParameterList(plot::Parameters& parameters) {
+void draw_parameter_list(plot::Parameters& parameters) {
     if (parameters.used().empty()) return;
 
     Text("Parameters").bold();
-    for (plot::Parameter& parameter : parameters.used()) drawParameter(parameter);
+    for (plot::Parameter& parameter : parameters.used()) draw_parameter(parameter);
 }
 
 }  // namespace gc::ui

@@ -23,48 +23,50 @@ namespace gc::ui {
 class ThemeSwitch {
 public:
     /// How long the button stays after the start, in seconds.
-    static constexpr double kIntroSeconds = 3.0;
+    static constexpr double intro_seconds = 3.0;
     /// How long it stays after the mouse leaves the corner, in seconds.
-    static constexpr double kLingerSeconds = 1.0;
+    static constexpr double linger_seconds = 1.0;
     /// Time to fade in or out, in seconds.
-    static constexpr double kFadeSeconds = 0.3;
+    static constexpr double fade_seconds = 0.3;
     /// The corner that brings the button back, in logical points from the
     /// window's top right.
-    static constexpr float kCornerSize = 140.0f;
+    static constexpr float logical_corner_size = 140.0f;
     /// Side of the button, in logical points.
-    static constexpr float kButtonSize = 32.0f;
+    static constexpr float logical_button_size = 32.0f;
 
     /// @param margin gap between the button and the window edges, in logical points.
     explicit ThemeSwitch(float margin) : m_margin(margin) {}
 
-    /// Follows the system's appearance, @p systemDark, asked for every frame;
+    /// Follows the system's appearance, @p system_dark, asked for every frame;
     /// when it changes, the theme becomes the system's again.
-    void followSystem(bool systemDark);
+    void follow_system(bool system_dark);
 
     /// True if the dark theme is chosen, by the user or the system.
-    [[nodiscard]] bool isDark() const { return m_is_dark; }
+    [[nodiscard]] bool is_dark() const { return m_is_dark; }
 
     /// The middle of the window buttons' row, in pixels from the top, when
     /// they are drawn over the app: the button lines up with them.
-    void setRow(std::optional<float> centerY) { m_rowCenter = centerY; }
+    void set_row(std::optional<float> center_y) { m_row_center = center_y; }
 
     /// Switches between the light and the dark theme.
     void toggle() { m_is_dark = !m_is_dark; }
 
     /// Advances the fading by @p elapsed_seconds and draws the button while it is
-    /// visible; a click on it switches the theme. @p windowSize in pixels.
-    void draw(double elapsed_seconds, sf::Vector2f windowSize);
+    /// visible; a click on it switches the theme. @p window_size in pixels.
+    void draw(double elapsed_seconds, sf::Vector2f window_size);
 
     /// True if @p point is on the button while it can be seen: input there
     /// is not for the plot.
-    [[nodiscard]] bool covers(sf::Vector2f point, sf::Vector2f windowSize) const;
+    [[nodiscard]] bool covers(sf::Vector2f point, sf::Vector2f window_size) const;
 
-    /// The middle of the button in a window of @p windowSize, in pixels: where
+    /// The middle of the button in a window of @p window_size, in pixels: where
     /// a change of theme spreads from.
-    [[nodiscard]] sf::Vector2f center(sf::Vector2f windowSize) const { return bounds(windowSize).getCenter(); }
+    [[nodiscard]] sf::Vector2f center(sf::Vector2f window_size) const {
+        return bounds(window_size).getCenter();
+    }
 
     /// True while the button is fading or about to fade.
-    [[nodiscard]] bool isAnimating() const {
+    [[nodiscard]] bool is_animating() const {
         return m_seconds_left > 0.0 ? !m_is_mouse_near || m_fade_progress < 1.0
                                     : m_fade_progress > 0.0;
     }
@@ -74,15 +76,15 @@ public:
 
 private:
     /// Where the button is, in pixels.
-    [[nodiscard]] sf::FloatRect bounds(sf::Vector2f windowSize) const;
+    [[nodiscard]] sf::FloatRect bounds(sf::Vector2f window_size) const;
     /// True if the mouse is near the window's top right corner.
-    [[nodiscard]] bool is_mouse_in_corner(sf::Vector2f windowSize) const;
+    [[nodiscard]] bool is_mouse_in_corner(sf::Vector2f window_size) const;
 
     float m_margin;
-    std::optional<float> m_rowCenter;  ///< the window buttons' row, in pixels
+    std::optional<float> m_row_center;     ///< the window buttons' row, in pixels
     std::optional<bool> m_is_system_dark;  ///< the system's appearance when last asked
     bool m_is_dark = false;
-    double m_seconds_left = kIntroSeconds;  ///< seconds left before the button fades
+    double m_seconds_left = intro_seconds;  ///< seconds left before the button fades
     bool m_is_mouse_near = false;           ///< the mouse was in the corner in the last frame
     double m_fade_progress = 1.0;           ///< 0 hidden … 1 shown, linear in time
 };

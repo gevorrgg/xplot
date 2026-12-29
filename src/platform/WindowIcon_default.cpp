@@ -6,7 +6,7 @@
 
 namespace gc::platform {
 
-void setWindowIcon(sf::WindowBase& window, const std::filesystem::path& path) {
+void set_window_icon(sf::WindowBase& window, const std::filesystem::path& path) {
     if (sf::Image icon; icon.loadFromFile(path)) window.setIcon(icon.getSize(), icon.getPixelsPtr());
 }
 

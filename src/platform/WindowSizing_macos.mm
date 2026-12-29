@@ -6,25 +6,25 @@
 
 namespace gc::platform::detail {
 
-sf::Vector2u usableScreenSize(const sf::WindowBase& window) {
+sf::Vector2u usable_screen_size(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSScreen* screen = screenOf(nativeWindow(window));
+        NSScreen* screen = screen_of(native_window(window));
         const NSSize size = screen.visibleFrame.size;
         const CGFloat scale = screen.backingScaleFactor;
         return {static_cast<unsigned>(size.width * scale), static_cast<unsigned>(size.height * scale)};
     }
 }
 
-void centerWindow(sf::WindowBase& window) {
+void center_window(sf::WindowBase& window) {
     @autoreleasepool {
-        [nativeWindow(window) center];
+        [native_window(window) center];
     }
 }
 
-void setMinimumSize(sf::WindowBase& window, sf::Vector2u pixels, float scale) {
+void set_minimum_size(sf::WindowBase& window, sf::Vector2u pixels, float scale) {
     window.setMinimumSize(sf::Vector2u(sf::Vector2f(pixels) / scale));  // SFML passes it on as points
 }
 
-void enlargeWindow(sf::WindowBase&, float) {}  // the system has done it
+void enlarge_window(sf::WindowBase&, float) {}  // the system has done it
 
 }  // namespace gc::platform::detail

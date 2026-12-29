@@ -17,7 +17,7 @@ namespace gc::platform {
 namespace {
 
 /// How often the setting is read again.
-constexpr std::chrono::seconds kPollInterval{2};
+constexpr std::chrono::seconds poll_interval{2};
 
 /// The output of @p command, or empty if it cannot run.
 std::string run_command(const char* command) {
@@ -30,7 +30,7 @@ std::string run_command(const char* command) {
     return output;
 }
 
-bool containsDark(const std::string& text) {
+bool contains_dark(const std::string& text) {
     return text.find("dark") != std::string::npos || text.find("Dark") != std::string::npos;
 }
 
@@ -39,22 +39,26 @@ bool query_dark_preference() {
         run_command("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
     if (color_scheme.find("prefer-dark") != std::string::npos) return true;
     if (color_scheme.find("prefer-light") != std::string::npos) return false;
-    if (containsDark(
+    if (contains_dark(
             run_command("gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null")))
         return true;
-    const char* gtkTheme = std::getenv("GTK_THEME");
-    return gtkTheme != nullptr && containsDark(gtkTheme);
+    const char* gtk_theme = std::getenv("GTK_THEME");
+    return gtk_theme != nullptr && contains_dark(gtk_theme);
 }
 
 std::atomic<bool> g_is_dark{false};
 
 }  // namespace
 
-bool prefersFloatingSidebar() { return false; }
+bool prefers_floating_sidebar() {
+    return false;
+}
 
-const char* shortcutModifierName() { return "Ctrl"; }
+const char* shortcut_modifier_name() {
+    return "Ctrl";
+}
 
-bool systemPrefersDark() {
+bool system_prefers_dark() {
     // Running gsettings takes milliseconds: read it once now, then keep it
     // fresh on a thread of its own so no frame waits for it.
     static std::once_flag polling_started;
@@ -62,7 +66,7 @@ bool systemPrefersDark() {
         g_is_dark = query_dark_preference();
         std::thread([] {
             for (;;) {
-                std::this_thread::sleep_for(kPollInterval);
+                std::this_thread::sleep_for(poll_interval);
                 g_is_dark = query_dark_preference();
             }
         }).detach();
@@ -70,16 +74,16 @@ bool systemPrefersDark() {
     return g_is_dark;
 }
 
-void setDarkTitleBar(sf::WindowBase&, bool) {
+void set_dark_title_bar(sf::WindowBase&, bool) {
     // The window manager draws the title bar, in the desktop's own theme.
 }
 
-void extendIntoTitleBar(sf::WindowBase&) {}
+void extend_into_title_bar(sf::WindowBase&) {}
 
 TitleBar measure_title_bar(const sf::WindowBase&) {
     return {};
 }
 
-void dragWindow(sf::WindowBase&) {}
+void drag_window(sf::WindowBase&) {}
 
 }  // namespace gc::platform

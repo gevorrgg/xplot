@@ -51,7 +51,7 @@ public:
     /// Returns the pinch steps received since the last call. Gestures are
     /// collected while the window's events are polled, so call this right
     /// after the sf::Window::pollEvent() loop.
-    [[nodiscard]] std::vector<Pinch> takePending();
+    [[nodiscard]] std::vector<Pinch> take_pending();
 
 private:
     struct Impl;

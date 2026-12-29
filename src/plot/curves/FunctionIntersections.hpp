@@ -29,11 +29,11 @@ namespace gc::plot {
 /// Curves that coincide on an interval have no isolated intersections
 /// there, so samples where d = 0 exactly over a run are ignored. At most
 /// @p limit points are returned, ordered by u.
-[[nodiscard]] std::vector<Vec2d> findIntersections(const SampleGrid& grid,
-                                                   std::span<const double> first_samples,
-                                                   std::span<const double> second_samples,
-                                                   const std::function<double(double)>& first,
-                                                   const std::function<double(double)>& second,
-                                                   std::size_t limit = 256);
+[[nodiscard]] std::vector<Vec2d> find_intersections(const SampleGrid& grid,
+                                                    std::span<const double> first_samples,
+                                                    std::span<const double> second_samples,
+                                                    const std::function<double(double)>& first,
+                                                    const std::function<double(double)>& second,
+                                                    std::size_t limit = 256);
 
 }  // namespace gc::plot

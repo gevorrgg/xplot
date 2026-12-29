@@ -12,7 +12,7 @@ namespace {
 /// Makes the OpenGL surface follow its view after the view changed size
 /// without a resize (SFML draws through NSOpenGLContext, deprecated in
 /// favour of Metal but still the only OpenGL path).
-void updateOpenGLSurface() {
+void update_open_gl_surface() {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     [[NSOpenGLContext currentContext] update];
@@ -20,7 +20,7 @@ void updateOpenGLSurface() {
 }
 
 /// The window's close, minimise and zoom buttons.
-NSArray<NSButton*>* windowButtons(NSWindow* window) {
+NSArray<NSButton*>* window_buttons(NSWindow* window) {
     NSMutableArray<NSButton*>* buttons = [NSMutableArray array];
     for (const NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
         NSButton* button = [window standardWindowButton:kind];
@@ -33,8 +33,8 @@ NSArray<NSButton*>* windowButtons(NSWindow* window) {
 /// bar gets its background back in full screen, where it would be an opaque
 /// strip over the top of the app. The system does that by unhiding the view,
 /// the same one all along, so it is made clear once rather than hidden.
-void clearTitleBarBackground(NSWindow* window) {
-    NSArray<NSButton*>* buttons = windowButtons(window);
+void clear_title_bar_background(NSWindow* window) {
+    NSArray<NSButton*>* buttons = window_buttons(window);
     for (NSView* view in buttons.firstObject.superview.subviews) {
         if (![buttons containsObject:(NSButton*)view]) view.alphaValue = 0.0;
     }
@@ -42,11 +42,15 @@ void clearTitleBarBackground(NSWindow* window) {
 
 }  // namespace
 
-bool prefersFloatingSidebar() { return true; }
+bool prefers_floating_sidebar() {
+    return true;
+}
 
-const char* shortcutModifierName() { return "Cmd"; }
+const char* shortcut_modifier_name() {
+    return "Cmd";
+}
 
-bool systemPrefersDark() {
+bool system_prefers_dark() {
     @autoreleasepool {
         // The application's appearance follows the system's unless set (only
         // the window's is): it changes as soon as the user switches, also
@@ -58,18 +62,18 @@ bool systemPrefersDark() {
     }
 }
 
-void setDarkTitleBar(sf::WindowBase& window, bool is_dark) {
+void set_dark_title_bar(sf::WindowBase& window, bool is_dark) {
     @autoreleasepool {
-        NSWindow* cocoa_window = nativeWindow(window);
+        NSWindow* cocoa_window = native_window(window);
         if (cocoa_window == nil) return;
         cocoa_window.appearance = [NSAppearance
             appearanceNamed:is_dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     }
 }
 
-void extendIntoTitleBar(sf::WindowBase& window) {
+void extend_into_title_bar(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = nativeWindow(window);
+        NSWindow* cocoa_window = native_window(window);
         if (cocoa_window == nil) return;
         cocoa_window.styleMask |= NSWindowStyleMaskFullSizeContentView;
         cocoa_window.titlebarAppearsTransparent = YES;
@@ -80,14 +84,14 @@ void extendIntoTitleBar(sf::WindowBase& window) {
         cocoa_window.toolbarStyle = NSWindowToolbarStyleUnified;
 
         [cocoa_window layoutIfNeeded];
-        clearTitleBarBackground(cocoa_window);
-        updateOpenGLSurface();  // the content view grew by the title bar's height
+        clear_title_bar_background(cocoa_window);
+        update_open_gl_surface();  // the content view grew by the title bar's height
     }
 }
 
 TitleBar measure_title_bar(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = nativeWindow(window);
+        NSWindow* cocoa_window = native_window(window);
         if (cocoa_window == nil ||
             (cocoa_window.styleMask & NSWindowStyleMaskFullSizeContentView) == 0)
             return {};
@@ -95,7 +99,7 @@ TitleBar measure_title_bar(const sf::WindowBase& window) {
         // The three buttons' union in the title bar. The bar is at the top of
         // its window, but as the window enters full screen it is for a moment
         // elsewhere: measured from the bar, the buttons stay in their place.
-        NSArray<NSButton*>* buttons = windowButtons(cocoa_window);
+        NSArray<NSButton*>* buttons = window_buttons(cocoa_window);
         NSView* title_bar_view = buttons.firstObject.superview;
         NSRect buttons_area = NSZeroRect;
         for (NSButton* button in buttons) {
@@ -118,7 +122,7 @@ TitleBar measure_title_bar(const sf::WindowBase& window) {
         // From the window's top left, in pixels.
         const CGFloat scale = cocoa_window.backingScaleFactor;
         TitleBar measured_title_bar;
-        measured_title_bar.windowButtons = {
+        measured_title_bar.window_buttons = {
             {static_cast<float>(NSMinX(buttons_area) * scale), static_cast<float>(top * scale)},
             {static_cast<float>(NSWidth(buttons_area) * scale),
              static_cast<float>(NSHeight(buttons_area) * scale)}};
@@ -131,9 +135,9 @@ TitleBar measure_title_bar(const sf::WindowBase& window) {
     }
 }
 
-void dragWindow(sf::WindowBase& window) {
+void drag_window(sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = nativeWindow(window);
+        NSWindow* cocoa_window = native_window(window);
         if (cocoa_window == nil) return;
         NSEvent* event = [NSApp currentEvent];
         const bool is_pressed =

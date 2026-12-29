@@ -15,7 +15,7 @@ namespace gc::plot {
 ///
 /// Adjacent segments share mitred joins, so curves sampled densely look
 /// continuous. Miters are limited to avoid spikes at sharp corners.
-void appendThickPolyline(sf::VertexArray& triangles, std::span<const sf::Vector2f> points,
-                         float width, sf::Color color);
+void append_thick_polyline(sf::VertexArray& triangles, std::span<const sf::Vector2f> points,
+                           float width, sf::Color color);
 
 }  // namespace gc::plot

@@ -38,9 +38,9 @@ struct BasisOverlay {
 /// horizontal lines.
 class PlotRenderer {
 public:
-    /// @param labelFont font file used for the numbers along the axes.
+    /// @param label_font font file used for the numbers along the axes.
     /// @throws sf::Exception if the font cannot be loaded.
-    explicit PlotRenderer(const std::filesystem::path& labelFont);
+    explicit PlotRenderer(const std::filesystem::path& label_font);
 
     /// Draws everything inside the viewport's canvas. @p scene must be up to
     /// date for @p graphs and @p transform (Scene::update()).
@@ -49,50 +49,51 @@ public:
               const BasisOverlay& overlay) const;
 
     /// The colors to draw with from now on; light until set. @p theme must
-    /// outlive the renderer (kLightCanvas and kDarkCanvas do).
-    void setTheme(const CanvasTheme& theme) { m_theme = &theme; }
+    /// outlive the renderer (light_canvas and dark_canvas do).
+    void set_theme(const CanvasTheme& theme) { m_theme = &theme; }
 
     /// Physical pixels per logical point from now on (2 on Retina / 4K; 1
     /// until set): line widths, label sizes and gaps are multiplied by it.
-    void setPixelScale(float pixelScale) { m_pixelScale = pixelScale; }
+    void set_pixel_scale(float pixel_scale) { m_pixel_scale = pixel_scale; }
 
 private:
     /// A coordinate axis of the basis: u (along î) or v (along ĵ).
     enum class Axis { U, V };
 
-    void drawGridLines(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
-                       double step, sf::Color color) const;
-    void drawAxes(sf::RenderTarget& target, const PlotTransform& transform) const;
-    void drawTickLabels(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
-                        double step, const Scene& scene) const;
-    void drawOriginLabel(sf::RenderTarget& target, const PlotTransform& transform, const Scene& scene) const;
-    void drawCurves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
-    void drawIntersections(sf::RenderTarget& target, const Scene& scene) const;
-    void drawBasisVector(sf::RenderTarget& target, const PlotTransform& transform,
-                         BasisVector basis_vector, bool is_active) const;
-    void drawHighlight(sf::RenderTarget& target, const CurvePoint& point) const;
+    void draw_grid_lines(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
+                         double step, sf::Color color) const;
+    void draw_axes(sf::RenderTarget& target, const PlotTransform& transform) const;
+    void draw_tick_labels(sf::RenderTarget& target, const PlotTransform& transform, Axis axis,
+                          double step, const Scene& scene) const;
+    void draw_origin_label(sf::RenderTarget& target, const PlotTransform& transform,
+                           const Scene& scene) const;
+    void draw_curves(sf::RenderTarget& target, const GraphList& graphs, const Scene& scene) const;
+    void draw_intersections(sf::RenderTarget& target, const Scene& scene) const;
+    void draw_basis_vector(sf::RenderTarget& target, const PlotTransform& transform,
+                           BasisVector basis_vector, bool is_active) const;
+    void draw_highlight(sf::RenderTarget& target, const CurvePoint& point) const;
 
     /// Places @p label next to @p anchor, pushed away from it along the unit
     /// vector @p away_direction, and keeps it inside the canvas.
-    void placeLabel(sf::Text& label, Vec2d anchor, Vec2d away_direction,
-                    const sf::FloatRect& canvas) const;
+    void place_label(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                     const sf::FloatRect& canvas) const;
 
-    /// placeLabel(), but on the other side of @p anchor if an intersection
+    /// place_label(), but on the other side of @p anchor if an intersection
     /// marker of @p scene would cover the label on the first — unless one
     /// covers it there too.
-    void placeLabelClearOfMarkers(sf::Text& label, Vec2d anchor, Vec2d away_direction,
-                                  const sf::FloatRect& canvas, const Scene& scene) const;
+    void place_label_clear_of_markers(sf::Text& label, Vec2d anchor, Vec2d away_direction,
+                                      const sf::FloatRect& canvas, const Scene& scene) const;
     /// True if an intersection marker of @p scene overlaps @p label.
-    [[nodiscard]] bool isCoveredByMarker(const sf::Text& label, const Scene& scene) const;
+    [[nodiscard]] bool is_covered_by_marker(const sf::Text& label, const Scene& scene) const;
 
     /// Converts a size in logical points to physical pixels.
-    [[nodiscard]] float to_pixels(float points) const { return points * m_pixelScale; }
+    [[nodiscard]] float to_pixels(float points) const { return points * m_pixel_scale; }
 
-    [[nodiscard]] sf::Text makeLabel(const std::string& utf8, sf::Color color, float size) const;
+    [[nodiscard]] sf::Text make_label(const std::string& utf8, sf::Color color, float size) const;
 
     sf::Font m_font;
-    float m_pixelScale = 1.0f;
-    const CanvasTheme* m_theme = &kLightCanvas;
+    float m_pixel_scale = 1.0f;
+    const CanvasTheme* m_theme = &light_canvas;
 };
 
 }  // namespace gc::plot

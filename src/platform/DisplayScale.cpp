@@ -9,7 +9,7 @@
 
 namespace gc::platform {
 
-float displayScale(const sf::WindowBase& window) {
+float display_scale(const sf::WindowBase& window) {
     if (const char* override = std::getenv("GC_UI_SCALE")) {
         try {
             const float scale = std::stof(override);
@@ -18,7 +18,7 @@ float displayScale(const sf::WindowBase& window) {
             // Not a number: ignore it and detect the scale.
         }
     }
-    return std::clamp(detail::nativeDisplayScale(window), 0.5f, 4.0f);
+    return std::clamp(detail::native_display_scale(window), 0.5f, 4.0f);
 }
 
 }  // namespace gc::platform

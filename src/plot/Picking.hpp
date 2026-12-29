@@ -29,40 +29,42 @@ struct CurvePoint {
 };
 
 /// Returns the point of a visible function's graph closest to @p cursor,
-/// if one lies within @p maxDistance pixels.
-[[nodiscard]] std::optional<CurvePoint> findCurvePointNear(const GraphList& graphs,
-                                                           const PlotTransform& transform,
-                                                           sf::Vector2f cursor,
-                                                           float maxDistance = 10.0f);
+/// if one lies within @p max_distance pixels.
+[[nodiscard]] std::optional<CurvePoint> find_curve_point_near(const GraphList& graphs,
+                                                              const PlotTransform& transform,
+                                                              sf::Vector2f cursor,
+                                                              float max_distance = 10.0f);
 
 /// The same for the visible parametric and implicit curves, found on their
 /// traced polylines in @p scene.
-[[nodiscard]] std::optional<CurvePoint> findTracedPointNear(const GraphList& graphs, const Scene& scene,
-                                                                const PlotTransform& transform,
-                                                                sf::Vector2f cursor,
-                                                                float maxDistance = 10.0f);
+[[nodiscard]] std::optional<CurvePoint> find_traced_point_near(const GraphList& graphs,
+                                                               const Scene& scene,
+                                                               const PlotTransform& transform,
+                                                               sf::Vector2f cursor,
+                                                               float max_distance = 10.0f);
 
-/// What the cursor points at, within @p maxDistance pixels of it: an
+/// What the cursor points at, within @p max_distance pixels of it: an
 /// intersection marker if there is one — it wins over the curves through it —
 /// otherwise the closest point of a function or a parametric curve.
-[[nodiscard]] std::optional<CurvePoint> findPointNear(const GraphList& graphs, const Scene& scene,
-                                                      const PlotTransform& transform, sf::Vector2f cursor,
-                                                      float maxDistance);
+[[nodiscard]] std::optional<CurvePoint> find_point_near(const GraphList& graphs, const Scene& scene,
+                                                        const PlotTransform& transform,
+                                                        sf::Vector2f cursor, float max_distance);
 
-/// The intersection marker within @p maxDistance pixels of @p cursor
+/// The intersection marker within @p max_distance pixels of @p cursor
 /// (the closest one), as a point to highlight.
-[[nodiscard]] std::optional<CurvePoint> findIntersectionNear(const Scene& scene, sf::Vector2f cursor,
-                                                             float maxDistance);
+[[nodiscard]] std::optional<CurvePoint> find_intersection_near(const Scene& scene,
+                                                               sf::Vector2f cursor,
+                                                               float max_distance);
 
 /// Screen position of the tip of a basis vector, i.e. of the point with
 /// coordinates (1, 0) for î or (0, 1) for ĵ.
 [[nodiscard]] sf::Vector2f locate_basis_vector_tip(const PlotTransform& transform,
                                                    BasisVector basis_vector);
 
-/// The basis vector whose tip is within @p maxDistance pixels of @p cursor
+/// The basis vector whose tip is within @p max_distance pixels of @p cursor
 /// (the closer one if both are).
-[[nodiscard]] std::optional<BasisVector> findBasisHandleNear(const PlotTransform& transform,
-                                                             sf::Vector2f cursor,
-                                                             float maxDistance);
+[[nodiscard]] std::optional<BasisVector> find_basis_handle_near(const PlotTransform& transform,
+                                                                sf::Vector2f cursor,
+                                                                float max_distance);
 
 }  // namespace gc::plot

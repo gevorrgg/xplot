@@ -11,26 +11,26 @@ namespace {
 
 /// Values of f are clamped to this many visible v-ranges beyond the visible
 /// range: far enough to keep slopes right, close enough for float precision.
-constexpr double kOverscan = 4.0;
+constexpr double overscan = 4.0;
 
 /// Upper bound on samples per curve. Reached only for very flat bases,
 /// whose visible u-range is long compared to the pixels along î.
-constexpr double kMaxSamples = 20000.0;
+constexpr double max_samples = 20000.0;
 
 enum class Side { Above, Inside, Below };
 
 /// Where v lies relative to the visible v-range. With the standard basis
 /// this is exactly "above / on / below the canvas".
 Side find_side(double v, const CoordinateRange& range) {
-    if (v > range.vMax) return Side::Above;
-    if (v < range.vMin) return Side::Below;
+    if (v > range.v_max) return Side::Above;
+    if (v < range.v_min) return Side::Below;
     return Side::Inside;
 }
 
 /// A jump straight from above the visible range to below it (or back)
 /// between neighbouring samples is treated as an asymptote, not as a
 /// steep line.
-bool crossesAsymptote(Side previous, Side current) {
+bool crosses_asymptote(Side previous, Side current) {
     return (previous == Side::Above && current == Side::Below) ||
            (previous == Side::Below && current == Side::Above);
 }
@@ -39,10 +39,10 @@ bool crossesAsymptote(Side previous, Side current) {
 
 /// Neighbouring points further apart than this (in pixels) are checked for
 /// a jump between them...
-constexpr double kJumpCheckPixels = 4.0;
+constexpr double jump_check_pixels = 4.0;
 /// ...by halving the segment, keeping the half that changes more, until it
 /// is this short — then the curve is continuous there...
-constexpr double kContinuousPixels = 2.0;
+constexpr double continuous_pixels = 2.0;
 /// ...or until it has been halved this many times: then it is a jump, a
 /// discontinuity like that of floor(x), and the line is broken there. 20
 /// halvings tell `atan(100000x)`, which rises 300 px within 1/100 px, from
@@ -50,7 +50,7 @@ constexpr double kContinuousPixels = 2.0;
 /// check runs at most once per pair of neighbouring samples, so a function
 /// costs at most this many evaluations per sample more, however many
 /// jumps it has.
-constexpr int kJumpBisectionSteps = 20;
+constexpr int jump_bisection_steps = 20;
 
 /// A point of the graph of a function: u and v = f(u).
 struct GraphPoint {
@@ -68,33 +68,34 @@ struct Jump {
 /// ranges around the visible one.
 class ClampedScreen {
 public:
-    explicit ClampedScreen(const PlotTransform& transform) : m_transform(transform), m_range(transform.visibleRange()) {
-        const double vSpan = m_range.vMax - m_range.vMin;
-        m_vLow = m_range.vMin - kOverscan * vSpan;
-        m_vHigh = m_range.vMax + kOverscan * vSpan;
+    explicit ClampedScreen(const PlotTransform& transform)
+        : m_transform(transform), m_range(transform.visible_range()) {
+        const double v_span = m_range.v_max - m_range.v_min;
+        m_v_low = m_range.v_min - overscan * v_span;
+        m_v_high = m_range.v_max + overscan * v_span;
     }
 
-    [[nodiscard]] const CoordinateRange& visibleRange() const { return m_range; }
+    [[nodiscard]] const CoordinateRange& visible_range() const { return m_range; }
 
     // Clamping v (not the screen position) keeps the point on its own
     // grid line u = const, so the direction of the curve stays right.
-    [[nodiscard]] sf::Vector2f toScreen(GraphPoint point) const {
-        return m_transform.toScreen({point.u, std::clamp(point.v, m_vLow, m_vHigh)});
+    [[nodiscard]] sf::Vector2f to_screen(GraphPoint point) const {
+        return m_transform.to_screen({point.u, std::clamp(point.v, m_v_low, m_v_high)});
     }
 
     /// How far apart two points are on screen, in pixels.
     [[nodiscard]] double distance(GraphPoint first, GraphPoint second) const {
-        return static_cast<double>((toScreen(second) - toScreen(first)).length());
+        return static_cast<double>((to_screen(second) - to_screen(first)).length());
     }
 
 private:
     const PlotTransform& m_transform;
     CoordinateRange m_range;
-    double m_vLow = 0.0;
-    double m_vHigh = 0.0;
+    double m_v_low = 0.0;
+    double m_v_high = 0.0;
 };
 
-/// Tells jumps of a function from steep stretches; see kJumpBisectionSteps.
+/// Tells jumps of a function from steep stretches; see jump_bisection_steps.
 class JumpFinder {
 public:
     JumpFinder(const std::function<double(double)>& function, const ClampedScreen& screen)
@@ -102,8 +103,8 @@ public:
 
     /// The jump between two neighbouring points of the graph, if there is one.
     [[nodiscard]] std::optional<Jump> find_jump(GraphPoint before, GraphPoint after) const {
-        for (int step = 0; step < kJumpBisectionSteps; ++step) {
-            if (m_screen.distance(before, after) <= kContinuousPixels) return std::nullopt;
+        for (int step = 0; step < jump_bisection_steps; ++step) {
+            if (m_screen.distance(before, after) <= continuous_pixels) return std::nullopt;
             const double u = before.u + (after.u - before.u) / 2.0;
             if (u <= before.u || u >= after.u) break;  // adjacent doubles
             const GraphPoint middle{u, m_function(u)};
@@ -122,7 +123,7 @@ private:
     const ClampedScreen& m_screen;
 };
 
-/// Joins the samples of a function into polylines; see buildPolylines().
+/// Joins the samples of a function into polylines; see build_polylines().
 class PolylineBuilder {
 public:
     PolylineBuilder(const PlotTransform& transform, const std::function<double(double)>& function)
@@ -135,42 +136,42 @@ public:
     /// Adds the next sample, NaN where the function is undefined.
     void add_sample(GraphPoint point) {
         if (!std::isfinite(point.v)) {
-            finishPiece();
+            finish_piece();
             return;
         }
-        const Side side = find_side(point.v, m_screen.visibleRange());
-        if (!m_current.empty()) breakIfDiscontinuous(point, side);
+        const Side side = find_side(point.v, m_screen.visible_range());
+        if (!m_current.empty()) break_if_discontinuous(point, side);
         m_previous = point;
-        m_previousSide = side;
-        m_current.push_back(m_screen.toScreen(point));
+        m_previous_side = side;
+        m_current.push_back(m_screen.to_screen(point));
     }
 
     [[nodiscard]] std::vector<ScreenPolyline> finish() {
-        finishPiece();
+        finish_piece();
         return std::move(m_pieces);
     }
 
 private:
     /// Ends the current piece between the previous sample and @p point if
     /// the curve does not go on from one to the other.
-    void breakIfDiscontinuous(GraphPoint point, Side side) {
-        if (crossesAsymptote(m_previousSide, side)) {
-            finishPiece();
+    void break_if_discontinuous(GraphPoint point, Side side) {
+        if (crosses_asymptote(m_previous_side, side)) {
+            finish_piece();
             return;
         }
-        if (!m_jump_finder || m_screen.distance(m_previous, point) <= kJumpCheckPixels) return;
+        if (!m_jump_finder || m_screen.distance(m_previous, point) <= jump_check_pixels) return;
         if (const auto jump = m_jump_finder->find_jump(m_previous, point))
-            breakAtJump(*jump, point);
+            break_at_jump(*jump, point);
     }
 
-    void breakAtJump(const Jump& jump, GraphPoint point) {
+    void break_at_jump(const Jump& jump, GraphPoint point) {
         // Each step reaches up to the jump, as close as halving got.
-        if (jump.before.u != m_previous.u) m_current.push_back(m_screen.toScreen(jump.before));
-        finishPiece();
-        if (jump.after.u != point.u) m_current.push_back(m_screen.toScreen(jump.after));
+        if (jump.before.u != m_previous.u) m_current.push_back(m_screen.to_screen(jump.before));
+        finish_piece();
+        if (jump.after.u != point.u) m_current.push_back(m_screen.to_screen(jump.after));
     }
 
-    void finishPiece() {
+    void finish_piece() {
         if (m_current.size() >= 2) m_pieces.push_back(std::move(m_current));
         m_current.clear();
     }
@@ -180,33 +181,33 @@ private:
     std::vector<ScreenPolyline> m_pieces;
     ScreenPolyline m_current;
     GraphPoint m_previous{};  ///< the last sample added, while m_current is not empty
-    Side m_previousSide = Side::Inside;
+    Side m_previous_side = Side::Inside;
 };
 
 // --- Parametric curves ---------------------------------------------------------
 
 /// Evenly spaced values of t to start from.
-constexpr int kParametricBaseSamples = 600;
+constexpr int parametric_base_samples = 600;
 
 /// Segments longer than this (in pixels) are halved...
-constexpr double kMaxSegmentPixels = 3.0;
+constexpr double max_segment_pixels = 3.0;
 /// ...at most this many times...
-constexpr int kMaxRefineDepth = 10;
+constexpr int max_refine_depth = 10;
 /// ...and with at most this many points per curve in all.
-constexpr std::size_t kMaxParametricPoints = 200000;
+constexpr std::size_t max_parametric_points = 200000;
 
 /// Screen points are clamped to this many canvas sizes around the canvas.
-constexpr double kScreenOverscan = 4.0;
+constexpr double screen_overscan = 4.0;
 
-/// Traces one parametric curve; see sampleParametric().
+/// Traces one parametric curve; see sample_parametric().
 class ParametricTracer {
 public:
     ParametricTracer(const std::function<Vec2d(double)>& point, const PlotTransform& transform)
         : m_point(point), m_transform(transform) {
         const sf::FloatRect canvas = transform.viewport().canvas();
         const Vec2d size(canvas.size);
-        m_min_screen = Vec2d(canvas.position) - kScreenOverscan * size;
-        m_max_screen = Vec2d(canvas.position) + (1.0 + kScreenOverscan) * size;
+        m_min_screen = Vec2d(canvas.position) - screen_overscan * size;
+        m_max_screen = Vec2d(canvas.position) + (1.0 + screen_overscan) * size;
         // A segment that stays this long after all the halving is a jump.
         m_jump_length = std::max(size.x, size.y) / 8.0;
     }
@@ -216,27 +217,27 @@ public:
         const double last_t = std::max(range.min, range.max);
         if (!std::isfinite(first_t) || !std::isfinite(last_t) || first_t == last_t) return {};
 
-        double previousT = first_t;
-        std::optional<Vec2d> previous = screenAt(first_t);
+        double previous_t = first_t;
+        std::optional<Vec2d> previous = screen_at(first_t);
         add_point(first_t, previous);
-        for (int sample_index = 1; sample_index <= kParametricBaseSamples; ++sample_index) {
-            const double t = first_t + (last_t - first_t) * sample_index / kParametricBaseSamples;
-            const std::optional<Vec2d> current = screenAt(t);
-            refine_segment(previousT, previous, t, current, 0);
-            previousT = t;
+        for (int sample_index = 1; sample_index <= parametric_base_samples; ++sample_index) {
+            const double t = first_t + (last_t - first_t) * sample_index / parametric_base_samples;
+            const std::optional<Vec2d> current = screen_at(t);
+            refine_segment(previous_t, previous, t, current, 0);
+            previous_t = t;
             previous = current;
         }
-        finishPiece();
+        finish_piece();
         return std::move(m_trace);
     }
 
 private:
     /// The curve's point at @p t on screen, or nothing where it is undefined.
-    std::optional<Vec2d> screenAt(double t) {
+    std::optional<Vec2d> screen_at(double t) {
         ++m_evaluations;
         const Vec2d point = m_point(t);
         if (!std::isfinite(point.x) || !std::isfinite(point.y)) return std::nullopt;
-        const Vec2d screen = m_transform.toScreenExact(point);
+        const Vec2d screen = m_transform.to_screen_exact(point);
         if (!std::isfinite(screen.x) || !std::isfinite(screen.y)) return std::nullopt;
         return Vec2d{std::clamp(screen.x, m_min_screen.x, m_max_screen.x),
                      std::clamp(screen.y, m_min_screen.y, m_max_screen.y)};
@@ -245,25 +246,26 @@ private:
     /// Adds the part of the curve after @p left up to and including @p right.
     void refine_segment(double left_t, std::optional<Vec2d> left, double right_t,
                         std::optional<Vec2d> right, int depth) {
-        const bool canSplit = depth < kMaxRefineDepth && m_evaluations < kMaxParametricPoints;
+        const bool can_split = depth < max_refine_depth && m_evaluations < max_parametric_points;
         if (left && right) {
             const double length = (*right - *left).length();
-            if (length <= kMaxSegmentPixels || !canSplit) {
-                if (length > kMaxSegmentPixels) breakAtJump(left_t, *left, right_t, *right, length);
+            if (length <= max_segment_pixels || !can_split) {
+                if (length > max_segment_pixels)
+                    break_at_jump(left_t, *left, right_t, *right, length);
                 add_point(right_t, right);
                 return;
             }
         } else if (!left && !right) {
             add_point(right_t, right);  // undefined on the whole segment, as far as samples show
             return;
-        } else if (!canSplit) {
+        } else if (!can_split) {
             add_point(right_t,
                       right);  // the edge of where the curve is defined, found closely enough
             return;
         }
 
         const double middle_t = 0.5 * (left_t + right_t);
-        const std::optional<Vec2d> middle = screenAt(middle_t);
+        const std::optional<Vec2d> middle = screen_at(middle_t);
         refine_segment(left_t, left, middle_t, middle, depth + 1);
         refine_segment(middle_t, middle, right_t, right, depth + 1);
     }
@@ -272,25 +274,25 @@ private:
     /// it (`(floor(t), t)`), breaks the piece there. To tell a jump from a
     /// fast stretch the segment is halved further, keeping the half that
     /// moves more: a jump stays as long, a continuous curve gets shorter.
-    void breakAtJump(const double tStart, Vec2d left, const double tEnd, Vec2d right,
-                     double length) {
-        double left_t = tStart;
-        double right_t = tEnd;
-        if (m_evaluations >= kMaxParametricPoints) {
+    void break_at_jump(const double t_start, Vec2d left, const double t_end, Vec2d right,
+                       double length) {
+        double left_t = t_start;
+        double right_t = t_end;
+        if (m_evaluations >= max_parametric_points) {
             // No evaluations left to check: only a very long segment is a jump.
-            if (length > m_jump_length) finishPiece();
+            if (length > m_jump_length) finish_piece();
             return;
         }
-        for (int step = 0; step < kJumpBisectionSteps; ++step) {
-            if ((right - left).length() <= kMaxSegmentPixels) return;  // continuous
-            if (m_evaluations >= kMaxParametricPoints) {
+        for (int step = 0; step < jump_bisection_steps; ++step) {
+            if ((right - left).length() <= max_segment_pixels) return;  // continuous
+            if (m_evaluations >= max_parametric_points) {
                 // Out of evaluations halfway: only a very long segment is a jump.
-                if (length > m_jump_length) finishPiece();
+                if (length > m_jump_length) finish_piece();
                 return;
             }
             const double middle_t = left_t + (right_t - left_t) / 2.0;
             if (middle_t <= left_t || middle_t >= right_t) break;  // adjacent doubles
-            const std::optional<Vec2d> middle = screenAt(middle_t);
+            const std::optional<Vec2d> middle = screen_at(middle_t);
             if (!middle) break;  // undefined in between: a gap
             if ((*middle - left).length() >= (right - *middle).length()) {
                 right_t = middle_t;
@@ -302,21 +304,21 @@ private:
         }
         // Each side reaches up to the jump, as close as halving got. (The
         // caller adds the end of the segment.)
-        if (left_t != tStart) add_point(left_t, left);
-        finishPiece();
-        if (right_t != tEnd) add_point(right_t, right);
+        if (left_t != t_start) add_point(left_t, left);
+        finish_piece();
+        if (right_t != t_end) add_point(right_t, right);
     }
 
     void add_point(double t, std::optional<Vec2d> point) {
         if (!point) {
-            finishPiece();
+            finish_piece();
             return;
         }
         m_current.emplace_back(static_cast<float>(point->x), static_cast<float>(point->y));
         m_current_parameters.push_back(t);
     }
 
-    void finishPiece() {
+    void finish_piece() {
         if (m_current.size() >= 2) {
             m_trace.pieces.push_back(std::move(m_current));
             m_trace.parameters.push_back(std::move(m_current_parameters));
@@ -338,46 +340,47 @@ private:
 
 }  // namespace
 
-ParametricTrace traceParametric(const std::function<Vec2d(double)>& point, TRange range,
-                                const PlotTransform& transform) {
+ParametricTrace trace_parametric(const std::function<Vec2d(double)>& point, TRange range,
+                                 const PlotTransform& transform) {
     return ParametricTracer(point, transform).trace(range);
 }
 
-std::vector<ScreenPolyline> sampleParametric(const std::function<Vec2d(double)>& point, TRange range,
-                                             const PlotTransform& transform) {
-    return traceParametric(point, range, transform).pieces;
+std::vector<ScreenPolyline> sample_parametric(const std::function<Vec2d(double)>& point,
+                                              TRange range, const PlotTransform& transform) {
+    return trace_parametric(point, range, transform).pieces;
 }
 
 SampleGrid make_sample_grid(const PlotTransform& transform) {
-    const CoordinateRange range = transform.visibleRange();
-    double step = 1.0 / transform.pixelsPerUnitU();
-    const double first = range.uMin - step;
-    const double span = range.uMax - range.uMin + 2.0 * step;
-    step = std::max(step, span / kMaxSamples);
+    const CoordinateRange range = transform.visible_range();
+    double step = 1.0 / transform.pixels_per_unit_u();
+    const double first = range.u_min - step;
+    const double span = range.u_max - range.u_min + 2.0 * step;
+    step = std::max(step, span / max_samples);
     return {first, step, static_cast<std::size_t>(std::ceil(span / step)) + 1};
 }
 
-std::vector<ScreenPolyline> buildPolylines(const SampleGrid& grid, std::span<const double> samples,
-                                           const PlotTransform& transform,
-                                           const std::function<double(double)>& function) {
+std::vector<ScreenPolyline> build_polylines(const SampleGrid& grid, std::span<const double> samples,
+                                            const PlotTransform& transform,
+                                            const std::function<double(double)>& function) {
     PolylineBuilder builder(transform, function);
     for (std::size_t sample_index = 0; sample_index < samples.size(); ++sample_index)
         builder.add_sample({grid.u(sample_index), samples[sample_index]});
     return builder.finish();
 }
 
-std::vector<ScreenPolyline> sampleCurve(const Graph& graph, const PlotTransform& transform) {
+std::vector<ScreenPolyline> sample_curve(const Graph& graph, const PlotTransform& transform) {
     if (graph.kind() == Graph::Kind::Implicit)
-        return traceImplicit(*graph.expression_pool(), transform);
-    if (graph.isParametric()) {
-        return sampleParametric([&graph](double t) { return graph.evaluatePoint(t); }, graph.range(), transform);
+        return trace_implicit(*graph.expression_pool(), transform);
+    if (graph.is_parametric()) {
+        return sample_parametric([&graph](double t) { return graph.evaluate_point(t); },
+                                 graph.range(), transform);
     }
     const SampleGrid grid = make_sample_grid(transform);
     std::vector<double> samples(grid.count);
     for (std::size_t sample_index = 0; sample_index < grid.count; ++sample_index)
         samples[sample_index] = graph.evaluate(grid.u(sample_index));
-    return buildPolylines(grid, samples, transform,
-                          [&graph](double u) { return graph.evaluate(u); });
+    return build_polylines(grid, samples, transform,
+                           [&graph](double u) { return graph.evaluate(u); });
 }
 
 }  // namespace gc::plot

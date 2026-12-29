@@ -13,7 +13,7 @@ namespace gc::platform::detail {
 namespace {
 
 /// The monitor's area without the taskbar; empty if it cannot be read.
-RECT workArea(HWND window) {
+RECT work_area(HWND window) {
     MONITORINFO monitor_info{};
     monitor_info.cbSize = sizeof(monitor_info);
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor_info);
@@ -22,15 +22,15 @@ RECT workArea(HWND window) {
 
 }  // namespace
 
-sf::Vector2u usableScreenSize(const sf::WindowBase& window) {
-    const RECT screen_area = workArea(window.getNativeHandle());
+sf::Vector2u usable_screen_size(const sf::WindowBase& window) {
+    const RECT screen_area = work_area(window.getNativeHandle());
     return {static_cast<unsigned>(screen_area.right - screen_area.left),
             static_cast<unsigned>(screen_area.bottom - screen_area.top)};
 }
 
-void centerWindow(sf::WindowBase& window) {
+void center_window(sf::WindowBase& window) {
     const HWND window_handle = window.getNativeHandle();
-    const RECT screen_area = workArea(window_handle);
+    const RECT screen_area = work_area(window_handle);
     RECT window_frame{};
     if (screen_area.right == screen_area.left || !GetWindowRect(window_handle, &window_frame))
         return;
@@ -41,9 +41,11 @@ void centerWindow(sf::WindowBase& window) {
         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-void setMinimumSize(sf::WindowBase& window, sf::Vector2u pixels, float) { window.setMinimumSize(pixels); }
+void set_minimum_size(sf::WindowBase& window, sf::Vector2u pixels, float) {
+    window.setMinimumSize(pixels);
+}
 
-void enlargeWindow(sf::WindowBase& window, float factor) {
+void enlarge_window(sf::WindowBase& window, float factor) {
     const HWND window_handle = window.getNativeHandle();
     RECT window_frame{};
     if (IsZoomed(window_handle) || IsIconic(window_handle) ||

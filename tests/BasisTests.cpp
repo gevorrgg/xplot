@@ -15,13 +15,13 @@ using gc::plot::Vec2d;
 
 namespace {
 
-Basis makeBasis(Vec2d i, Vec2d j) {
+Basis make_basis(Vec2d i, Vec2d j) {
     const auto basis = Basis::make(i, j);
     EXPECT_TRUE(basis.has_value());
     return basis.value_or(Basis{});
 }
 
-void expectVectorNear(Vec2d actual, Vec2d expected, double tolerance = 1e-12) {
+void expect_vector_near(Vec2d actual, Vec2d expected, double tolerance = 1e-12) {
     EXPECT_NEAR(actual.x, expected.x, tolerance);
     EXPECT_NEAR(actual.y, expected.y, tolerance);
 }
@@ -30,32 +30,33 @@ void expectVectorNear(Vec2d actual, Vec2d expected, double tolerance = 1e-12) {
 
 TEST(Basis, StandardBasisLeavesCoordinatesUnchanged) {
     const Basis basis;
-    EXPECT_TRUE(basis.isStandard());
-    EXPECT_EQ(basis.toStandard({2.5, -3.0}), Vec2d(2.5, -3.0));
-    EXPECT_EQ(basis.toCoordinates({2.5, -3.0}), Vec2d(2.5, -3.0));
+    EXPECT_TRUE(basis.is_standard());
+    EXPECT_EQ(basis.to_standard({2.5, -3.0}), Vec2d(2.5, -3.0));
+    EXPECT_EQ(basis.to_coordinates({2.5, -3.0}), Vec2d(2.5, -3.0));
     EXPECT_DOUBLE_EQ(basis.determinant(), 1.0);
 }
 
 TEST(Basis, CoordinatesAreTheCoefficientsOfTheBasisVectors) {
-    const Basis basis = makeBasis({2.0, 1.0}, {-1.0, 1.0});
+    const Basis basis = make_basis({2.0, 1.0}, {-1.0, 1.0});
 
     // (u, v) = (3, 2) is the point 3·î + 2·ĵ = (4, 5).
-    expectVectorNear(basis.toStandard({3.0, 2.0}), {4.0, 5.0});
-    expectVectorNear(basis.toCoordinates({4.0, 5.0}), {3.0, 2.0});
+    expect_vector_near(basis.to_standard({3.0, 2.0}), {4.0, 5.0});
+    expect_vector_near(basis.to_coordinates({4.0, 5.0}), {3.0, 2.0});
 }
 
 TEST(Basis, ToCoordinatesInvertsToStandard) {
-    const Basis basis = makeBasis({0.3, -1.7}, {2.2, 0.4});
-    for (const Vec2d p : {Vec2d{0.0, 0.0}, Vec2d{1.0, 0.0}, Vec2d{-3.5, 8.25}, Vec2d{1e3, -2e2}}) {
-        expectVectorNear(basis.toCoordinates(basis.toStandard(p)), p, 1e-9);
-        expectVectorNear(basis.toStandard(basis.toCoordinates(p)), p, 1e-9);
+    const Basis basis = make_basis({0.3, -1.7}, {2.2, 0.4});
+    for (const Vec2d point :
+         {Vec2d{0.0, 0.0}, Vec2d{1.0, 0.0}, Vec2d{-3.5, 8.25}, Vec2d{1e3, -2e2}}) {
+        expect_vector_near(basis.to_coordinates(basis.to_standard(point)), point, 1e-9);
+        expect_vector_near(basis.to_standard(basis.to_coordinates(point)), point, 1e-9);
     }
 }
 
 TEST(Basis, DeterminantIsTheSignedAreaOfTheUnitCell) {
-    EXPECT_DOUBLE_EQ(makeBasis({2.0, 0.0}, {0.0, 3.0}).determinant(), 6.0);
-    EXPECT_DOUBLE_EQ(makeBasis({1.0, 0.0}, {1.0, 1.0}).determinant(), 1.0);  // shear keeps area
-    EXPECT_DOUBLE_EQ(makeBasis({0.0, 1.0}, {1.0, 0.0}).determinant(), -1.0);  // mirrored
+    EXPECT_DOUBLE_EQ(make_basis({2.0, 0.0}, {0.0, 3.0}).determinant(), 6.0);
+    EXPECT_DOUBLE_EQ(make_basis({1.0, 0.0}, {1.0, 1.0}).determinant(), 1.0);   // shear keeps area
+    EXPECT_DOUBLE_EQ(make_basis({0.0, 1.0}, {1.0, 0.0}).determinant(), -1.0);  // mirrored
 }
 
 TEST(Basis, RejectsVectorsThatDoNotSpanThePlane) {
@@ -77,8 +78,8 @@ TEST(Basis, WithReplacesOneVector) {
 }
 
 TEST(BasisInterpolation, StartsAndEndsExactly) {
-    const Basis from = makeBasis({1.0, 0.0}, {0.0, 1.0});
-    const Basis to = makeBasis({2.0, 1.0}, {-0.5, 1.5});
+    const Basis from = make_basis({1.0, 0.0}, {0.0, 1.0});
+    const Basis to = make_basis({2.0, 1.0}, {-0.5, 1.5});
     EXPECT_EQ(Basis::interpolate(from, to, 0.0), from);
     EXPECT_EQ(Basis::interpolate(from, to, 1.0), to);
 }
@@ -86,18 +87,19 @@ TEST(BasisInterpolation, StartsAndEndsExactly) {
 TEST(BasisInterpolation, RotatesInsteadOfCollapsing) {
     // Entry-wise blending of the rotations by +80° and −80° would pass
     // through a nearly singular matrix; the polar path stays a rotation.
-    const Basis plus = makeBasis({std::cos(1.4), std::sin(1.4)}, {-std::sin(1.4), std::cos(1.4)});
-    const Basis minus = makeBasis({std::cos(-1.4), std::sin(-1.4)}, {-std::sin(-1.4), std::cos(-1.4)});
+    const Basis plus = make_basis({std::cos(1.4), std::sin(1.4)}, {-std::sin(1.4), std::cos(1.4)});
+    const Basis minus =
+        make_basis({std::cos(-1.4), std::sin(-1.4)}, {-std::sin(-1.4), std::cos(-1.4)});
 
     const auto middle = Basis::interpolate(plus, minus, 0.5);
     ASSERT_TRUE(middle);
-    expectVectorNear(middle->i(), {1.0, 0.0}, 1e-12);
-    expectVectorNear(middle->j(), {0.0, 1.0}, 1e-12);
+    expect_vector_near(middle->i(), {1.0, 0.0}, 1e-12);
+    expect_vector_near(middle->j(), {0.0, 1.0}, 1e-12);
 }
 
 TEST(BasisInterpolation, EveryIntermediateBasisKeepsTheOrientation) {
-    const Basis from = makeBasis({1.0, 0.0}, {0.0, 1.0});
-    const Basis to = makeBasis({-1.0, 0.2}, {0.4, -2.0});  // a half turn plus a stretch
+    const Basis from = make_basis({1.0, 0.0}, {0.0, 1.0});
+    const Basis to = make_basis({-1.0, 0.2}, {0.4, -2.0});  // a half turn plus a stretch
     for (int step = 0; step <= 100; ++step) {
         const auto basis = Basis::interpolate(from, to, step / 100.0);
         ASSERT_TRUE(basis) << "t = " << step / 100.0;
@@ -106,8 +108,8 @@ TEST(BasisInterpolation, EveryIntermediateBasisKeepsTheOrientation) {
 }
 
 TEST(BasisInterpolation, WorksBetweenMirroredBases) {
-    const Basis from = makeBasis({0.0, 1.0}, {1.0, 0.0});
-    const Basis to = makeBasis({0.0, 2.0}, {1.0, 0.5});
+    const Basis from = make_basis({0.0, 1.0}, {1.0, 0.0});
+    const Basis to = make_basis({0.0, 2.0}, {1.0, 0.5});
     for (int step = 0; step <= 20; ++step) {
         const auto basis = Basis::interpolate(from, to, step / 20.0);
         ASSERT_TRUE(basis);
@@ -118,16 +120,16 @@ TEST(BasisInterpolation, WorksBetweenMirroredBases) {
 TEST(BasisInterpolation, SwapTurnsThePlaneOverAboutTheDiagonal) {
     // Standard → swapped: a turn by πt about y = x, seen from above. Along
     // the diagonal nothing changes; across it lengths scale by cos πt.
-    const Basis standard = makeBasis({1.0, 0.0}, {0.0, 1.0});
-    const Basis swapped = makeBasis({0.0, 1.0}, {1.0, 0.0});
-    for (const double t : {0.1, 0.25, 0.4, 0.6, 0.75, 0.9}) {
-        const auto basis = Basis::interpolate(standard, swapped, t);
-        ASSERT_TRUE(basis) << "t = " << t;
-        const double c = std::cos(std::numbers::pi * t);
-        EXPECT_NEAR(basis->i().x, (1.0 + c) / 2.0, 1e-12);
-        EXPECT_NEAR(basis->i().y, (1.0 - c) / 2.0, 1e-12);
-        EXPECT_NEAR(basis->j().x, (1.0 - c) / 2.0, 1e-12);
-        EXPECT_NEAR(basis->j().y, (1.0 + c) / 2.0, 1e-12);
+    const Basis standard = make_basis({1.0, 0.0}, {0.0, 1.0});
+    const Basis swapped = make_basis({0.0, 1.0}, {1.0, 0.0});
+    for (const double progress : {0.1, 0.25, 0.4, 0.6, 0.75, 0.9}) {
+        const auto basis = Basis::interpolate(standard, swapped, progress);
+        ASSERT_TRUE(basis) << "t = " << progress;
+        const double flip_cosine = std::cos(std::numbers::pi * progress);
+        EXPECT_NEAR(basis->i().x, (1.0 + flip_cosine) / 2.0, 1e-12);
+        EXPECT_NEAR(basis->i().y, (1.0 - flip_cosine) / 2.0, 1e-12);
+        EXPECT_NEAR(basis->j().x, (1.0 - flip_cosine) / 2.0, 1e-12);
+        EXPECT_NEAR(basis->j().y, (1.0 + flip_cosine) / 2.0, 1e-12);
     }
 }
 
@@ -135,16 +137,16 @@ TEST(BasisInterpolation, MirrorImagesAreReachedThroughValidBases) {
     // det changes sign, so the path goes over the plane, never through a
     // degenerate basis: every step is valid, and it is continuous except
     // for a tiny step where the plane is edge-on.
-    const Basis from = makeBasis({1.0, 0.2}, {-0.3, 1.0});
-    const Basis to = makeBasis({2.0, 0.0}, {0.5, -1.0});
+    const Basis from = make_basis({1.0, 0.2}, {-0.3, 1.0});
+    const Basis to = make_basis({2.0, 0.0}, {0.5, -1.0});
     std::optional<Basis> previous = from;
     for (int step = 1; step <= 400; ++step) {
-        const double t = step / 400.0;
-        const auto basis = Basis::interpolate(from, to, t);
-        ASSERT_TRUE(basis) << "t = " << t;
-        EXPECT_EQ(basis->determinant() > 0.0, t <= 0.5) << "t = " << t;
-        EXPECT_LT((basis->i() - previous->i()).length(), 0.1) << "t = " << t;
-        EXPECT_LT((basis->j() - previous->j()).length(), 0.1) << "t = " << t;
+        const double progress = step / 400.0;
+        const auto basis = Basis::interpolate(from, to, progress);
+        ASSERT_TRUE(basis) << "t = " << progress;
+        EXPECT_EQ(basis->determinant() > 0.0, progress <= 0.5) << "t = " << progress;
+        EXPECT_LT((basis->i() - previous->i()).length(), 0.1) << "t = " << progress;
+        EXPECT_LT((basis->j() - previous->j()).length(), 0.1) << "t = " << progress;
         previous = basis;
     }
     EXPECT_EQ(*previous, to);
@@ -152,41 +154,41 @@ TEST(BasisInterpolation, MirrorImagesAreReachedThroughValidBases) {
 
 TEST(AnimatedBasis, MovesToTheTargetOverTime) {
     AnimatedBasis basis;
-    const Basis target = makeBasis({1.0, 0.0}, {1.0, 1.0});
-    basis.animateTo(target);
-    EXPECT_TRUE(basis.isAnimating());
+    const Basis target = make_basis({1.0, 0.0}, {1.0, 1.0});
+    basis.animate_to(target);
+    EXPECT_TRUE(basis.is_animating());
     EXPECT_EQ(basis.target(), target);
 
-    basis.update(AnimatedBasis::kDurationSeconds / 2.0);
+    basis.update(AnimatedBasis::duration_seconds / 2.0);
     EXPECT_NE(basis.current(), Basis{});
     EXPECT_NE(basis.current(), target);
 
-    basis.update(AnimatedBasis::kDurationSeconds);
-    EXPECT_FALSE(basis.isAnimating());
+    basis.update(AnimatedBasis::duration_seconds);
+    EXPECT_FALSE(basis.is_animating());
     EXPECT_EQ(basis.current(), target);
 }
 
 TEST(AnimatedBasis, AnimatesToAMirrorImageToo) {
     AnimatedBasis basis;
-    const Basis mirrored = makeBasis({0.0, 1.0}, {1.0, 0.0});
-    basis.animateTo(mirrored);
-    EXPECT_TRUE(basis.isAnimating());
+    const Basis mirrored = make_basis({0.0, 1.0}, {1.0, 0.0});
+    basis.animate_to(mirrored);
+    EXPECT_TRUE(basis.is_animating());
 
-    basis.update(AnimatedBasis::kDurationSeconds / 4.0);
+    basis.update(AnimatedBasis::duration_seconds / 4.0);
     EXPECT_GT(basis.current().determinant(), 0.0);  // still turning, not yet over
     EXPECT_NE(basis.current(), Basis{});
 
-    basis.update(AnimatedBasis::kDurationSeconds);
+    basis.update(AnimatedBasis::duration_seconds);
     EXPECT_EQ(basis.current(), mirrored);
 }
 
 TEST(AnimatedBasis, SetCancelsTheAnimation) {
     AnimatedBasis basis;
-    basis.animateTo(makeBasis({2.0, 0.0}, {0.0, 2.0}));
+    basis.animate_to(make_basis({2.0, 0.0}, {0.0, 2.0}));
     basis.update(0.01);
-    const Basis dragged = makeBasis({1.0, 0.5}, {0.0, 1.0});
+    const Basis dragged = make_basis({1.0, 0.5}, {0.0, 1.0});
     basis.jump_to(dragged);
-    EXPECT_FALSE(basis.isAnimating());
+    EXPECT_FALSE(basis.is_animating());
     EXPECT_EQ(basis.current(), dragged);
 }
 
@@ -196,25 +198,25 @@ TEST(AnimatedBasis, FollowGlidesExponentiallyAndOnlyMovesTheDraggedVector) {
     basis.follow(target);
 
     // After one time constant 1 − 1/e of the way is covered.
-    basis.update(AnimatedBasis::kFollowSeconds);
+    basis.update(AnimatedBasis::follow_seconds);
     EXPECT_NEAR(basis.current().i().x, 1.0 + 2.0 * (1.0 - std::exp(-1.0)), 1e-12);
     EXPECT_EQ(basis.current().j(), (Vec2d{0.0, 1.0}));  // ĵ is not disturbed
 
     basis.update(1.0);
     EXPECT_EQ(basis.current(), target);
-    EXPECT_FALSE(basis.isAnimating());
+    EXPECT_FALSE(basis.is_animating());
 }
 
 TEST(AnimatedBasis, FollowIsIndependentOfTheFrameRate) {
     const Basis target = Basis::make({2.0, 1.0}, {0.0, 1.0}).value();
-    AnimatedBasis oneStep;
-    AnimatedBasis tenSteps;
-    oneStep.follow(target);
-    tenSteps.follow(target);
-    oneStep.update(0.02);
-    for (int k = 0; k < 10; ++k) tenSteps.update(0.002);
-    EXPECT_NEAR(oneStep.current().i().x, tenSteps.current().i().x, 1e-12);
-    EXPECT_NEAR(oneStep.current().i().y, tenSteps.current().i().y, 1e-12);
+    AnimatedBasis one_step;
+    AnimatedBasis ten_steps;
+    one_step.follow(target);
+    ten_steps.follow(target);
+    one_step.update(0.02);
+    for (int step = 0; step < 10; ++step) ten_steps.update(0.002);
+    EXPECT_NEAR(one_step.current().i().x, ten_steps.current().i().x, 1e-12);
+    EXPECT_NEAR(one_step.current().i().y, ten_steps.current().i().y, 1e-12);
 }
 
 TEST(AnimatedBasis, SetStopsFollowing) {
@@ -228,20 +230,20 @@ TEST(AnimatedBasis, SetStopsFollowing) {
 
 TEST(Basis, SwappedExchangesTheVectors) {
     const Basis swapped = Basis::standard().swapped();
-    EXPECT_EQ(swapped, makeBasis({0.0, 1.0}, {1.0, 0.0}));
+    EXPECT_EQ(swapped, make_basis({0.0, 1.0}, {1.0, 0.0}));
     EXPECT_DOUBLE_EQ(swapped.determinant(), -1.0);  // the plane is turned over
 }
 
 TEST(Basis, SwappingTwiceGivesBackTheOriginal) {
-    const Basis sheared = makeBasis({1.0, 0.3}, {-0.5, 2.0});
+    const Basis sheared = make_basis({1.0, 0.3}, {-0.5, 2.0});
     EXPECT_EQ(sheared.swapped().swapped(), sheared);
 }
 
 TEST(AnimatedBasis, SwappingTwiceMidAnimationEndsWhereItStarted) {
     AnimatedBasis basis;
-    basis.animateTo(basis.target().swapped());
+    basis.animate_to(basis.target().swapped());
     basis.update(0.1);  // halfway through the page turn
-    basis.animateTo(basis.target().swapped());
+    basis.animate_to(basis.target().swapped());
     for (int frame = 0; frame < 200; ++frame) basis.update(1.0 / 60.0);
     EXPECT_NEAR(basis.current().i().x, 1.0, 1e-9);
     EXPECT_NEAR(basis.current().i().y, 0.0, 1e-9);
@@ -250,7 +252,7 @@ TEST(AnimatedBasis, SwappingTwiceMidAnimationEndsWhereItStarted) {
 }
 
 TEST(Basis, RotatedTurnsBothVectorsCounterClockwise) {
-    const Basis sheared = makeBasis({1.0, 0.0}, {1.0, 1.0});
+    const Basis sheared = make_basis({1.0, 0.0}, {1.0, 1.0});
     const Basis turned = sheared.rotated(std::numbers::pi / 2.0);
     EXPECT_NEAR(turned.i().x, 0.0, 1e-12);
     EXPECT_NEAR(turned.i().y, 1.0, 1e-12);
@@ -263,14 +265,14 @@ TEST(AnimatedBasis, RotateByTurnsThroughTheWholeAngle) {
     // 270° counter-clockwise: halfway the turn is at 135°, not at −45° as
     // the short way to the same end position would be.
     AnimatedBasis basis;
-    basis.rotateBy(1.5 * std::numbers::pi);
-    EXPECT_TRUE(basis.isAnimating());
+    basis.rotate_by(1.5 * std::numbers::pi);
+    EXPECT_TRUE(basis.is_animating());
 
     // Follow î frame by frame and add up how far it turns: always
     // forwards (counter-clockwise), 3π/2 in total.
     double previous = 0.0;
     double turned = 0.0;
-    for (int step = 0; step < 10000 && basis.isAnimating(); ++step) {
+    for (int step = 0; step < 10000 && basis.is_animating(); ++step) {
         basis.update(0.0005);
         const double now = std::atan2(basis.current().i().y, basis.current().i().x);
         const double delta = std::remainder(now - previous, 2.0 * std::numbers::pi);
@@ -279,15 +281,15 @@ TEST(AnimatedBasis, RotateByTurnsThroughTheWholeAngle) {
         previous = now;
     }
     EXPECT_NEAR(turned, 1.5 * std::numbers::pi, 1e-9);
-    EXPECT_FALSE(basis.isAnimating());
+    EXPECT_FALSE(basis.is_animating());
     EXPECT_NEAR(basis.current().i().x, 0.0, 1e-12);
     EXPECT_NEAR(basis.current().i().y, -1.0, 1e-12);
 }
 
 TEST(AnimatedBasis, RotationsAddUp) {
     AnimatedBasis basis;
-    basis.rotateBy(std::numbers::pi / 6.0);
-    basis.rotateBy(std::numbers::pi / 3.0);  // starts from the first one's end
+    basis.rotate_by(std::numbers::pi / 6.0);
+    basis.rotate_by(std::numbers::pi / 3.0);  // starts from the first one's end
     basis.update(10.0);
     EXPECT_NEAR(basis.current().i().x, 0.0, 1e-12);
     EXPECT_NEAR(basis.current().i().y, 1.0, 1e-12);

@@ -20,7 +20,7 @@ struct ParameterRange {
 /// Clips the infinite line { @p point + t·@p direction : t ∈ ℝ } to
 /// @p rect (Liang–Barsky): returns the range of t inside the rectangle,
 /// or nothing if the line misses it or @p direction is zero.
-[[nodiscard]] std::optional<ParameterRange> clipLine(Vec2d point, Vec2d direction,
-                                                     const sf::FloatRect& rect);
+[[nodiscard]] std::optional<ParameterRange> clip_line(Vec2d point, Vec2d direction,
+                                                      const sf::FloatRect& rect);
 
 }  // namespace gc::plot

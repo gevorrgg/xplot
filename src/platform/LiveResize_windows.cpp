@@ -16,9 +16,9 @@ namespace gc::platform {
 namespace {
 
 /// Identify the subclass and its timer among others of the window.
-constexpr UINT_PTR kSubclassId = 0x58504C54;  // "XPLT"
-constexpr UINT_PTR kTimerId = 0x58504C54;
-constexpr UINT kFrameMilliseconds = 16;
+constexpr UINT_PTR subclass_id = 0x58504C54;  // "XPLT"
+constexpr UINT_PTR timer_id = 0x58504C54;
+constexpr UINT frame_milliseconds = 16;
 
 }  // namespace
 
@@ -26,14 +26,18 @@ struct LiveResize::Impl {
     HWND window = nullptr;
     std::function<void()> redraw;
 
-    static LRESULT CALLBACK onMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR,
-                                      DWORD_PTR data) {
+    static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+                                       UINT_PTR, DWORD_PTR data) {
         const Impl& live_resize = *reinterpret_cast<const Impl*>(data);
         switch (message) {
-            case WM_ENTERSIZEMOVE: SetTimer(window, kTimerId, kFrameMilliseconds, nullptr); break;
-            case WM_EXITSIZEMOVE: KillTimer(window, kTimerId); break;
+            case WM_ENTERSIZEMOVE:
+                SetTimer(window, timer_id, frame_milliseconds, nullptr);
+                break;
+            case WM_EXITSIZEMOVE:
+                KillTimer(window, timer_id);
+                break;
             case WM_TIMER:
-                if (wParam != kTimerId) break;
+                if (wParam != timer_id) break;
                 live_resize.redraw();
                 return 0;
             case WM_SIZE: {
@@ -42,8 +46,8 @@ struct LiveResize::Impl {
                 return result;
             }
             case WM_NCDESTROY:  // closed before this object is gone
-                KillTimer(window, kTimerId);
-                RemoveWindowSubclass(window, &Impl::onMessage, kSubclassId);
+                KillTimer(window, timer_id);
+                RemoveWindowSubclass(window, &Impl::on_message, subclass_id);
                 break;
             default: break;
         }
@@ -54,12 +58,13 @@ struct LiveResize::Impl {
 LiveResize::LiveResize(sf::WindowBase& window, std::function<void()> redraw) : m_impl(std::make_unique<Impl>()) {
     m_impl->window = window.getNativeHandle();
     m_impl->redraw = std::move(redraw);
-    SetWindowSubclass(m_impl->window, &Impl::onMessage, kSubclassId, reinterpret_cast<DWORD_PTR>(m_impl.get()));
+    SetWindowSubclass(m_impl->window, &Impl::on_message, subclass_id,
+                      reinterpret_cast<DWORD_PTR>(m_impl.get()));
 }
 
 LiveResize::~LiveResize() {
-    KillTimer(m_impl->window, kTimerId);
-    RemoveWindowSubclass(m_impl->window, &Impl::onMessage, kSubclassId);
+    KillTimer(m_impl->window, timer_id);
+    RemoveWindowSubclass(m_impl->window, &Impl::on_message, subclass_id);
 }
 
 }  // namespace gc::platform

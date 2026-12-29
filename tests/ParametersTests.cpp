@@ -30,11 +30,11 @@ TEST(Parameters, AreHiddenWhenUnusedButKeepTheirValues) {
     parameters.sync_with_graphs(graphs);
     parameters.used()[0].value = 4.0;
 
-    graphs[0].setSource("x");
+    graphs[0].set_source("x");
     parameters.sync_with_graphs(graphs);
     EXPECT_TRUE(parameters.used().empty());
 
-    graphs[0].setSource("k x");
+    graphs[0].set_source("k x");
     parameters.sync_with_graphs(graphs);
     ASSERT_EQ(parameters.used().size(), 1u);
     EXPECT_EQ(parameters.used()[0].value, 4.0);
@@ -46,35 +46,35 @@ TEST(Parameters, PlayingSweepsAndTurnsBackAtTheEnds) {
     graphs.add("a");
     Parameters parameters;
     parameters.sync_with_graphs(graphs);
-    auto& a = parameters.used()[0];
-    a.min = 0.0;
-    a.max = 1.0;
-    a.value = 0.5;
-    a.is_playing = true;
-    EXPECT_TRUE(parameters.isAnimating());
+    auto& parameter = parameters.used()[0];
+    parameter.min = 0.0;
+    parameter.max = 1.0;
+    parameter.value = 0.5;
+    parameter.is_playing = true;
+    EXPECT_TRUE(parameters.is_animating());
 
     // A quarter of a sweep up: from 0.5 to 0.75.
-    parameters.animate(Parameters::kSweepSeconds / 4.0);
-    EXPECT_NEAR(a.value, 0.75, 1e-9);
+    parameters.animate(Parameters::sweep_seconds / 4.0);
+    EXPECT_NEAR(parameter.value, 0.75, 1e-9);
 
     // Half a sweep more: up to 1, then back down to 0.75.
-    parameters.animate(Parameters::kSweepSeconds / 2.0);
-    EXPECT_NEAR(a.value, 0.75, 1e-9);
-    EXPECT_EQ(a.direction, -1);
+    parameters.animate(Parameters::sweep_seconds / 2.0);
+    EXPECT_NEAR(parameter.value, 0.75, 1e-9);
+    EXPECT_EQ(parameter.direction, -1);
 
-    a.is_playing = false;
+    parameter.is_playing = false;
     parameters.animate(1.0);
-    EXPECT_NEAR(a.value, 0.75, 1e-9);
+    EXPECT_NEAR(parameter.value, 0.75, 1e-9);
 }
 
 TEST(Parameters, StepSnapsToWholeStepsInsideTheRange) {
-    gc::plot::Parameter p{.name = "a", .min = 0.0, .max = 1.0, .step = 0.3};
-    EXPECT_NEAR(p.snap_to_step(0.4), 0.3, 1e-12);
-    EXPECT_NEAR(p.snap_to_step(0.5), 0.6, 1e-12);
-    EXPECT_NEAR(p.snap_to_step(0.99), 0.9, 1e-12);  // 1.2 would leave the range
-    EXPECT_EQ(p.snap_to_step(-5.0), 0.0);
-    p.step = 0.0;
-    EXPECT_EQ(p.snap_to_step(0.42), 0.42);
+    gc::plot::Parameter parameter{.name = "a", .min = 0.0, .max = 1.0, .step = 0.3};
+    EXPECT_NEAR(parameter.snap_to_step(0.4), 0.3, 1e-12);
+    EXPECT_NEAR(parameter.snap_to_step(0.5), 0.6, 1e-12);
+    EXPECT_NEAR(parameter.snap_to_step(0.99), 0.9, 1e-12);  // 1.2 would leave the range
+    EXPECT_EQ(parameter.snap_to_step(-5.0), 0.0);
+    parameter.step = 0.0;
+    EXPECT_EQ(parameter.snap_to_step(0.42), 0.42);
 }
 
 TEST(Parameters, PlayingWithAStepMovesStepByStep) {
@@ -82,17 +82,17 @@ TEST(Parameters, PlayingWithAStepMovesStepByStep) {
     graphs.add("a");
     Parameters parameters;
     parameters.sync_with_graphs(graphs);
-    auto& a = parameters.used()[0];
-    a.min = 0.0;
-    a.max = 10.0;
-    a.step = 1.0;
-    a.value = 0.0;
-    a.is_playing = true;
+    auto& parameter = parameters.used()[0];
+    parameter.min = 0.0;
+    parameter.max = 10.0;
+    parameter.step = 1.0;
+    parameter.value = 0.0;
+    parameter.is_playing = true;
 
     // Many short frames, each less than a step: the value still advances.
-    const double frame = Parameters::kSweepSeconds / 10.0 / 4.0;  // a quarter step
+    const double frame = Parameters::sweep_seconds / 10.0 / 4.0;  // a quarter step
     for (int i = 0; i < 6; ++i) parameters.animate(frame);
-    EXPECT_EQ(a.value, 2.0);  // 1.5 steps → nearest whole step
+    EXPECT_EQ(parameter.value, 2.0);  // 1.5 steps → nearest whole step
     for (int i = 0; i < 6; ++i) parameters.animate(frame);
-    EXPECT_EQ(a.value, 3.0);
+    EXPECT_EQ(parameter.value, 3.0);
 }

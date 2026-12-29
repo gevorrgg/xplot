@@ -4,6 +4,6 @@
 
 namespace gc::platform {
 
-void setWindowIcon(sf::WindowBase&, const std::filesystem::path&) {}
+void set_window_icon(sf::WindowBase&, const std::filesystem::path&) {}
 
 }  // namespace gc::platform

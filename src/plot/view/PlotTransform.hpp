@@ -15,14 +15,14 @@ namespace gc::plot {
 ///
 /// The canvas is a rectangle; the inverse of an affine map takes it to a
 /// parallelogram, and u and v — linear functions — reach their extremes at
-/// its corners. Every visible point has u ∈ [uMin, uMax], v ∈ [vMin, vMax].
+/// its corners. Every visible point has u ∈ [u_min, u_max], v ∈ [v_min, v_max].
 /// (For a non-standard basis the converse does not hold: not every such
 /// (u, v) is visible.)
 struct CoordinateRange {
-    double uMin;  ///< least u
-    double uMax;  ///< greatest u
-    double vMin;  ///< least v
-    double vMax;  ///< greatest v
+    double u_min;  ///< least u
+    double u_max;  ///< greatest u
+    double v_min;  ///< least v
+    double v_max;  ///< greatest v
 };
 
 /// screen = Viewport(Basis(u, v)): basis coordinates → standard
@@ -50,40 +50,42 @@ public:
     [[nodiscard]] const Basis& basis() const { return m_basis; }           ///< the basis
 
     /// Basis coordinates → screen pixels, in double precision.
-    [[nodiscard]] Vec2d toScreenExact(Vec2d coordinates) const;
+    [[nodiscard]] Vec2d to_screen_exact(Vec2d coordinates) const;
     /// The same in single precision, as SFML draws.
-    [[nodiscard]] sf::Vector2f toScreen(Vec2d coordinates) const;
+    [[nodiscard]] sf::Vector2f to_screen(Vec2d coordinates) const;
 
     /// Screen pixels → basis coordinates.
-    [[nodiscard]] Vec2d toCoordinates(sf::Vector2f screen) const;
+    [[nodiscard]] Vec2d to_coordinates(sf::Vector2f screen) const;
 
     /// The linear part of the mapping, M = diag(sx, −sy) · B: its columns
     /// are î and ĵ as drawn on screen, in pixels (screen Y points down).
-    [[nodiscard]] Mat2 screenMatrix() const;
+    [[nodiscard]] Mat2 screen_matrix() const;
 
     /// How far, in pixels, a step of @p delta in basis coordinates moves a
-    /// point on screen: toScreen(p + δ) = toScreen(p) + M·δ.
-    [[nodiscard]] Vec2d screenDelta(Vec2d delta) const { return screenMatrix() * delta; }
+    /// point on screen: to_screen(p + δ) = to_screen(p) + M·δ.
+    [[nodiscard]] Vec2d screen_delta(Vec2d delta) const { return screen_matrix() * delta; }
 
     /// The smallest ranges of u and v that cover the canvas.
-    [[nodiscard]] CoordinateRange visibleRange() const;
+    [[nodiscard]] CoordinateRange visible_range() const;
 
     /// Pixels travelled along the u axis per unit of u: |M·e₁|.
-    [[nodiscard]] double pixelsPerUnitU() const;
+    [[nodiscard]] double pixels_per_unit_u() const;
 
     /// Pixels between the lines u = k and u = k + 1 *on screen*: the area of
     /// the unit cell as drawn over its side along ĵ, |det M| / |M·e₂|. Never
-    /// more than pixelsPerUnitU(): the lines are slanted unless they are
+    /// more than pixels_per_unit_u(): the lines are slanted unless they are
     /// perpendicular on screen. Measured on screen, not in world units,
     /// because X and Y may be zoomed by different amounts.
-    [[nodiscard]] double pixelsBetweenULines() const;
+    [[nodiscard]] double pixels_between_u_lines() const;
 
     /// Pixels between the lines v = k and v = k + 1: |det M| / |M·e₁|.
-    [[nodiscard]] double pixelsBetweenVLines() const;
+    [[nodiscard]] double pixels_between_v_lines() const;
 
     /// How much u and v change from one pixel to the next: what the screen
     /// can tell apart.
-    [[nodiscard]] Vec2d unitsPerPixel() const { return {1.0 / pixelsBetweenULines(), 1.0 / pixelsBetweenVLines()}; }
+    [[nodiscard]] Vec2d units_per_pixel() const {
+        return {1.0 / pixels_between_u_lines(), 1.0 / pixels_between_v_lines()};
+    }
 
 private:
     const Viewport& m_viewport;

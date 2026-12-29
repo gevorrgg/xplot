@@ -49,7 +49,7 @@ struct SampleGrid {
 /// where neighbouring points are a few pixels apart, the segment between
 /// them is halved, keeping the half that changes more, and if that does not
 /// bring the points together the function jumps there.
-[[nodiscard]] std::vector<ScreenPolyline> buildPolylines(
+[[nodiscard]] std::vector<ScreenPolyline> build_polylines(
     const SampleGrid& grid, std::span<const double> samples, const PlotTransform& transform,
     const std::function<double(double)>& function = {});
 
@@ -60,25 +60,24 @@ struct SampleGrid {
 /// screen is halved until it is short enough — so tight loops are smooth
 /// and straight stretches cost little. The curve is split where it is
 /// undefined and across jumps that halving does not close (`(t, tan(t))`).
-[[nodiscard]] std::vector<ScreenPolyline> sampleParametric(const std::function<Vec2d(double)>& point,
-                                                           TRange range,
-                                                           const PlotTransform& transform);
+[[nodiscard]] std::vector<ScreenPolyline> sample_parametric(
+    const std::function<Vec2d(double)>& point, TRange range, const PlotTransform& transform);
 
-/// A parametric curve traced by traceParametric(): its pieces, and the t of
+/// A parametric curve traced by trace_parametric(): its pieces, and the t of
 /// every point of them (parameters[i][k] belongs to pieces[i][k]).
 struct ParametricTrace {
     std::vector<ScreenPolyline> pieces;           ///< the connected pieces, in pixels
     std::vector<std::vector<double>> parameters;  ///< t at every point of the pieces
 };
 
-/// sampleParametric(), keeping the t of every point.
-[[nodiscard]] ParametricTrace traceParametric(const std::function<Vec2d(double)>& point, TRange range,
-                                              const PlotTransform& transform);
+/// sample_parametric(), keeping the t of every point.
+[[nodiscard]] ParametricTrace trace_parametric(const std::function<Vec2d(double)>& point,
+                                               TRange range, const PlotTransform& transform);
 
 /// Samples @p graph on the view's grid (or along t, for a parametric curve)
 /// and builds its polylines, on the calling thread. (The Scene does the
 /// same in parallel and caches it.)
-[[nodiscard]] std::vector<ScreenPolyline> sampleCurve(const Graph& graph,
-                                                      const PlotTransform& transform);
+[[nodiscard]] std::vector<ScreenPolyline> sample_curve(const Graph& graph,
+                                                       const PlotTransform& transform);
 
 }  // namespace gc::plot

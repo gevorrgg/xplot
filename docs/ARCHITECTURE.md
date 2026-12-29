@@ -6,7 +6,7 @@ Follow one frame, from the window down to the pixels:
 
 1. `src/main.cpp` starts the application.
 2. `Application::run()` is the main loop.
-3. `Application::renderFrame()` shows everything that happens in one frame.
+3. `Application::render_frame()` shows everything that happens in one frame.
 4. `Graph::compile()` turns the typed text into a function or a curve.
 5. `Scene::update()` computes the curves and their intersections.
 6. `PlotRenderer::draw()` draws them.
@@ -48,14 +48,14 @@ code that differs between operating systems.
 |------|----------------|
 | `Tokenizer`  | Lexer: splits text into numbers, names, operators and parentheses, and runs of unknown letters into one-letter names (`ax` → `a x`). Evaluates nothing. |
 | `Expression` | Wrapper around muparser. `Expression::compile(text, variable)` returns `std::expected<Expression, std::string>`: either a function of `x` (or `t`) or a readable error message. Other letters are parameters with values set from outside. `split_coordinates()` recognises a parametric curve `(f(t), g(t))`. |
-| `Formatter`  | `toPrettyMath(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
+| `Formatter`  | `to_pretty_math(text)` turns `x^2 - 2*x` into `𝑥² − 2𝑥` using Unicode characters. |
 | `NumberFormat` | Numbers for axis labels and readouts: a real minus sign, `2·10⁻⁵` for `2e-05`, as many digits as asked for. |
 | `ExpressionPool` | Thread-safe access to one function: each thread leases its own copy (`Expression::clone()`), created on demand and reused, with the latest parameter values. |
 
 **Why muparser plus a lexer of our own.** muparser does all the parsing and
 evaluation. The lexer only handles two things muparser cannot:
 
-1. **Implicit multiplication.** `toParserSyntax("2x(x+1)")` inserts the asterisks
+1. **Implicit multiplication.** `to_parser_syntax("2x(x+1)")` inserts the asterisks
    (`2*x*(x+1)`) before the text reaches the parser. A name followed by `(` is a
    function call unless it is `x`, `pi`, `e`, `tau` or a parameter.
 2. **Pretty-printing.** The formatter walks the tokens and picks glyphs:
@@ -68,7 +68,7 @@ evaluation. The lexer only handles two things muparser cannot:
 is a product of one-letter names: `ax` is a·x, `2kpi` is 2·k·π. A letter may
 carry a subscript (`a1`, `a_1`, `v_max`). Every name other than the variable,
 `x`, `y`, the constants and the functions is a parameter: `compile()` defines it
-as a muparser variable with the value 1, and `setParameter()` changes it.
+as a muparser variable with the value 1, and `set_parameter()` changes it.
 Runs that start with a function name (`sinx`) or are called (`foo(x)`) are not
 split, so they are reported as unknown names rather than guessed.
 
@@ -84,14 +84,14 @@ the parameter values are sized once before muparser sees them, and
 | File | Responsibility |
 |------|----------------|
 | `Scene`        | Curves and intersections for the current view, computed in parallel on the thread pool and cached between frames. |
-| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `findPointNear()` combines them: a marker first, else the closest curve point. |
-| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adaptToBackground`). |
+| `Picking`      | Finds the intersection or curve point near the cursor (for the coordinate readout) and the basis vector tip under it. Points of parametric and implicit curves are found on their traced polylines. `find_point_near()` combines them: a marker first, else the closest curve point. |
+| `Palette`      | Curve colors, and the canvas colors of the light and the dark theme (`CanvasTheme`); graph colors darker than a mid tone are lifted on the dark background (`adapt_to_background`). |
 
 **`plot/graphs/` — what the user typed**
 
 | File | Responsibility |
 |------|----------------|
-| `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compileOfXY`): source text, compiled expressions, error, parameters, color, visibility. `setSource()` recompiles immediately. |
+| `Graph`        | One function `y = f(x)`, parametric curve `(f(t), g(t))` with its range of t, or implicit curve `F(x, y) = G(x, y)` (compiled as F − G with `Expression::compile_of_xy`): source text, compiled expressions, error, parameters, color, visibility. `set_source()` recompiles immediately. |
 | `Parameters`   | The parameters the graphs use, shared by name, each with a value, slider bounds, an optional step (`snap_to_step()` keeps the slider and the sweep on min + k·step) and a play state. `sync_with_graphs()` follows the formulas (an unused parameter is hidden but keeps its value) and gives every graph the values; `animate()` sweeps the playing ones back and forth. |
 | `GraphList`    | Ordered list of graphs; hands out unique `GraphId`s and the next palette color. |
 
@@ -182,12 +182,12 @@ the plane is edge-on; |cos πt| is kept just above zero there so that every
 intermediate basis stays valid.
 
 **Rotation by an angle.** `Basis::rotated(θ)` is R(θ)·B: lengths, angles and
-det B are kept, so the result is always valid. `AnimatedBasis::rotateBy(θ)`
+det B are kept, so the result is always valid. `AnimatedBasis::rotate_by(θ)`
 animates R(θ·e(t))·B₀ with smoothstep easing e — through the whole angle, so
 270° really turns three quarters of the way round instead of −90° the short
 way, as interpolating to the end position would. Rotations add up: a new one
 starts where the previous one was heading. The sidebar reads the angle with
-`math::evaluateConstant` (any constant expression, `pi/6`), in degrees or
+`math::evaluate_constant` (any constant expression, `pi/6`), in degrees or
 radians; switching the unit converts the typed angle, showing radians as
 fractions of π where it can.
 
@@ -199,19 +199,19 @@ at any zoom level, and zooming in and back out returns exactly to the start.
 **High-DPI / 4K rendering.** Everything is drawn in physical pixels.
 `platform/DisplayScale` reports the display's pixels per logical point (2 on Retina
 and 4K, 1.5 at 150 % on Windows; override with `GC_UI_SCALE`), and
-`Application::applyPixelScale()` passes that factor to the fonts (rasterised at full size), the ImGui theme
+`Application::apply_pixel_scale()` passes that factor to the fonts (rasterised at full size), the ImGui theme
 (`ScaleAllSizes`), the sidebar, the plot renderer (line widths, labels) and the
 viewport (default scale), so the window looks the same size on any screen but
 uses every pixel. On macOS SFML 3 supports this but switches it off at window
 creation; `cmake/patches/SfmlMacHighDpi.cmake` turns it on when SFML is fetched.
 `platform/WindowSizing` sizes the window to match, but never larger than the
 screen. When the window moves to a display with another scale,
-`Application::followDisplayScale()` does both again.
+`Application::follow_display_scale()` does both again.
 
 **Trackpad pinch.** SFML does not report pinch gestures, so on macOS
 `platform/PinchGesture_macos.mm` installs an `NSEvent` local monitor for magnify
 events and hands them to `Application`, which applies them with
-`Viewport::zoomImmediately()` — without animation, so the plot follows the
+`Viewport::zoom_immediately()` — without animation, so the plot follows the
 fingers. Other platforms use a no-op implementation (`PinchGesture_none.cpp`).
 
 **Directional pinch.** The camera is anisotropic: screen = c + diag(sx, −sy)·(w − c),
@@ -259,7 +259,7 @@ their adaptive refinement, and implicit curves with every crossing they find (30
 halvings of the interval around it).
 
 **Intersections.** All graphs are sampled on the same grid, so for a pair the
-difference d = f − g is known at every sample. `findIntersections` looks for
+difference d = f − g is known at every sample. `find_intersections` looks for
 
 - sign changes of d — refined by bisection with exact evaluations. If |d| does
   not shrink to rounding error, the sign change was a jump or an asymptote
@@ -274,7 +274,7 @@ Runs where d is exactly zero (coinciding curves) have no isolated points and
 are skipped. Points are in basis coordinates, so they follow the basis.
 
 A pair with a parametric or implicit curve has no common grid. There
-`findCurveIntersections` starts from the crossings of the two polylines on
+`find_curve_intersections` starts from the crossings of the two polylines on
 screen, found through a 16 px spatial grid, and refines each from the formulas:
 a curve traced along a parameter (a function along u, a parametric curve along
 t, an axis) against one given by an equation (a function as v − f(u), an
@@ -323,7 +323,7 @@ widgets (`ui/sidebar/`).
 |------|----------------|
 | `ImGuiSession` | RAII: initialises and shuts down ImGui-SFML. |
 | `Fonts`        | Loads Inter (UI) and STIX Two Math (formulas) into the ImGui atlas. |
-| `Theme`        | Rounding and padding; the light and dark colors (`setDarkTheme`, `colors()`, `displayColor()` for graph colors). |
+| `Theme`        | Rounding and padding; the light and dark colors (`set_dark_theme`, `colors()`, `display_color()` for graph colors). |
 | `ThemeSwitch`  | Which theme is in use: follows the system's appearance, until the moon / sun button in the top right corner overrides it (until the system changes again). The button shows for 3 s at start, then fades, and returns while the mouse is near the corner. |
 | `Sidebar`      | The panel's frame: island, show/hide animation, header, scroll area, and the order of the sections. On macOS the window buttons sit in the island's top left corner, the hide button ends their row, and the button that shows the hidden panel stands next to them. |
 | `HoverLabel`   | The coordinate bubble next to the highlighted point. |
@@ -338,7 +338,7 @@ keeps the immediate mode and hides the stack:
 
 ```cpp
 if (Button("Reset").tooltip("Back to the origin")) viewport.reset();
-if (Button("×").id("delete").square().ghost().textColor(palette::kTextMuted)) remove();
+if (Button("×").id("delete").square().ghost().text_color(ui::colors().text_muted)) remove();
 Text(graph.error()).error().wrapped();
 const InputState source_input = TextInput("source", text).hint("e.g. sin(x)").focus(should_focus);
 
@@ -374,7 +374,7 @@ into the tooltips opened from it.
 | `SyntaxHelp`   | The collapsible syntax reference. |
 | `Footer`       | Reset and zoom buttons, the cursor's coordinates. |
 
-**Floating sidebar (macOS).** On macOS (`platform::prefersFloatingSidebar`)
+**Floating sidebar (macOS).** On macOS (`platform::prefers_floating_sidebar`)
 the panel is an island: inset 10 pt from the window edges, 16 pt corners, a
 hairline edge, a soft shadow (layered rounded rectangles on ImGui's background
 draw list) and a slightly translucent background through which the plot shows.
@@ -389,7 +389,7 @@ button while hidden, Cmd+B / Ctrl+B) animates a reveal value over 0.45 s with
 cubic ease-in-out (the same curve both ways, so a toggle mid-way turns the
 panel around where it is): the panel slides left past the window edge while it
 fades out completely, the corner button fades in, and the plot's focus grows
-by the same amount every frame. `Viewport::setCanvas` (`Keep::ScreenPositions`)
+by the same amount every frame. `Viewport::set_canvas` (`Keep::ScreenPositions`)
 keeps the world → screen mapping when the focus changes — it moves the world
 point at the anchor along with the anchor — so the plot stays still and more
 of it is revealed, instead of sliding by half the panel's width. A resized
@@ -416,7 +416,7 @@ and fade in over 0.15 s only while the cursor is over its strip or it is
 being dragged; its space stays reserved, so nothing shifts when it appears.
 The area reaches 12 pt into the panel's right padding and pads its content
 by 6 pt, so the scrollbar sits near the edge, clear of the cards' buttons; the
-panel's content width is locked (`IslandOptions::lockContentWidth`), or that
+panel's content width is locked (`IslandOptions::lock_content_width`), or that
 overhang would let it scroll sideways.
 
 **Fonts and Unicode.** Math italic letters live outside Unicode's Basic
@@ -486,14 +486,14 @@ created after the window and destroyed before it.
 other apps. `FrameScheduler` decides: events and changes of the window's
 surroundings (size, system theme, display scale) ask for frames for one more
 second, so that clicks settle and fades and tooltips finish; whatever reports
-`isAnimating()` keeps them coming; a text cursor blinks at 10 frames a second.
+`is_animating()` keeps them coming; a text cursor blinks at 10 frames a second.
 The rate is at most 60 a second — in the app itself, as macOS may ignore vsync.
 While the window cannot be seen nothing is drawn. Anything new that moves
 without input for longer than a second must be added to `Application::choose_pace()`.
 
 One frame:
 
-1. `processEvents()` — events go to ImGui and, when the event is over the plot
+1. `process_events()` — events go to ImGui and, when the event is over the plot
    and no popup is open, to the plot: a drag that starts on the tip of î or ĵ
    moves that vector, any other drag pans (`PlotDrag`). The tip keeps the offset at which it
    was grabbed, is pulled onto a round coordinate only within 5 points of one
@@ -503,7 +503,7 @@ One frame:
    would make the vectors parallel are skipped. A drag also ends when the
    window loses focus, as its release may never arrive. Then
    wheel/pinch zoom, `Home`, `+`/`−`.
-2. `updateTheme()` — `ThemeSwitch` follows the system's appearance; when the
+2. `update_theme()` — `ThemeSwitch` follows the system's appearance; when the
    theme changes, the ImGui colors, the renderer's `CanvasTheme` and the
    title bar switch, before anything of the frame is drawn. The switch waits
    one frame: that frame is drawn in the old theme and captured into a texture
@@ -527,16 +527,16 @@ One frame:
    graphs (again after the sidebar, which may change a formula or a slider).
 3. `Scene::update()`, then find the basis vector tip, the intersection or the
    curve point under the cursor.
-4. Build the UI (`Sidebar::draw`, `ThemeSwitch::draw`, `drawHoverLabel`).
+4. Build the UI (`Sidebar::draw`, `ThemeSwitch::draw`, `draw_hover_label`).
 5. Render the plot with SFML, then the ImGui interface on top.
 
 ### Desktop integration
 
-- `Assets` finds the fonts relative to the executable (`platform::executableDirectory`): `../Resources/assets`
+- `Assets` finds the fonts relative to the executable (`platform::executable_directory`): `../Resources/assets`
   (macOS bundle), `assets/` next to it (Windows, build tree),
   `../share/xplot/assets` (Linux install), then the working
   directory and the source tree.
-- `main.cpp` reports startup failures with `platform::showFatalError` — a native dialog
+- `main.cpp` reports startup failures with `platform::show_fatal_error` — a native dialog
   (`NSAlert` on macOS, `MessageBox` on Windows, stderr on Linux), since a
   desktop app has no visible console.
 - `src/CMakeLists.txt` turns the executable into an `.app` bundle on macOS
@@ -567,7 +567,7 @@ One frame:
 widgets on a headless ImGui context (no window, no renderer): `Style` always
 leaves ImGui's style stacks as it found them, every widget is drawn exactly
 once whether or not its result is read, and simulated clicks reach buttons and
-segmented controls. `FrameScheduler`, `FrameTimer` and `fitToScreen` take times
+segmented controls. `FrameScheduler`, `FrameTimer` and `fit_to_screen` take times
 and sizes as arguments, so they are tested without a window or waiting. Each `TEST` is
 registered with CTest through `gtest_discover_tests`, so `ctest` lists and runs
 them individually.
@@ -576,17 +576,17 @@ them individually.
 
 - **A new function** — `define_constants_and_functions()` in `math/Expression.cpp`, optionally
   a glyph in `format_function_name()` in `math/Formatter.cpp`, and a line in the help
-  table `kSyntax` in `ui/sidebar/SyntaxHelp.cpp`.
+  table `syntax` in `ui/sidebar/SyntaxHelp.cpp`.
 - **A new constant** — the same places plus `math::is_constant()` in
   `math/Tokenizer.cpp`, so implicit multiplication (`2c`) works.
-- **An animation** — a state advanced by the frame's dt and an `isAnimating()`,
+- **An animation** — a state advanced by the frame's dt and an `is_animating()`,
   added to `Application::choose_pace()`; otherwise it stops a second after the last input.
 - **Something sized in pixels** — in the interface, `to_pixels()` is enough. Anything
-  that stores the scale gets a `setPixelScale()` called from
-  `Application::applyPixelScale()`.
+  that stores the scale gets a `set_pixel_scale()` called from
+  `Application::apply_pixel_scale()`.
 - **An OS feature** — `platform/Feature.hpp` and one source file per OS, listed in
   `src/CMakeLists.txt`.
 - **A patch to a library** — a script in `cmake/patches/` that calls
   `gc_patch_file()`, added to the library's `PATCH_COMMAND` in
   `cmake/Dependencies.cmake`.
-- **A palette color** — `kGraphColors` in `plot/Palette.hpp`.
+- **A palette color** — `graph_colors` in `plot/Palette.hpp`.

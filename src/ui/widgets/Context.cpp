@@ -7,7 +7,9 @@ Context g_context;
 
 }  // namespace
 
-void setContext(const Context& context) { g_context = context; }
+void set_context(const Context& context) {
+    g_context = context;
+}
 
 const Context& context() { return g_context; }
 

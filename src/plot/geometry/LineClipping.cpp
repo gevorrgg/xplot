@@ -9,7 +9,7 @@ namespace {
 
 /// Narrows @p range to the t where point + t·direction lies in the slab
 /// [min, max] along one axis. Returns false if nothing is left.
-bool clipToSlab(double point, double direction, double min, double max, ParameterRange& range) {
+bool clip_to_slab(double point, double direction, double min, double max, ParameterRange& range) {
     if (direction == 0.0) return point >= min && point <= max;  // parallel to the slab
 
     double entry = (min - point) / direction;
@@ -23,19 +23,19 @@ bool clipToSlab(double point, double direction, double min, double max, Paramete
 
 }  // namespace
 
-std::optional<ParameterRange> clipLine(Vec2d point, Vec2d direction, const sf::FloatRect& rect) {
+std::optional<ParameterRange> clip_line(Vec2d point, Vec2d direction, const sf::FloatRect& rect) {
     if (direction == Vec2d{}) return std::nullopt;
 
-    constexpr double kInfinity = std::numeric_limits<double>::infinity();
-    ParameterRange range{-kInfinity, kInfinity};
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    ParameterRange range{-infinity, infinity};
 
     const double left = rect.position.x;
     const double top = rect.position.y;
     const double right = left + rect.size.x;
     const double bottom = top + rect.size.y;
 
-    if (!clipToSlab(point.x, direction.x, left, right, range)) return std::nullopt;
-    if (!clipToSlab(point.y, direction.y, top, bottom, range)) return std::nullopt;
+    if (!clip_to_slab(point.x, direction.x, left, right, range)) return std::nullopt;
+    if (!clip_to_slab(point.y, direction.y, top, bottom, range)) return std::nullopt;
     return range;
 }
 

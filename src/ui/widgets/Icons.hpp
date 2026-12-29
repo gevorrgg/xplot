@@ -20,6 +20,6 @@ enum class Icon {
 };
 
 /// Draws @p icon centred at @p center in @p color, at its natural size.
-void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 center, ImU32 color);
+void draw_icon(ImDrawList* draw_list, Icon icon, ImVec2 center, ImU32 color);
 
 }  // namespace gc::ui

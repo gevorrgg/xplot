@@ -6,9 +6,9 @@
 
 namespace gc::platform {
 
-bool isWindowVisible(const sf::WindowBase& window) {
+bool is_window_visible(const sf::WindowBase& window) {
     @autoreleasepool {
-        NSWindow* cocoa_window = nativeWindow(window);
+        NSWindow* cocoa_window = native_window(window);
         return cocoa_window == nil ||
                (cocoa_window.occlusionState & NSWindowOcclusionStateVisible) != 0;
     }

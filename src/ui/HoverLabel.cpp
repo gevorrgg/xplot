@@ -11,8 +11,8 @@
 
 namespace gc::ui {
 
-void drawHoverLabel(const plot::CurvePoint& point, const PointText& coordinates) {
-    constexpr ImGuiWindowFlags kFlags =
+void draw_hover_label(const plot::CurvePoint& point, const PointText& coordinates) {
+    constexpr ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
@@ -26,10 +26,10 @@ void drawHoverLabel(const plot::CurvePoint& point, const PointText& coordinates)
         Style()
             .padding(10.0f, 6.0f)
             .rounding(8.0f)
-            .borderPixels(to_pixels(1.0f))
+            .border_pixels(to_pixels(1.0f))
             .color(ImGuiCol_Border,
-                   point.color ? toImVec4(displayColor(*point.color)) : colors().text);
-    if (ImGui::Begin("##hover", nullptr, kFlags)) {
+                   point.color ? to_im_vec4(display_color(*point.color)) : colors().text);
+    if (ImGui::Begin("##hover", nullptr, flags)) {
         Text(std::format("({};  {})", coordinates.x, coordinates.y)).bold();
     }
     ImGui::End();

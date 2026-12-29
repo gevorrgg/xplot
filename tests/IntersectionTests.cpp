@@ -12,18 +12,21 @@ using gc::plot::Vec2d;
 
 namespace {
 
-/// Samples f and g on [from, to] (one sample per 0.01) and finds where they meet.
-std::vector<Vec2d> meet(const std::function<double(double)>& f, const std::function<double(double)>& g,
-                        double from = -5.0, double to = 5.0) {
+/// Samples @p first_function and @p second_function on [from, to] (one sample per 0.01) and finds
+/// where they meet.
+std::vector<Vec2d> meet(const std::function<double(double)>& first_function,
+                        const std::function<double(double)>& second_function, double from = -5.0,
+                        double to = 5.0) {
     const double step = 0.01;
     const SampleGrid grid{from, step, static_cast<std::size_t>(std::round((to - from) / step)) + 1};
-    std::vector<double> fs(grid.count);
-    std::vector<double> gs(grid.count);
-    for (std::size_t n = 0; n < grid.count; ++n) {
-        fs[n] = f(grid.u(n));
-        gs[n] = g(grid.u(n));
+    std::vector<double> first_samples(grid.count);
+    std::vector<double> second_samples(grid.count);
+    for (std::size_t sample_index = 0; sample_index < grid.count; ++sample_index) {
+        first_samples[sample_index] = first_function(grid.u(sample_index));
+        second_samples[sample_index] = second_function(grid.u(sample_index));
     }
-    return gc::plot::findIntersections(grid, fs, gs, f, g);
+    return gc::plot::find_intersections(grid, first_samples, second_samples, first_function,
+                                        second_function);
 }
 
 }  // namespace

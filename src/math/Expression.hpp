@@ -24,7 +24,7 @@ namespace gc::math {
 ///    `cbrt`, `floor`, `ceil`, `round`;
 ///  - parameters: any other letter, maybe with a subscript (`a`, `k_1`), is
 ///    a number the user chooses — with a slider in the interface. Its value
-///    is set with setParameter() and starts at 1. `x` and `y` are never
+///    is set with set_parameter() and starts at 1. `x` and `y` are never
 ///    parameters, nor is the variable.
 ///
 /// Instances are move-only: each owns its own parser state, so one instance
@@ -41,7 +41,8 @@ public:
     /// Compiles @p source as a function of two variables, `x` and `y`: the
     /// left side F of an implicit curve F(x, y) = 0. Evaluate it with the
     /// two-argument call operator.
-    [[nodiscard]] static std::expected<Expression, std::string> compileOfXY(std::string_view source);
+    [[nodiscard]] static std::expected<Expression, std::string> compile_of_xy(
+        std::string_view source);
 
     /// Moving keeps the parser where it is on the heap, so it stays valid; the
     /// expression moved from may only be assigned to or destroyed.
@@ -53,7 +54,7 @@ public:
     /// Evaluates the function at @p x. Returns NaN where it is undefined.
     [[nodiscard]] double operator()(double x) const;
 
-    /// Evaluates a function of x and y (see compileOfXY()) at (@p x, @p y).
+    /// Evaluates a function of x and y (see compile_of_xy()) at (@p x, @p y).
     [[nodiscard]] double operator()(double x, double y) const;
 
     /// An independent copy with its own parser state and parameter values.
@@ -65,15 +66,15 @@ public:
     /// Value of parameter @p index (an index into parameters()).
     [[nodiscard]] double parameter(std::size_t index) const;
     /// Gives parameter @p index (an index into parameters()) a new value.
-    void setParameter(std::size_t index, double parameter_value);
+    void set_parameter(std::size_t index, double parameter_value);
 
 private:
     struct Impl;
     explicit Expression(std::unique_ptr<Impl> impl);
 
-    /// Compiles text already in muparser syntax (see toParserSyntax()).
-    static std::expected<Expression, std::string> compileSyntax(std::string syntax,
-                                                                std::vector<std::string> variables);
+    /// Compiles text already in muparser syntax (see to_parser_syntax()).
+    static std::expected<Expression, std::string> compile_syntax(
+        std::string syntax, std::vector<std::string> variables);
 
     std::unique_ptr<Impl> m_impl;
 };
@@ -81,15 +82,16 @@ private:
 /// Evaluates text that should be a plain number, with the same syntax as
 /// functions: `30`, `-pi/6`, `2pi/3`, `sqrt(2)/2`. Fails with a readable
 /// message if it does not compile, depends on x, or is not finite.
-[[nodiscard]] std::expected<double, std::string> evaluateConstant(std::string_view source);
+[[nodiscard]] std::expected<double, std::string> evaluate_constant(std::string_view source);
 
 /// How many `=` signs @p source has, not counting those of `<=`, `>=`,
 /// `==` and `!=`. An equation has exactly one.
-[[nodiscard]] std::size_t countEqualsSigns(std::string_view source);
+[[nodiscard]] std::size_t count_equals_signs(std::string_view source);
 
 /// If @p source is an equation `a = b` — one `=` that is not part of `<=`,
 /// `>=`, `==` or `!=` — returns its two sides; otherwise std::nullopt.
-[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> splitEquation(std::string_view source);
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>> split_equation(
+    std::string_view source);
 
 /// If @p source is a pair `(a, b)` — a parametric curve `(f(t), g(t))` —
 /// returns its two parts; otherwise std::nullopt.
@@ -97,10 +99,10 @@ private:
     std::string_view source);
 
 /// Removes an optional `y =` / `f(x) =` prefix from @p source.
-[[nodiscard]] std::string_view stripDefinitionPrefix(std::string_view source);
+[[nodiscard]] std::string_view strip_definition_prefix(std::string_view source);
 
 /// Rewrites user text into strict muparser syntax: strips the definition
 /// prefix and makes implicit multiplication explicit (`2x` → `2*x`).
-[[nodiscard]] std::string toParserSyntax(std::string_view source);
+[[nodiscard]] std::string to_parser_syntax(std::string_view source);
 
 }  // namespace gc::math

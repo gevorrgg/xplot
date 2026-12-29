@@ -36,7 +36,7 @@ struct Parameter {
 class Parameters {
 public:
     /// Time a playing parameter takes to sweep from min to max, in seconds.
-    static constexpr double kSweepSeconds = 4.0;
+    static constexpr double sweep_seconds = 4.0;
 
     /// Brings the list up to date with the formulas in @p graphs and gives
     /// every graph the current values.
@@ -47,21 +47,23 @@ public:
     void animate(double elapsed_seconds);
 
     /// The parameters some graph uses, in order of first appearance.
-    [[nodiscard]] std::span<Parameter> used() { return std::span(m_parameters).first(m_usedCount); }
+    [[nodiscard]] std::span<Parameter> used() {
+        return std::span(m_parameters).first(m_used_count);
+    }
     /// The same, read-only.
     [[nodiscard]] std::span<const Parameter> used() const {
-        return std::span(m_parameters).first(m_usedCount);
+        return std::span(m_parameters).first(m_used_count);
     }
 
     /// The parameter called @p name, or null if there is none.
     [[nodiscard]] Parameter* find(std::string_view name);
 
     /// True if a used parameter is playing.
-    [[nodiscard]] bool isAnimating() const;
+    [[nodiscard]] bool is_animating() const;
 
 private:
     std::vector<Parameter> m_parameters;  ///< the used ones first, then the forgotten ones
-    std::size_t m_usedCount = 0;
+    std::size_t m_used_count = 0;
 };
 
 }  // namespace gc::plot

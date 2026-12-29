@@ -38,14 +38,14 @@ void Parameters::sync_with_graphs(GraphList& graphs) {
             used_first.push_back({.name = name});
         }
     }
-    m_usedCount = used_first.size();
+    m_used_count = used_first.size();
     for (Parameter& unused : m_parameters) {
         if (!unused.name.empty()) used_first.push_back(std::move(unused));
     }
     m_parameters = std::move(used_first);
 
     for (Graph& graph : graphs) {
-        graph.setParameters([this](const std::string& name) {
+        graph.set_parameters([this](const std::string& name) {
             const Parameter* parameter = find(name);
             return parameter != nullptr ? parameter->value : 1.0;
         });
@@ -63,7 +63,7 @@ void Parameters::animate(double elapsed_seconds) {
         if (parameter.snap_to_step(parameter.playhead) != parameter.value)
             parameter.playhead = parameter.value;
         double new_playhead = parameter.playhead +
-                              parameter.direction * range_width * elapsed_seconds / kSweepSeconds;
+                              parameter.direction * range_width * elapsed_seconds / sweep_seconds;
         // Turn back at the ends (a long frame may overshoot by more than the range).
         for (int bounces = 0;
              bounces < 4 && (new_playhead > parameter.max || new_playhead < parameter.min);
@@ -81,7 +81,7 @@ void Parameters::animate(double elapsed_seconds) {
     }
 }
 
-bool Parameters::isAnimating() const {
+bool Parameters::is_animating() const {
     return std::ranges::any_of(used(), &Parameter::is_playing);
 }
 

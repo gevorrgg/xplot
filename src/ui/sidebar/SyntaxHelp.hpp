@@ -6,6 +6,6 @@
 namespace gc::ui {
 
 /// What can be typed: operators, functions, constants and shorthands.
-void drawSyntaxHelp();
+void draw_syntax_help();
 
 }  // namespace gc::ui

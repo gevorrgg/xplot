@@ -12,7 +12,7 @@ namespace gc::plot {
 namespace {
 
 /// True if @p text is empty or only whitespace.
-bool isBlankText(std::string_view text) {
+bool is_blank_text(std::string_view text) {
     return std::ranges::all_of(
         text, [](unsigned char character) { return std::isspace(character) != 0; });
 }
@@ -24,13 +24,15 @@ Graph::Graph(GraphId id, std::string source, sf::Color color)
     compile();
 }
 
-void Graph::setSource(std::string source) {
+void Graph::set_source(std::string source) {
     if (source == m_source) return;
     m_source = std::move(source);
     compile();
 }
 
-bool Graph::isBlank() const { return isBlankText(m_source); }
+bool Graph::is_blank() const {
+    return is_blank_text(m_source);
+}
 
 double Graph::evaluate(double x) const {
     if (m_kind != Kind::Function || m_formulas.empty())
@@ -38,9 +40,9 @@ double Graph::evaluate(double x) const {
     return m_formulas[0].expression(x);
 }
 
-Vec2d Graph::evaluatePoint(double t) const {
-    constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
-    if (m_kind != Kind::Parametric || m_formulas.empty()) return {kNaN, kNaN};
+Vec2d Graph::evaluate_point(double t) const {
+    constexpr double not_a_number = std::numeric_limits<double>::quiet_NaN();
+    if (m_kind != Kind::Parametric || m_formulas.empty()) return {not_a_number, not_a_number};
     return {m_formulas[0].expression(t), m_formulas[1].expression(t)};
 }
 
@@ -49,13 +51,13 @@ const math::ExpressionPool* Graph::expression_pool(std::size_t formula_index) co
                                              : nullptr;
 }
 
-void Graph::setRange(TRange range) {
+void Graph::set_range(TRange range) {
     if (range == m_range) return;
     m_range = range;
     ++m_revision;
 }
 
-void Graph::setParameters(const std::function<double(const std::string&)>& find_parameter_value) {
+void Graph::set_parameters(const std::function<double(const std::string&)>& find_parameter_value) {
     bool has_changed = false;
     for (CompiledFormula& formula : m_formulas) {
         const auto parameter_names = formula.expression.parameters();
@@ -66,11 +68,11 @@ void Graph::setParameters(const std::function<double(const std::string&)>& find_
         for (std::size_t i = 0; i < parameter_names.size(); ++i) {
             parameter_values[i] = find_parameter_value(parameter_names[i]);
             if (parameter_values[i] != formula.expression.parameter(i)) {
-                formula.expression.setParameter(i, parameter_values[i]);
+                formula.expression.set_parameter(i, parameter_values[i]);
                 has_formula_changed = true;
             }
         }
-        if (has_formula_changed) formula.expression_pool->setParameters(parameter_values);
+        if (has_formula_changed) formula.expression_pool->set_parameters(parameter_values);
         has_changed = has_changed || has_formula_changed;
     }
     if (has_changed) ++m_revision;
@@ -80,8 +82,8 @@ namespace {
 
 /// True if @p source is `y = …` or `f(x) = …` with no y on the right: an
 /// explicit function, not an equation in x and y.
-bool isFunctionDefinition(std::string_view source, std::string_view right_side) {
-    if (math::stripDefinitionPrefix(source).size() == source.size()) return false;
+bool is_function_definition(std::string_view source, std::string_view right_side) {
+    if (math::strip_definition_prefix(source).size() == source.size()) return false;
     return std::ranges::none_of(math::tokenize(right_side), [](const math::Token& token) {
         return token.kind == math::TokenKind::Identifier && token.text == "y";
     });
@@ -90,7 +92,7 @@ bool isFunctionDefinition(std::string_view source, std::string_view right_side) 
 /// True if the parameter @p name is a variable with a numeric index,
 /// `x3` or `y2` (or `t1` for a parametric curve): most likely the product
 /// `x·3` mistyped.
-bool looksLikeVariableTimesNumber(std::string_view name, std::string_view variable) {
+bool looks_like_variable_times_number(std::string_view name, std::string_view variable) {
     if (name.size() < 2 || !std::ranges::all_of(name.substr(1), [](unsigned char character) {
             return std::isdigit(character) != 0;
         })) {
@@ -109,10 +111,10 @@ void Graph::compile() {
     m_error.clear();
     m_notice.clear();
     m_kind = Kind::Function;
-    m_prettyText = math::toPrettyMath(m_source);
+    m_pretty_text = math::to_pretty_math(m_source);
 
-    if (isBlank()) return;
-    if (math::countEqualsSigns(m_source) > 1) {
+    if (is_blank()) return;
+    if (math::count_equals_signs(m_source) > 1) {
         m_error = "Only one '=' is allowed";
         return;
     }
@@ -121,24 +123,25 @@ void Graph::compile() {
     // curve; anything else — `y = …` included — a function of x.
     std::vector<std::string> sources{m_source};
     std::string_view variable = "x";
-    const auto equation = math::splitEquation(m_source);
+    const auto equation = math::split_equation(m_source);
     if (const auto coordinates = math::split_coordinates(m_source)) {
         m_kind = Kind::Parametric;
         sources = {std::string(coordinates->first), std::string(coordinates->second)};
         variable = "t";
-    } else if (equation && !isFunctionDefinition(m_source, equation->second)) {
+    } else if (equation && !is_function_definition(m_source, equation->second)) {
         m_kind = Kind::Implicit;
-        if (isBlankText(equation->first) || isBlankText(equation->second)) {
+        if (is_blank_text(equation->first) || is_blank_text(equation->second)) {
             m_error = "Both sides of the equation are needed";
             return;
         }
-        m_prettyText = math::toPrettyMath(equation->first) + " = " + math::toPrettyMath(equation->second);
+        m_pretty_text =
+            math::to_pretty_math(equation->first) + " = " + math::to_pretty_math(equation->second);
         sources = {"(" + std::string(equation->first) + ")-(" + std::string(equation->second) + ")"};
     }
 
     std::vector<CompiledFormula> formulas;
     for (const std::string& source : sources) {
-        auto compiled = m_kind == Kind::Implicit ? math::Expression::compileOfXY(source)
+        auto compiled = m_kind == Kind::Implicit ? math::Expression::compile_of_xy(source)
                                                  : math::Expression::compile(source, variable);
         if (!compiled) {
             m_error = std::move(compiled.error());
@@ -157,7 +160,7 @@ void Graph::compile() {
 
     // `2x3` reads as 2·x₃: a new parameter, not what was meant, most likely.
     const auto misread_parameter = std::ranges::find_if(m_parameters, [&](const std::string& name) {
-        return looksLikeVariableTimesNumber(name, variable);
+        return looks_like_variable_times_number(name, variable);
     });
     if (misread_parameter != m_parameters.end()) {
         const std::string& name = *misread_parameter;

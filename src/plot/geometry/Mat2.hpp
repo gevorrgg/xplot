@@ -24,7 +24,7 @@ struct Mat2 {
     [[nodiscard]] static constexpr Mat2 identity() { return {}; }
 
     /// The matrix whose columns are @p first and @p second.
-    [[nodiscard]] static constexpr Mat2 fromColumns(Vec2d first, Vec2d second) {
+    [[nodiscard]] static constexpr Mat2 from_columns(Vec2d first, Vec2d second) {
         return {first.x, second.x, first.y, second.y};
     }
 
@@ -39,19 +39,24 @@ struct Mat2 {
     /// The sum of the diagonal, a + d.
     [[nodiscard]] constexpr double trace() const { return a + d; }
 
-    /// The image of the vector @p v.
-    [[nodiscard]] constexpr Vec2d operator*(Vec2d v) const { return {a * v.x + b * v.y, c * v.x + d * v.y}; }
-
-    /// The composition: first @p m, then this matrix.
-    [[nodiscard]] constexpr Mat2 operator*(const Mat2& m) const {
-        return {a * m.a + b * m.c, a * m.b + b * m.d, c * m.a + d * m.c, c * m.b + d * m.d};
+    /// The image of the vector @p vector.
+    [[nodiscard]] constexpr Vec2d operator*(Vec2d vector) const {
+        return {a * vector.x + b * vector.y, c * vector.x + d * vector.y};
     }
 
-    /// Every entry times @p s.
-    [[nodiscard]] constexpr Mat2 operator*(double s) const { return {a * s, b * s, c * s, d * s}; }
+    /// The composition: first @p matrix, then this matrix.
+    [[nodiscard]] constexpr Mat2 operator*(const Mat2& matrix) const {
+        return {a * matrix.a + b * matrix.c, a * matrix.b + b * matrix.d,
+                c * matrix.a + d * matrix.c, c * matrix.b + d * matrix.d};
+    }
+
+    /// Every entry times @p scalar.
+    [[nodiscard]] constexpr Mat2 operator*(double scalar) const {
+        return {a * scalar, b * scalar, c * scalar, d * scalar};
+    }
     /// The sum, entry by entry.
-    [[nodiscard]] constexpr Mat2 operator+(const Mat2& m) const {
-        return {a + m.a, b + m.b, c + m.c, d + m.d};
+    [[nodiscard]] constexpr Mat2 operator+(const Mat2& matrix) const {
+        return {a + matrix.a, b + matrix.b, c + matrix.c, d + matrix.d};
     }
 
     /// Exactly the same entries, with no tolerance.
@@ -67,11 +72,11 @@ struct PolarDecomposition {
     Mat2 stretch;  ///< P: symmetric, positive definite
 };
 
-/// Computes the polar decomposition of @p m. Requires det m > 0.
+/// Computes the polar decomposition of @p matrix. Requires det matrix > 0.
 ///
 /// For R(θ)ᵀ·M to be symmetric, θ must satisfy tan θ = (c − b) / (a + d);
 /// choosing θ = atan2(c − b, a + d) also makes trace P > 0, and with
 /// det P = det M > 0 both eigenvalues of P are positive.
-[[nodiscard]] PolarDecomposition polarDecompose(const Mat2& m);
+[[nodiscard]] PolarDecomposition polar_decompose(const Mat2& matrix);
 
 }  // namespace gc::plot

@@ -10,11 +10,11 @@ namespace gc::platform {
 /// Prints @p message to stderr and shows it in a native error dialog where
 /// the platform has one (macOS, Windows). A desktop app launched from Finder
 /// or the Start menu has no terminal, so stderr alone would go unseen.
-void showFatalError(std::string_view message);
+void show_fatal_error(std::string_view message);
 
 namespace detail {
 /// The platform's dialog (one implementation per OS; may do nothing).
-void showErrorDialog(std::string_view title, std::string_view message);
+void show_error_dialog(std::string_view title, std::string_view message);
 }  // namespace detail
 
 }  // namespace gc::platform

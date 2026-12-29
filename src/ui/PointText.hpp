@@ -18,12 +18,13 @@ struct PointText {
 
 /// Writes @p coordinates with enough digits to tell neighbouring pixels apart.
 /// @param coordinates the point, in the current basis.
-/// @param unitsPerPixel plot::PlotTransform::unitsPerPixel().
-[[nodiscard]] inline PointText describePoint(plot::Vec2d coordinates, plot::Vec2d unitsPerPixel) {
+/// @param units_per_pixel plot::PlotTransform::units_per_pixel().
+[[nodiscard]] inline PointText describe_point(plot::Vec2d coordinates,
+                                              plot::Vec2d units_per_pixel) {
     const auto text = [](double value, double resolution) {
-        return math::formatNumber(value, math::choose_significant_digits(value, resolution));
+        return math::format_number(value, math::choose_significant_digits(value, resolution));
     };
-    return {text(coordinates.x, unitsPerPixel.x), text(coordinates.y, unitsPerPixel.y)};
+    return {text(coordinates.x, units_per_pixel.x), text(coordinates.y, units_per_pixel.y)};
 }
 
 }  // namespace gc::ui

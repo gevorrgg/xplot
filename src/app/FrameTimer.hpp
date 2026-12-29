@@ -27,14 +27,14 @@ public:
     /// ImGui needs time to pass in every frame.
     static constexpr double min_frame_seconds = 1e-4;
     /// What the first frame after a pause counts as: one frame at 60 Hz.
-    static constexpr double kFirstFrame = 1.0 / 60.0;
+    static constexpr double first_frame = 1.0 / 60.0;
 
     /// Takes the measured time of one frame in seconds and returns the time
     /// to advance the animations by.
     double smooth(double measured_seconds) {
         if (m_is_resuming) {
             m_is_resuming = false;
-            measured_seconds = kFirstFrame;
+            measured_seconds = first_frame;
         }
         measured_seconds = std::clamp(measured_seconds, min_frame_seconds, max_frame_seconds);
         m_frame_durations[m_next_index] = measured_seconds;

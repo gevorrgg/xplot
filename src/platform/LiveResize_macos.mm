@@ -14,7 +14,7 @@
 namespace gc::platform {
 namespace {
 
-constexpr NSTimeInterval kFrameSeconds = 1.0 / 60.0;
+constexpr NSTimeInterval frame_seconds = 1.0 / 60.0;
 
 }  // namespace
 
@@ -23,7 +23,7 @@ struct LiveResize::Impl {
     std::function<void()> redraw;
     NSMutableArray* observers = [NSMutableArray array];  ///< tokens from NSNotificationCenter
     NSTimer* timer = nil;                                ///< while an edge is dragged
-    NSTimeInterval lastResize = 0.0;                     ///< system uptime when last drawn at a new size
+    NSTimeInterval last_resize = 0.0;  ///< system uptime when last drawn at a new size
 
     void resized() {
         // SFML's view leaves its OpenGL surface at the old size until the
@@ -31,23 +31,25 @@ struct LiveResize::Impl {
         NSView* view = window.contentView;
         if ([view isKindOfClass:[NSOpenGLView class]]) [[(NSOpenGLView*)view openGLContext] update];
         redraw();
-        lastResize = NSProcessInfo.processInfo.systemUptime;
+        last_resize = NSProcessInfo.processInfo.systemUptime;
     }
 
-    void startTimer() {
-        stopTimer();
-        timer = [NSTimer timerWithTimeInterval:kFrameSeconds
+    void start_timer() {
+        stop_timer();
+        timer = [NSTimer timerWithTimeInterval:frame_seconds
                                        repeats:YES
                                          block:^(NSTimer*) {
-                                             // Only while the edge rests: a moving one asks for frames
-                                             // itself, and another in between would hold it up.
-                                             const NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-                                             if (now - lastResize >= 2.0 * kFrameSeconds) redraw();
+                                           // Only while the edge rests: a moving one asks for
+                                           // frames itself, and another in between would hold it
+                                           // up.
+                                           const NSTimeInterval now =
+                                               NSProcessInfo.processInfo.systemUptime;
+                                           if (now - last_resize >= 2.0 * frame_seconds) redraw();
                                          }];
         [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSEventTrackingRunLoopMode];
     }
 
-    void stopTimer() {
+    void stop_timer() {
         [timer invalidate];
         timer = nil;
     }
@@ -63,7 +65,7 @@ struct LiveResize::Impl {
 };
 
 LiveResize::LiveResize(sf::WindowBase& window, std::function<void()> redraw) : m_impl(std::make_unique<Impl>()) {
-    NSWindow* cocoa_window = nativeWindow(window);
+    NSWindow* cocoa_window = native_window(window);
     if (cocoa_window == nil) return;
     m_impl->window = cocoa_window;
     m_impl->redraw = std::move(redraw);
@@ -73,12 +75,12 @@ LiveResize::LiveResize(sf::WindowBase& window, std::function<void()> redraw) : m
     // corner it stays still, and at most a sliver at the edge comes late.
     cocoa_window.contentView.layerContentsPlacement = NSViewLayerContentsPlacementTopLeft;
     m_impl->observe(NSWindowDidResizeNotification, &Impl::resized);
-    m_impl->observe(NSWindowWillStartLiveResizeNotification, &Impl::startTimer);
-    m_impl->observe(NSWindowDidEndLiveResizeNotification, &Impl::stopTimer);
+    m_impl->observe(NSWindowWillStartLiveResizeNotification, &Impl::start_timer);
+    m_impl->observe(NSWindowDidEndLiveResizeNotification, &Impl::stop_timer);
 }
 
 LiveResize::~LiveResize() {
-    m_impl->stopTimer();
+    m_impl->stop_timer();
     for (id observer in m_impl->observers) [[NSNotificationCenter defaultCenter] removeObserver:observer];
 }
 

@@ -16,20 +16,20 @@ namespace gc::ui {
 class BasisEditor {
 public:
     /// @param basis            the basis being edited; presets and rotation animate it.
-    /// @param showBasisVectors whether î and ĵ are drawn on the plot.
-    void draw(plot::AnimatedBasis& basis, bool& showBasisVectors);
+    /// @param show_basis_vectors whether î and ĵ are drawn on the plot.
+    void draw(plot::AnimatedBasis& basis, bool& show_basis_vectors);
 
 private:
-    void drawVectorInput(plot::AnimatedBasis& basis, plot::BasisVector basis_vector);
-    void drawPresets(plot::AnimatedBasis& basis);
-    void drawRotation(plot::AnimatedBasis& basis);
-    void setAngleUnit(bool use_radians);
+    void draw_vector_input(plot::AnimatedBasis& basis, plot::BasisVector basis_vector);
+    void draw_presets(plot::AnimatedBasis& basis);
+    void draw_rotation(plot::AnimatedBasis& basis);
+    void set_angle_unit(bool use_radians);
 
-    std::optional<plot::BasisError> m_basisError;  ///< why the last edit of î or ĵ was refused
+    std::optional<plot::BasisError> m_basis_error;  ///< why the last edit of î or ĵ was refused
 
-    std::string m_angleText = "30";  ///< the rotation angle as typed (a number or e.g. pi/6)
-    bool m_angleInRadians = false;   ///< unit of m_angleText
-    std::string m_angleError;        ///< why the angle could not be used; empty if fine
+    std::string m_angle_text = "30";  ///< the rotation angle as typed (a number or e.g. pi/6)
+    bool m_angle_in_radians = false;  ///< unit of m_angle_text
+    std::string m_angle_error;        ///< why the angle could not be used; empty if fine
 };
 
 }  // namespace gc::ui

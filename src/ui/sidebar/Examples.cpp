@@ -12,20 +12,20 @@
 namespace gc::ui {
 namespace {
 
-constexpr std::array<std::string_view, 11> kExamples{
-    "sin(x)",    "x^2 - 2",            "1/x",           "sqrt(abs(x))", "e^(-x^2)", "tan(x)",
-    "x^3 - 3x",  "floor(x)",           "a sin(bx)",     "(cos(3t), sin(2t))",     "x^2 + y^2 = 4",
+constexpr std::array<std::string_view, 11> examples{
+    "sin(x)",   "x^2 - 2",  "1/x",       "sqrt(abs(x))",       "e^(-x^2)",      "tan(x)",
+    "x^3 - 3x", "floor(x)", "a sin(bx)", "(cos(3t), sin(2t))", "x^2 + y^2 = 4",
 };
 
 }  // namespace
 
-void drawExamples(plot::GraphList& graphs) {
+void draw_examples(plot::GraphList& graphs) {
     Text("Examples").bold();
 
-    const Style math_font = Style().font(fonts().mathSmall);
+    const Style math_font = Style().font(fonts().math_small);
     FlowRow row;
-    for (const std::string_view example : kExamples) {
-        const std::string label = math::toPrettyMath(example);
+    for (const std::string_view example : examples) {
+        const std::string label = math::to_pretty_math(example);
         row.place_next_button(label);
         if (Button(label).id(example)) graphs.add(std::string(example));
     }

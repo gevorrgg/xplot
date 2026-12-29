@@ -10,46 +10,46 @@ constexpr ImVec4 make_color(int red, int green, int blue, float alpha = 1.0f) {
             static_cast<float>(blue) / 255.0f, alpha};
 }
 
-ImVec4 withAlpha(ImVec4 color, float alpha) {
+ImVec4 with_alpha(ImVec4 color, float alpha) {
     color.w = alpha;
     return color;
 }
 
-constexpr UiColors kLight{
+constexpr UiColors light{
     .is_dark = false,
     .text = {0.13f, 0.14f, 0.18f, 1.0f},
-    .textMuted = {0.50f, 0.52f, 0.59f, 1.0f},
-    .textFaint = {0.70f, 0.71f, 0.76f, 1.0f},
-    .islandBackground = {1.0f, 1.0f, 1.0f, 0.88f},
-    .islandBorder = {0.0f, 0.0f, 0.0f, 0.10f},
+    .text_muted = {0.50f, 0.52f, 0.59f, 1.0f},
+    .text_faint = {0.70f, 0.71f, 0.76f, 1.0f},
+    .island_background = {1.0f, 1.0f, 1.0f, 0.88f},
+    .island_border = {0.0f, 0.0f, 0.0f, 0.10f},
     .error = {0.80f, 0.20f, 0.20f, 1.0f},
     .accent = {0.31f, 0.27f, 0.90f, 1.0f},
     .border = {0.89f, 0.90f, 0.93f, 1.0f},
 };
 
-constexpr UiColors kDark{
+constexpr UiColors dark{
     .is_dark = true,
     .text = {0.91f, 0.92f, 0.95f, 1.0f},
-    .textMuted = {0.60f, 0.62f, 0.68f, 1.0f},
-    .textFaint = {0.40f, 0.42f, 0.48f, 1.0f},
-    .islandBackground = {0.12f, 0.13f, 0.15f, 0.90f},
-    .islandBorder = {1.0f, 1.0f, 1.0f, 0.10f},
+    .text_muted = {0.60f, 0.62f, 0.68f, 1.0f},
+    .text_faint = {0.40f, 0.42f, 0.48f, 1.0f},
+    .island_background = {0.12f, 0.13f, 0.15f, 0.90f},
+    .island_border = {1.0f, 1.0f, 1.0f, 0.10f},
     .error = {0.96f, 0.45f, 0.42f, 1.0f},
     .accent = {0.56f, 0.53f, 1.0f, 1.0f},
     .border = {0.23f, 0.24f, 0.29f, 1.0f},
 };
 
-const UiColors* g_colors = &kLight;
+const UiColors* g_colors = &light;
 
 }  // namespace
 
 const UiColors& colors() { return *g_colors; }
 
-sf::Color displayColor(sf::Color graphColor) {
-    return plot::adaptToBackground(graphColor, g_colors->is_dark);
+sf::Color display_color(sf::Color graph_color) {
+    return plot::adapt_to_background(graph_color, g_colors->is_dark);
 }
 
-void applyTheme(float pixelScale) {
+void apply_theme(float pixel_scale) {
     ImGuiStyle& style = ImGui::GetStyle();
     style = ImGuiStyle();  // ScaleAllSizes() multiplies: start from unscaled sizes
 
@@ -74,13 +74,13 @@ void applyTheme(float pixelScale) {
     style.SeparatorTextBorderSize = 1.0f;
     style.SeparatorTextPadding = {0.0f, 4.0f};
 
-    setDarkTheme(g_colors->is_dark);
+    set_dark_theme(g_colors->is_dark);
 
-    style.ScaleAllSizes(pixelScale);
+    style.ScaleAllSizes(pixel_scale);
 }
 
-void setDarkTheme(bool is_dark) {
-    g_colors = is_dark ? &kDark : &kLight;
+void set_dark_theme(bool is_dark) {
+    g_colors = is_dark ? &dark : &light;
     const UiColors& ui_colors = *g_colors;
     // Light value, dark value.
     const auto choose_for_theme = [is_dark](ImVec4 light_color, ImVec4 dark_color) {
@@ -89,7 +89,7 @@ void setDarkTheme(bool is_dark) {
 
     ImVec4* style_colors = ImGui::GetStyle().Colors;
     style_colors[ImGuiCol_Text] = ui_colors.text;
-    style_colors[ImGuiCol_TextDisabled] = ui_colors.textMuted;
+    style_colors[ImGuiCol_TextDisabled] = ui_colors.text_muted;
     style_colors[ImGuiCol_WindowBg] =
         choose_for_theme(make_color(255, 255, 255), make_color(30, 31, 36));
     style_colors[ImGuiCol_ChildBg] =
@@ -121,7 +121,7 @@ void setDarkTheme(bool is_dark) {
         choose_for_theme(make_color(220, 223, 236), make_color(64, 67, 78));
 
     style_colors[ImGuiCol_Separator] = ui_colors.border;
-    style_colors[ImGuiCol_SeparatorHovered] = withAlpha(ui_colors.accent, 0.6f);
+    style_colors[ImGuiCol_SeparatorHovered] = with_alpha(ui_colors.accent, 0.6f);
     style_colors[ImGuiCol_SeparatorActive] = ui_colors.accent;
 
     style_colors[ImGuiCol_ScrollbarBg] = make_color(0, 0, 0, 0.0f);
@@ -135,7 +135,7 @@ void setDarkTheme(bool is_dark) {
     style_colors[ImGuiCol_CheckMark] = ui_colors.accent;
     style_colors[ImGuiCol_SliderGrab] = ui_colors.accent;
     style_colors[ImGuiCol_SliderGrabActive] = ui_colors.accent;
-    style_colors[ImGuiCol_TextSelectedBg] = withAlpha(ui_colors.accent, is_dark ? 0.35f : 0.22f);
+    style_colors[ImGuiCol_TextSelectedBg] = with_alpha(ui_colors.accent, is_dark ? 0.35f : 0.22f);
     style_colors[ImGuiCol_NavCursor] = ui_colors.accent;
     style_colors[ImGuiCol_ResizeGrip] = make_color(0, 0, 0, 0.0f);
     style_colors[ImGuiCol_ResizeGripHovered] = make_color(0, 0, 0, 0.0f);
@@ -147,15 +147,15 @@ void setDarkTheme(bool is_dark) {
     style_colors[ImGuiCol_TableBorderStrong] = ui_colors.border;
 }
 
-ImU32 toImU32(sf::Color color, float alpha) {
+ImU32 to_im_u32(sf::Color color, float alpha) {
     return IM_COL32(color.r, color.g, color.b, static_cast<int>(static_cast<float>(color.a) * alpha));
 }
 
-ImVec4 toImVec4(sf::Color color) {
+ImVec4 to_im_vec4(sf::Color color) {
     return make_color(color.r, color.g, color.b, static_cast<float>(color.a) / 255.0f);
 }
 
-sf::Color toSfColor(const ImVec4& color) {
+sf::Color to_sf_color(const ImVec4& color) {
     const auto channel = [](float intensity) {
         return static_cast<std::uint8_t>(intensity * 255.0f + 0.5f);
     };

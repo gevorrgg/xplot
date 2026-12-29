@@ -10,6 +10,8 @@ struct PinchGestureSource::Impl {};
 PinchGestureSource::PinchGestureSource(sf::WindowBase&) : m_impl(std::make_unique<Impl>()) {}
 PinchGestureSource::~PinchGestureSource() = default;
 
-std::vector<Pinch> PinchGestureSource::takePending() { return {}; }
+std::vector<Pinch> PinchGestureSource::take_pending() {
+    return {};
+}
 
 }  // namespace gc::platform

@@ -23,14 +23,14 @@ namespace gc::math {
 
 /// Formats a user formula as UTF-8 text with mathematical glyphs.
 /// A leading `y =` / `f(x) =` is removed.
-[[nodiscard]] std::string toPrettyMath(std::string_view source);
+[[nodiscard]] std::string to_pretty_math(std::string_view source);
 
 /// Converts @p text to Unicode superscript characters (`-12` → `⁻¹²`).
 /// Returns std::nullopt if some character has no superscript form.
-[[nodiscard]] std::optional<std::string> toSuperscript(std::string_view text);
+[[nodiscard]] std::optional<std::string> to_superscript(std::string_view text);
 
 /// Returns the Mathematical Italic form of a single Latin letter
 /// (`x` → `𝑥`), or the input unchanged if it is not a single letter.
-[[nodiscard]] std::string toMathItalic(std::string_view name);
+[[nodiscard]] std::string to_math_italic(std::string_view name);
 
 }  // namespace gc::math

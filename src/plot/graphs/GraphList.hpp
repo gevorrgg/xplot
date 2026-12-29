@@ -21,7 +21,7 @@ public:
     Graph& add(std::string source = {});
 
     /// Removes the graph at @p index (no-op if out of range).
-    void removeAt(std::size_t index);
+    void remove_at(std::size_t index);
 
     [[nodiscard]] std::size_t size() const { return m_graphs.size(); }  ///< how many graphs there are
     [[nodiscard]] bool empty() const { return m_graphs.empty(); }       ///< true if there are none
@@ -46,8 +46,8 @@ public:
 
 private:
     std::vector<Graph> m_graphs;
-    GraphId m_nextId = 1;
-    std::size_t m_nextColor = 0;
+    GraphId m_next_id = 1;
+    std::size_t m_next_color = 0;
 };
 
 }  // namespace gc::plot

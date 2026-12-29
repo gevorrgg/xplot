@@ -27,9 +27,9 @@ struct CurveShape {
     /// The point at parameter s; empty for an implicit curve.
     std::function<Vec2d(double)> point;
     /// s at every point of the pieces (parametric curves). When empty, s is
-    /// a coordinate of the point, picked by `parameterAxis`: 0 → u, 1 → v.
+    /// a coordinate of the point, picked by `parameter_axis`: 0 → u, 1 → v.
     std::span<const std::vector<double>> parameters;
-    int parameterAxis = 0;  ///< which coordinate s is when `parameters` is empty: 0 → u, 1 → v
+    int parameter_axis = 0;  ///< which coordinate s is when `parameters` is empty: 0 → u, 1 → v
 
     /// E(p), zero on the curve; empty for a parametric curve.
     std::function<double(Vec2d)> equation;
@@ -69,9 +69,9 @@ struct CurveShape {
 /// A candidate whose refined point lands more than a few pixels away is
 /// dropped. Points where the curves only touch, without crossing, are not
 /// found. At most @p limit points are returned.
-[[nodiscard]] std::vector<Vec2d> findCurveIntersections(const CurveShape& first,
-                                                        const CurveShape& second,
-                                                        const PlotTransform& transform,
-                                                        std::size_t limit = 256);
+[[nodiscard]] std::vector<Vec2d> find_curve_intersections(const CurveShape& first,
+                                                          const CurveShape& second,
+                                                          const PlotTransform& transform,
+                                                          std::size_t limit = 256);
 
 }  // namespace gc::plot

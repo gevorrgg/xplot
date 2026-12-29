@@ -107,30 +107,34 @@ private:
 
     // The steps of update().
     void reset_if_view_changed(const PlotTransform& transform);
-    [[nodiscard]] static std::vector<const Graph*> collectPlottedGraphs(const GraphList& graphs);
+    [[nodiscard]] static std::vector<const Graph*> collect_plotted_graphs(const GraphList& graphs);
     [[nodiscard]] std::vector<const Graph*> find_outdated_graphs(
         std::span<const Graph* const> plotted) const;
-    void removeUnplottedCurves(std::span<const Graph* const> plotted);
+    void remove_unplotted_curves(std::span<const Graph* const> plotted);
     /// Samples or traces the @p outdated graphs anew, each kind its own way.
     void resample_curves(std::span<const Graph* const> outdated, const PlotTransform& transform);
-    void updateIntersectionsIfGraphsChanged(std::span<const Graph* const> plotted, const PlotTransform& transform);
-    void refreshAxisMarkerColors(std::span<const Graph* const> plotted);
+    void update_intersections_if_graphs_changed(std::span<const Graph* const> plotted,
+                                                const PlotTransform& transform);
+    void refresh_axis_marker_colors(std::span<const Graph* const> plotted);
 
-    void sampleCurves(std::span<const Graph* const> outdated);
-    void buildPolylines(std::span<const Graph* const> outdated, const PlotTransform& transform);
-    void traceParametric(std::span<const Graph* const> outdated, const PlotTransform& transform);
-    void traceImplicit(std::span<const Graph* const> outdated, const PlotTransform& transform);
+    void sample_curves(std::span<const Graph* const> outdated);
+    void build_polylines(std::span<const Graph* const> outdated, const PlotTransform& transform);
+    void trace_parametric(std::span<const Graph* const> outdated, const PlotTransform& transform);
+    void trace_implicit(std::span<const Graph* const> outdated, const PlotTransform& transform);
     /// Brings m_intersections up to date, searching only for the pairs and
     /// axis crossings that m_cached_intersections does not have yet.
-    void updateIntersections(std::span<const Graph* const> plotted, const PlotTransform& transform);
+    void update_intersections(std::span<const Graph* const> plotted,
+                              const PlotTransform& transform);
     [[nodiscard]] std::vector<Intersection> find_intersections_between(
         const Graph& first, const Graph* second, const PlotTransform& transform) const;
-    [[nodiscard]] std::vector<Intersection> findAxisCrossings(const Graph& graph, const PlotTransform& transform,
-                                                              const sf::FloatRect& area) const;
-    [[nodiscard]] std::vector<Intersection> findCurveAxisCrossings(const Graph& graph, const PlotTransform& transform,
-                                                                   const sf::FloatRect& area) const;
-    [[nodiscard]] std::vector<Vec2d> findCurveIntersections(const Graph& first, const Graph& second,
-                                                            const PlotTransform& transform) const;
+    [[nodiscard]] std::vector<Intersection> find_axis_crossings(const Graph& graph,
+                                                                const PlotTransform& transform,
+                                                                const sf::FloatRect& area) const;
+    [[nodiscard]] std::vector<Intersection> find_curve_axis_crossings(
+        const Graph& graph, const PlotTransform& transform, const sf::FloatRect& area) const;
+    [[nodiscard]] std::vector<Vec2d> find_curve_intersections(const Graph& first,
+                                                              const Graph& second,
+                                                              const PlotTransform& transform) const;
 
     concurrency::ThreadPool* m_pool;
     std::optional<ViewKey> m_last_view;

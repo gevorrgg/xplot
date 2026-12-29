@@ -10,9 +10,9 @@ namespace gc::math {
 namespace {
 
 // Typographic characters (UTF-8).
-constexpr std::string_view kMinus = "−";      // −
-constexpr std::string_view kDot = "·";        // ·
-constexpr std::string_view kThinSpace = " ";  //
+constexpr std::string_view minus = "−";       // −
+constexpr std::string_view dot = "·";         // ·
+constexpr std::string_view thin_space = " ";  //
 
 /// Encodes a Unicode code point as UTF-8.
 std::string to_utf8(char32_t code_point) {
@@ -58,7 +58,7 @@ std::optional<char32_t> find_superscript(char character) {
 std::string_view format_operator(std::string_view symbol) {
     if (symbol == "+") return " + ";
     if (symbol == "-") return " − ";
-    if (symbol == "*") return kDot;
+    if (symbol == "*") return dot;
     if (symbol == "/") return "/";
     if (symbol == "<=") return " ≤ ";
     if (symbol == ">=") return " ≥ ";
@@ -84,7 +84,7 @@ std::string_view format_function_name(std::string_view name) {
     return name;
 }
 
-std::optional<std::string> toSubscript(std::string_view digits) {
+std::optional<std::string> to_subscript(std::string_view digits) {
     if (digits.empty()) return std::nullopt;
     std::string subscript;
     for (const char character : digits) {
@@ -100,12 +100,12 @@ std::string format_name(std::string_view name) {
     // A parameter with a subscript: a1 and a_1 → 𝑎₁; other subscripts stay
     // as typed after the italic letter, a_max → 𝑎_max.
     if (name.size() > 1 && math::is_parameter(name)) {
-        const std::string letter = toMathItalic(name.substr(0, 1));
+        const std::string letter = to_math_italic(name.substr(0, 1));
         const std::string_view subscript = name.substr(name[1] == '_' ? 2 : 1);
-        if (const auto digits = toSubscript(subscript)) return letter + *digits;
+        if (const auto digits = to_subscript(subscript)) return letter + *digits;
         return letter + "_" + std::string(subscript);
     }
-    return toMathItalic(name);
+    return to_math_italic(name);
 }
 
 /// Index of the `)` matching the `(` at @p open_position, or std::nullopt.
@@ -172,16 +172,16 @@ private:
     }
 
     void print_name(const Token& token) {
-        const bool isCall = has_token(m_position + 1) &&
-                            token_at(m_position + 1).kind == TokenKind::LeftParen &&
-                            !math::is_variable(token.text) && !math::is_constant(token.text) &&
-                            !math::is_parameter(token.text);
-        if (!isCall) {
+        const bool is_call = has_token(m_position + 1) &&
+                             token_at(m_position + 1).kind == TokenKind::LeftParen &&
+                             !math::is_variable(token.text) && !math::is_constant(token.text) &&
+                             !math::is_parameter(token.text);
+        if (!is_call) {
             append_operand(format_name(token.text));
             return;
         }
 
-        if (m_previous == Previous::Operand) m_output += kThinSpace;  // 2 sin(x)
+        if (m_previous == Previous::Operand) m_output += thin_space;  // 2 sin(x)
 
         if (token.text == "abs") {
             ++m_position;  // the call's "(" becomes "|"
@@ -194,8 +194,8 @@ private:
         m_output += format_function_name(token.text);
         m_previous = Previous::Operator;
 
-        const bool isRoot = token.text == "sqrt" || token.text == "cbrt";
-        if (!isRoot) return;
+        const bool is_root = token.text == "sqrt" || token.text == "cbrt";
+        if (!is_root) return;
 
         // √x instead of √(x) when the argument is a single symbol.
         if (has_token(m_position + 3) && is_single_operand(token_at(m_position + 2)) &&
@@ -236,10 +236,10 @@ private:
     void print_operator(std::string_view symbol) {
         const bool is_unary = m_previous != Previous::Operand;
 
-        if (symbol == "^" && !isInPowerChain() && try_print_superscript()) return;
+        if (symbol == "^" && !is_in_power_chain() && try_print_superscript()) return;
 
         if (is_unary && (symbol == "-" || symbol == "+")) {
-            append(symbol == "-" ? kMinus : "+", Previous::Operator);
+            append(symbol == "-" ? minus : "+", Previous::Operator);
             return;
         }
 
@@ -275,7 +275,7 @@ private:
     /// True if the `^` at m_position is one of a chain `a^b^c`, which is
     /// a^(b^c). Printed as superscripts, `x^2^3` would read x²³ — x to the
     /// 23rd — so every `^` of the chain is printed as typed.
-    bool isInPowerChain() {
+    bool is_in_power_chain() {
         if (m_last_chain_caret && m_position <= *m_last_chain_caret) return true;
         std::size_t caret = m_position;
         bool is_chain = false;
@@ -312,7 +312,7 @@ private:
         for (std::size_t i = exponent_start; i <= exponent_end; ++i)
             exponent_text += token_at(i).text;
 
-        const auto superscript = toSuperscript(exponent_text);
+        const auto superscript = to_superscript(exponent_text);
         if (!superscript) return false;
 
         m_output += *superscript;
@@ -340,12 +340,12 @@ private:
 
 }  // namespace
 
-std::string toPrettyMath(std::string_view source) {
-    const std::vector<Token> tokens = tokenize(stripDefinitionPrefix(source));
+std::string to_pretty_math(std::string_view source) {
+    const std::vector<Token> tokens = tokenize(strip_definition_prefix(source));
     return FormulaPrinter(tokens).print_formula();
 }
 
-std::optional<std::string> toSuperscript(std::string_view text) {
+std::optional<std::string> to_superscript(std::string_view text) {
     std::string superscript;
     for (const char character : text) {
         const auto code_point = find_superscript(character);
@@ -355,7 +355,7 @@ std::optional<std::string> toSuperscript(std::string_view text) {
     return superscript;
 }
 
-std::string toMathItalic(std::string_view name) {
+std::string to_math_italic(std::string_view name) {
     if (name.size() != 1) return std::string(name);
     const char character = name[0];
     if (character == 'h') return to_utf8(U'ℎ');  // the italic h lives in Letterlike Symbols

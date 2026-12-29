@@ -17,11 +17,11 @@ unsigned choose_worker_count() {
     return hardware_threads > 1 ? std::min(hardware_threads - 1, 15u) : 1u;
 }
 
-/// The state shared by the threads running one parallelFor().
+/// The state shared by the threads running one parallel_for().
 struct ParallelLoop {
-    ParallelLoop(std::size_t indexCount, const std::function<void(std::size_t)>& loopBody,
+    ParallelLoop(std::size_t index_count, const std::function<void(std::size_t)>& loop_body,
                  std::ptrdiff_t helper_count)
-        : iteration_count(indexCount), run_iteration(loopBody), finished_helpers(helper_count) {}
+        : iteration_count(index_count), run_iteration(loop_body), finished_helpers(helper_count) {}
 
     /// Takes indices until none are left.
     void run_iterations() {
@@ -30,7 +30,7 @@ struct ParallelLoop {
             try {
                 run_iteration(i);
             } catch (...) {
-                const std::scoped_lock lock(errorMutex);
+                const std::scoped_lock lock(error_mutex);
                 if (!first_error) first_error = std::current_exception();
             }
         }
@@ -40,7 +40,7 @@ struct ParallelLoop {
     const std::function<void(std::size_t)>& run_iteration;
     std::atomic<std::size_t> next_index{0};
     std::latch finished_helpers;  ///< counts the helper tasks down
-    std::mutex errorMutex;
+    std::mutex error_mutex;
     std::exception_ptr first_error;
 };
 
@@ -50,7 +50,7 @@ ThreadPool::ThreadPool(unsigned workers) {
     if (workers == 0) workers = choose_worker_count();
     m_workers.reserve(workers);
     for (unsigned i = 0; i < workers; ++i) {
-        m_workers.emplace_back([this](std::stop_token stop) { workerLoop(stop); });
+        m_workers.emplace_back([this](std::stop_token stop) { worker_loop(stop); });
     }
 }
 
@@ -60,7 +60,7 @@ ThreadPool::~ThreadPool() {
     m_workers.clear();  // joins
 }
 
-void ThreadPool::workerLoop(std::stop_token stop) {
+void ThreadPool::worker_loop(std::stop_token stop) {
     t_is_worker_thread = true;
     for (;;) {
         std::function<void()> task;
@@ -75,8 +75,8 @@ void ThreadPool::workerLoop(std::stop_token stop) {
     }
 }
 
-void ThreadPool::parallelFor(std::size_t iteration_count,
-                             const std::function<void(std::size_t)>& run_iteration) {
+void ThreadPool::parallel_for(std::size_t iteration_count,
+                              const std::function<void(std::size_t)>& run_iteration) {
     if (iteration_count == 0) return;
     if (iteration_count == 1 || t_is_worker_thread || m_workers.empty()) {
         for (std::size_t i = 0; i < iteration_count; ++i) run_iteration(i);

@@ -10,7 +10,7 @@
 
 namespace gc::platform {
 
-std::optional<std::filesystem::path> executableDirectory() {
+std::optional<std::filesystem::path> executable_directory() {
     std::wstring buffer(MAX_PATH, L'\0');
     // Long paths: grow the buffer until the name fits.
     for (;;) {
